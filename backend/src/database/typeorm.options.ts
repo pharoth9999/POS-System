@@ -13,11 +13,16 @@ import { SnakeNamingStrategy } from './snake-naming.strategy.js';
 export function buildTypeOrmOptions(db: AppConfig['db']): DataSourceOptions {
   return {
     type: 'postgres',
-    host: db.host,
-    port: db.port,
-    username: db.username,
-    password: db.password,
-    database: db.database,
+    // DATABASE_URL when set, otherwise the DB_* parts.
+    ...(db.url
+      ? { url: db.url }
+      : {
+          host: db.host,
+          port: db.port,
+          username: db.username,
+          password: db.password,
+          database: db.database,
+        }),
     // Use the built-in gen_random_uuid() (PG 13+) instead of the uuid-ossp extension.
     uuidExtension: 'pgcrypto',
     entities: [join(import.meta.dirname, '..', '**', '*.entity.js')],

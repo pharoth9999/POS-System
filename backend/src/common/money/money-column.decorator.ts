@@ -16,13 +16,16 @@ export const moneyTransformer: ValueTransformer = {
  * A decimal(12,2) money column whose property type is `string`:
  *
  *   @MoneyColumn() sellPrice: string;
- *   @MoneyColumn({ default: '0.00' }) balance: string;
+ *   @MoneyColumn({ default: 0 }) balance: string;
+ *   @MoneyColumn({ precision: 14 }) amount: string; // decimal(14,2)
  */
-export function MoneyColumn(options: Omit<ColumnOptions, 'type' | 'precision' | 'scale'> = {}) {
+export function MoneyColumn(
+  options: Omit<ColumnOptions, 'type' | 'precision' | 'scale'> & { precision?: 12 | 14 } = {},
+) {
   return Column({
     ...options,
     type: 'decimal',
-    precision: 12,
+    precision: options.precision ?? 12,
     scale: 2,
     transformer: moneyTransformer,
   });
