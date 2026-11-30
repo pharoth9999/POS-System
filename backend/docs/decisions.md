@@ -2,6 +2,18 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-11-29: Schema rebuilt from pos-schema.dbml
+**Decision:** The DBML is the source of truth for the database. The two earlier migrations (`Init`, `DropRefreshTokens`)
+were replaced by one `Init` generated from entities that match the DBML exactly: 24 tables, 13 enum types, `bigserial` ids
+(typed `string`), and no shared `BaseEntity` (it was removed). Constraints and indexes have explicit names. The DBML's notes became
+`@Check` constraints, pg_trgm GIN indexes, the `receipt_no_seq` sequence, a partial index on pending shortages, the generated
+column `qty_short`, and append-only triggers on `exchange_rates`, `stock_movements` and `audit_log`.
+The DB connection takes `DATABASE_URL`, or the `DB_*` parts when it isn't set. See `backend/db/README.md`.
+**Reason:** The project owner asked for one versioned schema matching the agreed DBML. There was no production data yet, so starting
+the migration history over was cheaper than altering uuid ids to bigint in place.
+**Cost:** Existing local databases must be reset (`npm run db:reset`). User ids in the API are now numeric strings, not UUIDs.
+The schema has no discount fields, so the `percentDiscount` / `applyPercentDiscount` helpers are currently unused.
+
 ## 2026-11-21: Authentication removed (to be rebuilt)
 **Decision:** All login code was removed: the auth module (login, refresh, logout, `/auth/me`), JWT, the global
 JWT and role guards, `@Public()` / `@Roles()` / `@CurrentUser()`, the login rate limit (`@nestjs/throttler`),

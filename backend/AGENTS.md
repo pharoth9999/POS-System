@@ -27,6 +27,7 @@ Only the database runs in Docker in development. The backend and frontend run lo
   (prefix, CORS, pipes, filters, interceptors). main.ts and e2e tests both call it, so add global setup there.
 - `src/config/`: env config, validated at startup. New env vars go in `.env.example` and the validation.
 - `src/database/`: data source, migrations, seeds. The CLI and seed run from compiled `dist/`, so those scripts build first.
+  How to migrate, revert and seed, and what the migration generator gets wrong: `backend/db/README.md`.
 - `src/common/`: shared code (see "Reuse first").
 - `src/modules/<name>/`: `<name>.module.ts`, `.controller.ts`, `.service.ts`, `entities/`, `dto/`.
 - Tests: unit tests beside the code as `*.spec.ts`, e2e tests in `test/`.
@@ -35,7 +36,9 @@ Only the database runs in Docker in development. The backend and frontend run lo
 ## Reuse first (required)
 Before writing a helper, DTO, decorator, guard, column or service method, search `src/common/`,
 the module's own folder and other modules' exported services. Use what exists. If it almost fits, extend it, don't copy it.
-- Already in `src/common/`: `BaseEntity`, `@MoneyColumn()`, `@Optional()`, money helpers (`money/money.ts`),
+- Already in `src/common/`: `@MoneyColumn()` (`{ precision: 14 }` for payment-currency amounts),
+  `@QuantityColumn()` / `@RateColumn()` / `@DecimalColumn(p, s)` (`columns/`), `ParseIdPipe` (bigint route ids),
+  enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
   `PaginationQueryDto` + `paginate()`, filters.
 - Logic used by 2+ modules goes in `src/common/` or in the owning module's exported service.
 - When you add something reusable, list it above so the next agent finds it.
@@ -53,12 +56,16 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Tests use Vitest: `vi.fn()`, not `jest.fn()`.
 
 **Database**
-- Entities extend `BaseEntity` (uuid `id`, `createdAt`, `updatedAt`). Columns are snake_case (`SnakeNamingStrategy`).
-  Wrap relation types in `Relation<T>`.
+- The schema source of truth is `pos-schema.dbml`. Entities match it exactly: `bigserial` ids, typed `string`,
+  plus `created_at` / `updated_at` only where the DBML has them. Columns are snake_case (`SnakeNamingStrategy`).
+  Declare each FK as a `bigint` column plus a `@ManyToOne` + `@JoinColumn` on the same name, and wrap relation types in `Relation<T>`.
+  Name constraints and indexes explicitly (`PK_`, `UQ_`, `FK_`, `IDX_`, `CHK_` + table + columns).
 - Register every entity in its module's `TypeOrmModule.forFeature([...])`. `autoLoadEntities` ignores unregistered ones.
 - `synchronize` is off. Every schema change needs a migration, and you must review the generated SQL.
 - Wrap every stock, sale, transfer and debt change in one DB transaction.
-- Quantities are `decimal(12,3)`.
+- Quantities are `decimal(12,3)` (`@QuantityColumn()`). Every decimal is a `string`, never a JS number.
+- `exchange_rates`, `stock_movements` and `audit_log` are append-only. A trigger rejects UPDATE and DELETE,
+  so corrections are new rows.
 
 **Security**
 - **No auth right now** (removed 2026-11-21, to be rebuilt as a whole). Every endpoint is open.
@@ -75,12 +82,15 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Business rules
 - **Stock:** tracked per product per location. Every change is written to stock history.
-- **Transfers:** A → B → C. PENDING until the receiver confirms. Save `sentQty` and `receivedQty`; move stock only on confirm.
+- **Transfers:** A → B → C, through the virtual `IN_TRANSIT` location. A transfer stays `IN_TRANSIT` until the receiver confirms
+  (`RECEIVED` / `RECEIVED_SHORT`). Save `qty_sent` and `qty_received`. A shortage needs a `reason`, and an admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
-  applies % discounts, adds members, records debt payments, and views stock at all locations.
+  adds members, records debt payments, and views stock at all locations.
+- **Discounts:** none. The schema has no discount fields, and `sales.total` = SUM(line totals).
+- **Walk-in buyers:** `sales.member_id` is null. Only members can buy on credit (`CHK_sales_credit_needs_member`).
 - **Members:** no discount. After each sale, update `visitCount` and `totalSpend`, then set the level
-  (SILVER / GOLD / DIAMOND) from the thresholds in settings.
+  (Silver / Gold / Diamond) from `member_levels.min_total_spend`, which the admin sets.
 - **Debt:** a credit sale adds to the member's debt. Payments can be partial and are kept in a history. No credit limit.
 - **Low stock:** one global threshold in settings, checked per location after each stock change.
 - **Telegram:** send every receipt and low-stock alert. If sending fails, the sale still succeeds.

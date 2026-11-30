@@ -8,6 +8,8 @@ export interface AppConfig {
   /** Exact origins allowed by CORS, from comma-separated CORS_ORIGIN. */
   corsOrigins: string[];
   db: {
+    /** DATABASE_URL. When set, it wins over the DB_* fields below. */
+    url?: string;
     host: string;
     port: number;
     username: string;
@@ -31,6 +33,7 @@ export default (): AppConfig => ({
   port: Number(process.env.PORT ?? 3000),
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN!),
   db: {
+    url: process.env.DATABASE_URL || undefined,
     host: process.env.DB_HOST!,
     port: Number(process.env.DB_PORT ?? 5432),
     username: process.env.DB_USER!,
