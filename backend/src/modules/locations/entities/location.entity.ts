@@ -1,19 +1,30 @@
-import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../../common/entities/base.entity.js';
+import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
+/** Postgres enum `location_type`. */
 export enum LocationType {
   WAREHOUSE = 'WAREHOUSE',
   SHOP = 'SHOP',
+  /** Virtual In Transit location. */
+  TRANSIT = 'TRANSIT',
 }
 
 @Entity('locations')
-export class Location extends BaseEntity {
-  @Column({ type: 'varchar', length: 100, unique: true })
+@Unique('UQ_locations_code', ['code'])
+export class Location {
+  @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_locations' })
+  id: string;
+
+  /** WH_A, WH_B, SHOP_C, IN_TRANSIT. */
+  @Column({ type: 'varchar', length: 20 })
+  code: string;
+
+  @Column({ type: 'varchar', length: 100 })
   name: string;
 
   @Column({ type: 'enum', enum: LocationType, enumName: 'location_type' })
   type: LocationType;
 
-  @Column({ type: 'boolean', default: true })
-  isActive: boolean;
+  /** True only for Shop C. */
+  @Column({ type: 'boolean', default: false })
+  canSell: boolean;
 }

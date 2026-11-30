@@ -28,12 +28,19 @@ export const envValidationSchema = Joi.object({
       return value;
     }),
 
-  DB_HOST: Joi.string().required(),
+  // Either DATABASE_URL, or the DB_* parts (also used by infra/docker-compose.yml).
+  DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }),
+  DB_HOST: Joi.string(),
   DB_PORT: Joi.number().port().default(5432),
-  DB_USER: Joi.string().required(),
-  DB_PASS: Joi.string().required(),
-  DB_NAME: Joi.string().required(),
+  DB_USER: Joi.string(),
+  DB_PASS: Joi.string(),
+  DB_NAME: Joi.string(),
 
   TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),
   TELEGRAM_CHAT_ID: Joi.string().allow('').default(''),
-});
+})
+  // Each DB_* part is required unless DATABASE_URL is set.
+  .or('DATABASE_URL', 'DB_HOST')
+  .or('DATABASE_URL', 'DB_USER')
+  .or('DATABASE_URL', 'DB_PASS')
+  .or('DATABASE_URL', 'DB_NAME');

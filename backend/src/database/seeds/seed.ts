@@ -1,19 +1,68 @@
 import bcrypt from 'bcrypt';
+import type { EntityManager, ObjectLiteral, EntityTarget } from 'typeorm';
 import { BCRYPT_ROUNDS } from '../../common/constants.js';
+import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { Category } from '../../modules/categories/entities/category.entity.js';
 import { Location, LocationType } from '../../modules/locations/entities/location.entity.js';
+import { MemberLevel } from '../../modules/members/entities/member-level.entity.js';
+import { ExchangeRate, RateSource } from '../../modules/settings/entities/exchange-rate.entity.js';
+import { Unit } from '../../modules/units/entities/unit.entity.js';
 import { User } from '../../modules/users/entities/user.entity.js';
 import { AppDataSource } from '../data-source.js';
 
 /**
- * Idempotent seed: safe to run repeatedly. It creates missing rows and
- * never overwrites existing ones (including the admin's password).
+ * Idempotent seed: safe to run repeatedly. It creates missing rows and never
+ * overwrites existing ones (including the admin's password and level thresholds).
  */
-const LOCATIONS: Array<Pick<Location, 'name' | 'type'>> = [
-  { name: 'Warehouse A', type: LocationType.WAREHOUSE },
-  { name: 'Warehouse B', type: LocationType.WAREHOUSE },
-  { name: 'Shop C', type: LocationType.SHOP },
+const LOCATIONS: Array<Pick<Location, 'code' | 'name' | 'type' | 'canSell'>> = [
+  { code: 'WH_A', name: 'Warehouse A', type: LocationType.WAREHOUSE, canSell: false },
+  { code: 'WH_B', name: 'Warehouse B', type: LocationType.WAREHOUSE, canSell: false },
+  { code: 'SHOP_C', name: 'Shop C', type: LocationType.SHOP, canSell: true },
+  // Virtual location that holds stock while a transfer is on the road.
+  { code: 'IN_TRANSIT', name: 'In Transit', type: LocationType.TRANSIT, canSell: false },
 ];
+
+/** Labels only, no discounts. Starting thresholds (USD); the admin changes them later. */
+const MEMBER_LEVELS: Array<Pick<MemberLevel, 'name' | 'minTotalSpend' | 'sortOrder'>> = [
+  { name: 'Silver', minTotalSpend: '0.00', sortOrder: 1 },
+  { name: 'Gold', minTotalSpend: '500.00', sortOrder: 2 },
+  { name: 'Diamond', minTotalSpend: '2000.00', sortOrder: 3 },
+];
+
+const UNITS: Array<Pick<Unit, 'nameKm' | 'nameEn'>> = [
+  { nameKm: 'ដុំ', nameEn: 'Piece' },
+  { nameKm: 'ប្រអប់', nameEn: 'Box' },
+  { nameKm: 'កេស', nameEn: 'Case' },
+  { nameKm: 'គីឡូក្រាម', nameEn: 'Kilogram' },
+  { nameKm: 'លីត្រ', nameEn: 'Liter' },
+];
+
+const CATEGORIES: Array<Pick<Category, 'nameKm' | 'nameEn'>> = [
+  { nameKm: 'ភេសជ្ជៈ', nameEn: 'Drinks' },
+  { nameKm: 'អាហារសម្រន់', nameEn: 'Snacks' },
+  { nameKm: 'គ្រឿងប្រើប្រាស់ក្នុងផ្ទះ', nameEn: 'Household' },
+];
+
+/** Starting USD -> KHR rate (riel per dollar). */
+const USD_KHR_RATE = '4100.0000';
+
+/** INSERT ... ON CONFLICT DO NOTHING on the table's unique key. Returns how many were new. */
+async function insertMissing<T extends ObjectLiteral>(
+  manager: EntityManager,
+  entity: EntityTarget<T>,
+  rows: T[],
+): Promise<number> {
+  const result = await manager
+    .createQueryBuilder()
+    .insert()
+    .into(entity)
+    .values(rows)
+    .orIgnore()
+    .returning('*')
+    .execute();
+  return (result.raw as unknown[]).length;
+}
 
 async function seed(): Promise<void> {
   const adminUsername = (process.env.SEED_ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
@@ -25,30 +74,46 @@ async function seed(): Promise<void> {
   await AppDataSource.initialize();
   try {
     await AppDataSource.transaction(async (manager) => {
-      await manager
-        .createQueryBuilder()
-        .insert()
-        .into(Location)
-        .values(LOCATIONS)
-        .orIgnore() // ON CONFLICT DO NOTHING (name is unique)
-        .execute();
+      console.log(`Locations: ${await insertMissing(manager, Location, LOCATIONS)} new`);
+      console.log(`Member levels: ${await insertMissing(manager, MemberLevel, MEMBER_LEVELS)} new`);
+      console.log(`Units: ${await insertMissing(manager, Unit, UNITS)} new`);
+      console.log(`Categories: ${await insertMissing(manager, Category, CATEGORIES)} new`);
 
       const users = manager.getRepository(User);
-      if (await users.existsBy({ username: adminUsername })) {
+      let admin = await users.findOneBy({ username: adminUsername });
+      if (admin) {
         console.log(`Admin "${adminUsername}" already exists, skipped`);
       } else {
-        await users.insert({
-          username: adminUsername,
-          fullName: 'Administrator',
-          role: Role.ADMIN,
-          passwordHash: await bcrypt.hash(adminPassword, BCRYPT_ROUNDS),
+        admin = await users.save(
+          users.create({
+            username: adminUsername,
+            fullName: 'Administrator',
+            role: Role.ADMIN,
+            passwordHash: await bcrypt.hash(adminPassword, BCRYPT_ROUNDS),
+          }),
+        );
+        console.log(`Admin "${adminUsername}" created (id ${admin.id})`);
+      }
+
+      // exchange_rates is append-only, so only add the first rate if none exists yet.
+      const rates = manager.getRepository(ExchangeRate);
+      const pair = { fromCurrency: CurrencyCode.USD, toCurrency: CurrencyCode.KHR };
+      if (await rates.existsBy(pair)) {
+        console.log('USD/KHR exchange rate already exists, skipped');
+      } else {
+        await rates.insert({
+          ...pair,
+          rate: USD_KHR_RATE,
+          source: RateSource.MANUAL,
+          effectiveFrom: new Date(),
+          createdBy: admin.id,
         });
-        console.log(`Admin "${adminUsername}" created`);
+        console.log(`USD/KHR exchange rate ${USD_KHR_RATE} created`);
       }
     });
 
-    const locations = await AppDataSource.getRepository(Location).find({ order: { name: 'ASC' } });
-    console.log(`Locations: ${locations.map((l) => l.name).join(', ')}`);
+    const locations = await AppDataSource.getRepository(Location).find({ order: { id: 'ASC' } });
+    console.log(`Locations: ${locations.map((l) => `${l.code} (${l.name})`).join(', ')}`);
   } finally {
     await AppDataSource.destroy();
   }
