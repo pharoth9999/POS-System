@@ -2,6 +2,11 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-11-30: Cookie JWT authentication and role guards
+**Decision:** Reintroduce authentication with 12-hour HS256 JWTs in an HttpOnly cookie. A global guard reloads the active user on every protected request; route roles use a second global guard. Health, login, and logout are public, and user management requires ADMIN.
+**Reason:** Deactivation and role changes must take effect immediately, and logout must be able to clear expired cookies.
+**Cost:** JWTs are not individually revocable; account deactivation blocks access, otherwise a token remains valid until expiry. Login attempts are limited in per-process memory, so multiple API instances need a shared rate-limit store. Signing and verification use Node’s built-in `crypto` rather than an additional JWT package.
+
 ## 2026-11-29: Schema rebuilt from pos-schema.dbml
 **Decision:** The DBML is the source of truth for the database. The two earlier migrations (`Init`, `DropRefreshTokens`)
 were replaced by one `Init` generated from entities that match the DBML exactly: 24 tables, 13 enum types, `bigserial` ids

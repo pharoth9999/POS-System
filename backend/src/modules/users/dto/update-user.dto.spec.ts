@@ -9,18 +9,15 @@ const errorsFor = async (cls: new () => object, body: object) =>
 describe('UpdateUserDto', () => {
   it('accepts an empty body and partial updates', async () => {
     expect(await errorsFor(UpdateUserDto, {})).toEqual([]);
-    expect(await errorsFor(UpdateUserDto, { fullName: 'New Name', isActive: false })).toEqual([]);
+    expect(await errorsFor(UpdateUserDto, { fullName: 'New Name', role: 'ADMIN' })).toEqual([]);
   });
 
-  it.each(['fullName', 'password', 'role', 'isActive'])('rejects %s: null', async (field) => {
+  it.each(['fullName', 'role'])('rejects %s: null', async (field) => {
     expect(await errorsFor(UpdateUserDto, { [field]: null })).toEqual([field]);
   });
 
   it('still validates provided values', async () => {
-    expect(await errorsFor(UpdateUserDto, { password: 'short', role: 'OWNER' })).toEqual([
-      'password',
-      'role',
-    ]);
+    expect(await errorsFor(UpdateUserDto, { role: 'OWNER' })).toEqual(['role']);
   });
 });
 

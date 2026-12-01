@@ -1,22 +1,32 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcrypt';
 import { ILike, Repository } from 'typeorm';
 import { BCRYPT_ROUNDS } from '../../common/constants.js';
 import { type Paginated, paginate, PaginationQueryDto } from '../../common/dto/pagination.dto.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './entities/user.entity.js';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectRepository(User) private readonly usersRepo: Repository<User>) {}
+  constructor(
+    @InjectRepository(User) private readonly usersRepo: Repository<User>,
+    @InjectRepository(AuditLog) private readonly auditRepo: Repository<AuditLog>,
+  ) {}
 
-  async create(dto: CreateUserDto): Promise<User> {
+  async create(dto: CreateUserDto, actorId: string): Promise<User> {
     if (await this.usersRepo.existsBy({ username: dto.username })) {
       throw new ConflictException(`Username "${dto.username}" is already taken`);
     }
+
     const user = this.usersRepo.create({
       username: dto.username,
       fullName: dto.fullName,
@@ -24,6 +34,7 @@ export class UsersService {
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
     });
     const saved = await this.usersRepo.save(user);
+    await this.writeAudit(actorId, 'CREATE', saved.id, null, this.auditFields(saved));
     return this.findById(saved.id);
   }
 
@@ -46,18 +57,69 @@ export class UsersService {
     return user;
   }
 
-  async update(id: string, dto: UpdateUserDto): Promise<User> {
-    await this.findById(id); // 404 if it doesn't exist
-
+  async update(id: string, dto: UpdateUserDto, actorId: string): Promise<User> {
+    const before = await this.findById(id);
     const changes: Partial<User> = {};
     if (dto.fullName !== undefined) changes.fullName = dto.fullName;
     if (dto.role !== undefined) changes.role = dto.role;
-    if (dto.isActive !== undefined) changes.isActive = dto.isActive;
-    if (dto.password !== undefined) {
-      changes.passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
-    }
+    if (Object.keys(changes).length === 0) return before;
 
     await this.usersRepo.update(id, changes);
-    return this.findById(id);
+    const updated = await this.findById(id);
+    await this.writeAudit(actorId, 'UPDATE', id, this.auditFields(before), this.auditFields(updated));
+    return updated;
+  }
+
+  async setActive(id: string, isActive: boolean, actorId: string): Promise<User> {
+    const before = await this.findById(id);
+    if (!isActive && id === actorId) {
+      throw new BadRequestException('You cannot deactivate your own account');
+    }
+    if (before.isActive === isActive) return before;
+
+    await this.usersRepo.update(id, { isActive });
+    const updated = await this.findById(id);
+    await this.writeAudit(
+      actorId,
+      isActive ? 'ACTIVATE' : 'DEACTIVATE',
+      id,
+      { isActive: before.isActive },
+      { isActive: updated.isActive },
+    );
+    return updated;
+  }
+
+  async resetPassword(id: string, newPassword: string, actorId: string): Promise<void> {
+    await this.findById(id);
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await this.usersRepo.update(id, { passwordHash });
+    await this.writeAudit(actorId, 'RESET_PASSWORD', id, null, { passwordReset: true });
+  }
+
+  private auditFields(user: User): Record<string, unknown> {
+    return {
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      isActive: user.isActive,
+    };
+  }
+
+  private async writeAudit(
+    actorId: string,
+    action: string,
+    entityId: string,
+    before: Record<string, unknown> | null,
+    after: Record<string, unknown> | null,
+  ): Promise<void> {
+    const audit = this.auditRepo.create({
+      userId: actorId,
+      action,
+      entity: 'user',
+      entityId,
+      before,
+      after,
+    });
+    await this.auditRepo.save(audit);
   }
 }

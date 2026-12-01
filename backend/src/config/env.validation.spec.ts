@@ -1,6 +1,11 @@
 import { envValidationSchema } from './env.validation.js';
 
-const base = { CORS_ORIGIN: 'http://localhost:5173' };
+const base = {
+  CORS_ORIGIN: 'http://localhost:5173',
+  JWT_SECRET: 'test-jwt-secret-with-at-least-32-characters',
+  ADMIN_USERNAME: 'admin',
+  ADMIN_PASSWORD: 'test-admin-password',
+};
 const parts = { DB_HOST: 'localhost', DB_USER: 'pos', DB_PASS: 'secret', DB_NAME: 'pos' };
 const errorFor = (env: object) =>
   envValidationSchema.validate({ ...base, ...env }, { allowUnknown: true }).error?.message;
