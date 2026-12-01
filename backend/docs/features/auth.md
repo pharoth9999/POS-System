@@ -10,12 +10,12 @@ The API authenticates users with a 12-hour `access_token` cookie. Every protecte
 - `POST /api/auth/logout` is public so an expired or malformed session can still be cleared. It records the user id when the cookie is valid, otherwise writes an audit row with no user id, then clears the cookie.
 - `GET /api/auth/me` is protected and returns the authenticated user’s public fields.
 - `PATCH /api/auth/password` requires the old password and changes only the authenticated user’s password, then audits `PASSWORD_CHANGE`.
-- `JwtAuthGuard` is registered globally. `@Public()` opts login, logout, and `/api/health` out of authentication.
+- `JwtStrategy` extracts the JWT from the `access_token` cookie, verifies HS256 and expiry, validates the claims, and rejects inactive users. `JwtAuthGuard` is registered globally; `@Public()` opts login, logout, and `/api/health` out of authentication.
 - `RolesGuard` checks `@Roles(...)` metadata after authentication. `UsersController` requires `Role.ADMIN` at class level.
 
 ## Behind the scenes
 - Request path: cookie-parser middleware → global `JwtAuthGuard` → global `RolesGuard` → controller → service → TypeORM.
-- `JwtAuthGuard` reads `access_token`, checks its HS256 signature and expiry through `AuthService.me`, loads an active user, and attaches the public user to the request.
+- `cookie-parser` populates `request.cookies`; Passport’s `JwtStrategy` reads `access_token`, verifies the signature and expiry, and delegates strict claim and active-user validation to `AuthService.authenticatePayload`. The validated public user is attached to the request.
 - Login database work selects the user including `password_hash`, updates `last_login_at`, then inserts an `audit_log` row. The hash column is excluded from normal selects and the login response is assembled from an explicit public-field mapping.
 - Invalid or expired cookies and inactive accounts receive 401. A valid user without the required role receives 403. Login uses one 401 message for an unknown username, wrong password, or inactive user. Requests over the login limit receive 429.
 - SQL logging was not captured during this change; queries are issued by TypeORM’s query builder/repository.

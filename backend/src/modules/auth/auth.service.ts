@@ -62,7 +62,18 @@ export class AuthService {
   async me(token?: string): Promise<AuthUser> {
     if (!token) throw new UnauthorizedException();
     const payload = this.verify(token);
-    const user = await this.users.findOneBy({ id: payload.sub, isActive: true });
+    return this.authenticatePayload(payload);
+  }
+
+  async authenticatePayload(payload: unknown): Promise<AuthUser> {
+    let claims: JwtPayload;
+    try {
+      claims = this.validatePayload(payload);
+    } catch {
+      throw new UnauthorizedException();
+    }
+
+    const user = await this.users.findOneBy({ id: claims.sub, isActive: true });
     if (!user) throw new UnauthorizedException();
     return this.toAuthUser(user);
   }
@@ -138,33 +149,35 @@ export class AuthService {
       }
 
       const decoded: unknown = JSON.parse(Buffer.from(body, 'base64url').toString());
-      if (typeof decoded !== 'object' || decoded === null || Array.isArray(decoded)) {
-        throw new Error('Invalid JWT payload');
-      }
-
-      const payload = decoded as Record<string, unknown>;
-      const now = Math.floor(Date.now() / 1000);
-      const validSubject = typeof payload.sub === 'string' && payload.sub.length > 0;
-      const validRole =
-        typeof payload.role === 'string' && Object.values(Role).includes(payload.role as Role);
-      const validExpiration =
-        typeof payload.exp === 'number' &&
-        Number.isFinite(payload.exp) &&
-        Number.isInteger(payload.exp) &&
-        payload.exp > now;
-
-      if (!validSubject || !validRole || !validExpiration) {
-        throw new Error('Invalid JWT payload');
-      }
-
-      return {
-        sub: payload.sub as string,
-        role: payload.role as User['role'],
-        exp: payload.exp as number,
-      };
+      return this.validatePayload(decoded);
     } catch {
       throw new UnauthorizedException();
     }
+  }
+
+  private validatePayload(decoded: unknown): JwtPayload {
+    if (typeof decoded !== 'object' || decoded === null || Array.isArray(decoded)) {
+      throw new Error('Invalid JWT payload');
+    }
+
+    const payload = decoded as Record<string, unknown>;
+    const now = Math.floor(Date.now() / 1000);
+    const validSubject = typeof payload.sub === 'string' && payload.sub.length > 0;
+    const validRole =
+      typeof payload.role === 'string' && Object.values(Role).includes(payload.role as Role);
+    const validExpiration =
+      typeof payload.exp === 'number' &&
+      Number.isFinite(payload.exp) &&
+      Number.isInteger(payload.exp) &&
+      payload.exp > now;
+
+    if (!validSubject || !validRole || !validExpiration) throw new Error('Invalid JWT payload');
+
+    return {
+      sub: payload.sub as string,
+      role: payload.role as User['role'],
+      exp: payload.exp as number,
+    };
   }
 
   private encode(value: object): string {
