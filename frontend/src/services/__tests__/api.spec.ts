@@ -1,7 +1,7 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 
-import { api, toApiError } from '../api'
+import { api, setUnauthorizedHandler, toApiError } from '../api'
 
 type Handler = (config: InternalAxiosRequestConfig) => {
   status: number
@@ -22,11 +22,23 @@ function adapter(handler: Handler) {
 }
 
 describe('api', () => {
-  it('sends no Authorization header (no auth right now)', async () => {
+  it('sends cookies and no Authorization header', async () => {
     const http = adapter(() => ({ status: 200 }))
     api.defaults.adapter = http
     await api.get('/users')
     expect(http.mock.calls[0]![0].headers.Authorization).toBeUndefined()
+    expect(api.defaults.withCredentials).toBe(true)
+  })
+
+  it('calls the app auth handler for a protected 401 response', async () => {
+    const onUnauthorized = vi.fn<() => void>()
+    setUnauthorizedHandler(onUnauthorized)
+    api.defaults.adapter = adapter(() => ({ status: 401 }))
+
+    await api.get('/users').catch(() => undefined)
+
+    expect(onUnauthorized).toHaveBeenCalledOnce()
+    setUnauthorizedHandler(() => undefined)
   })
 })
 

@@ -2,16 +2,33 @@ import axios, { AxiosError, type AxiosInstance } from 'axios'
 
 import type { ApiErrorBody } from '@/types'
 
-/**
- * The one axios instance every service uses. There is no auth right now
- * (removed 2026-11-21, see docs/decisions.md): requests carry no token.
- * When login comes back, its token handling goes here, and only here.
- */
+/** The single Axios client; authentication is carried by the server's HttpOnly cookie. */
 export const api: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   timeout: 15_000,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
+
+let handleUnauthorized: () => void = () => undefined
+
+export function setUnauthorizedHandler(handler: () => void): void {
+  handleUnauthorized = handler
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (
+      error instanceof AxiosError &&
+      error.response?.status === 401 &&
+      !error.config?.url?.endsWith('/auth/login')
+    ) {
+      handleUnauthorized()
+    }
+    return Promise.reject(error)
+  },
+)
 
 /** A normalized error for the UI. Use it in catch blocks instead of reading axios internals. */
 export interface ApiError {

@@ -19,6 +19,8 @@ defineSlots<
   {
     [K in `cell-${keyof T & string}`]?: (props: { row: T; value: unknown }) => unknown
   } & {
+    [K in `header-${keyof T & string}`]?: () => unknown
+  } & {
     empty?: () => unknown
   }
 >()
@@ -38,9 +40,9 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
             :key="column.key"
             scope="col"
             class="px-4 py-3 font-medium"
-            :class="[ALIGN[column.align ?? 'left'], column.class]"
+            :class="[ALIGN[column.headerAlign ?? column.align ?? 'left'], column.headerClass, column.class]"
           >
-            {{ column.label }}
+            <slot :name="`header-${column.key}`">{{ column.label }}</slot>
           </th>
         </tr>
       </thead>

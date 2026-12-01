@@ -3,18 +3,27 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import CashierLayout from '@/layouts/CashierLayout.vue'
 import { i18n } from '@/locales'
+import { useAuthStore } from '@/stores/authStore'
+import { authGuard } from '@/router/guard'
 
 import './meta'
 
 /**
  * Pages are lazy-loaded, so each view is its own chunk. Layouts are parent
  * routes: AdminLayout (sidebar back office) and CashierLayout (full-screen
- * POS). There is no login or role guard right now: every page is open.
+ * POS). The global guard restores cookie sessions and checks route roles.
  */
 export const routes: RouteRecordRaw[] = [
   {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { title: 'auth.loginTitle', public: true },
+  },
+  {
     path: '/pos',
     component: CashierLayout,
+    meta: { roles: ['ADMIN', 'CASHIER'] },
     children: [
       {
         path: '',
@@ -27,6 +36,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: AdminLayout,
+    meta: { roles: ['ADMIN'] },
     children: [
       { path: '', name: 'home', redirect: { name: 'dashboard' } },
       {
@@ -92,6 +102,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
+
+router.beforeEach((to) => authGuard(to, useAuthStore()))
 
 router.afterEach((to) => {
   const appName = i18n.global.t('app.name')

@@ -2,6 +2,11 @@
 
 Project-wide frontend decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-03-01: Restore cookie sessions from the backend
+**Decision:** Authentication uses the backend’s HttpOnly cookie. Axios sends credentials; Pinia holds only the user profile in memory and restores it from `/auth/me`. No auth token is written to localStorage.
+**Reason:** The browser must retain a session across refreshes without exposing bearer tokens to JavaScript.
+**Cost:** App startup needs a backend request before protected routes render. The existing locale preference remains in localStorage.
+
 ## 2026-11-21: Login removed (to be rebuilt)
 **Decision:** Removed the login page, `AuthLayout`, `authStore`, `useAuth`, `authService`, the token and refresh
 logic in `api.ts`, the role guard (`router/guard.ts`) and `meta.roles`. Every page is open, `/` goes to the
