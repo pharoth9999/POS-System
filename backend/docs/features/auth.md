@@ -9,7 +9,7 @@ The API authenticates users with a 12-hour `access_token` cookie. Every protecte
 - Login is limited to five attempts per source IP in any rolling 60-second window; a sixth attempt returns 429.
 - `POST /api/auth/logout` is public so an expired or malformed session can still be cleared. It records the user id when the cookie is valid, otherwise writes an audit row with no user id, then clears the cookie.
 - `GET /api/auth/me` is protected and returns the authenticated user’s public fields.
-- `PATCH /api/auth/password` requires the old password and changes only the authenticated user’s password, then audits `PASSWORD_CHANGE`.
+- `PATCH /api/auth/password` requires the old password and changes only the authenticated user’s password, then audits `PASSWORD_CHANGE`. A wrong old password returns 400, not 401, so the frontend’s 401 handler does not log the user out.
 - `JwtStrategy` extracts the JWT from the `access_token` cookie, verifies HS256 and expiry, validates the claims, and rejects inactive users. `JwtAuthGuard` is registered globally; `@Public()` opts login, logout, and `/api/health` out of authentication.
 - `RolesGuard` checks `@Roles(...)` metadata after authentication. `UsersController` requires `Role.ADMIN` at class level.
 

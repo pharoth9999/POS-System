@@ -129,12 +129,15 @@ describe('App (e2e)', () => {
       .expect(400);
   });
 
+  // A wrong old password is a 400, not a 401: the frontend treats any 401 as an
+  // expired session and logs the user out, which a typo in this form must not do.
   it('requires the old password to change a password', async () => {
-    await http()
+    const response = await http()
       .patch('/api/auth/password')
       .set('Cookie', adminCookie)
       .send({ oldPassword: 'not-the-current-password', newPassword: 'NewPassword123!' })
-      .expect(401);
+      .expect(400);
+    expect(JSON.stringify(response.body)).toContain('Current password is incorrect');
   });
 
   it('answers unknown routes with the standard error shape', async () => {
