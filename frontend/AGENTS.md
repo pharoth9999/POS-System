@@ -39,6 +39,8 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
 - UI: `BaseButton`, `BaseInput`, `BaseModal`, `BaseTable`, `PagePlaceholder`, `ReceiptPrint`.
+  Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
+  add new icons to `components/base/icons.ts`). Don't use `<img>` for icons.
   Don't style a raw `<button>` or `<table>` when a Base component exists.
 - Logic: `useMoney`, `usePagination`, `useToast`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.

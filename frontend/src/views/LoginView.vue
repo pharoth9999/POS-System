@@ -4,10 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
-import eyeIcon from '@/assets/icon/eye-solid.png'
-import eyeSlashIcon from '@/assets/icon/eye-slash-solid.png'
 import loginImage from '@/assets/images/login_image.png'
 import { toApiError } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
@@ -134,12 +133,7 @@ async function submit() {
                   :aria-pressed="showPassword"
                   @click="showPassword = !showPassword"
                 >
-                  <img
-                    :src="showPassword ? eyeSlashIcon : eyeIcon"
-                    alt=""
-                    aria-hidden="true"
-                    class="size-4 object-contain"
-                  />
+                  <BaseIcon :name="showPassword ? 'eye-slash' : 'eye'" class="size-4 text-ink" />
                 </button>
               </div>
               <p v-if="passwordError" class="text-sm text-red-600">{{ passwordError }}</p>
