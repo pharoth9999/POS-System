@@ -41,6 +41,19 @@ export const envValidationSchema = Joi.object({
   DB_PASS: Joi.string(),
   DB_NAME: Joi.string(),
 
+  // Product images: any S3-compatible store. MinIO locally (infra/docker-compose.yml),
+  // Cloudflare R2 in production (see infra/README.md). All required: the app won't boot without them.
+  S3_ENDPOINT: Joi.string().uri({ scheme: ['http', 'https'] }).required(),
+  S3_REGION: Joi.string().required(), // "auto" for R2
+  S3_BUCKET: Joi.string().required(),
+  S3_ACCESS_KEY_ID: Joi.string().required(),
+  S3_SECRET_ACCESS_KEY: Joi.string().required(),
+  // Public base URL that serves the bucket's objects, e.g. http://localhost:9000/pos-products
+  // or https://pub-xxx.r2.dev. Image URLs in responses are built from it.
+  S3_PUBLIC_URL: Joi.string().uri({ scheme: ['http', 'https'] }).required(),
+  // true for MinIO (http://host:9000/bucket/key), false for R2.
+  S3_FORCE_PATH_STYLE: Joi.boolean().required(),
+
   TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),
   TELEGRAM_CHAT_ID: Joi.string().allow('').default(''),
 })

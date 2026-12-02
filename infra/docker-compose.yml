@@ -1,5 +1,5 @@
-# Development database for the POS system. Only Postgres runs in Docker.
-# The backend and frontend run locally with hot reload.
+# Development services for the POS system: Postgres, and MinIO (S3-compatible storage for
+# product images). The backend and frontend run locally with hot reload.
 # See infra/README.md.
 #
 # Run it from backend/ so the credentials come from backend/.env:
@@ -7,9 +7,9 @@
 #   npm run db:up      # start and wait until healthy
 #   npm run db:down    # stop (keeps the data volume)
 #
-# Values come from backend/.env (DB_USER / DB_PASS / DB_NAME / DB_PORT), so
-# the database always matches what the backend connects with. The defaults
-# below are only used when no env file is given.
+# Values come from backend/.env (DB_* and S3_*), so the containers always match
+# what the backend connects with. The defaults below are only used when no env
+# file is given.
 name: pos-system
 
 services:
@@ -35,7 +35,53 @@ services:
       retries: 10
       start_period: 10s
 
+  # S3 API on :9000, web console on :9001 (log in with S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY).
+  # MinIO no longer publishes Docker images, so this is the community-maintained build
+  # from Pigsty (same MinIO server). In production the backend uses Cloudflare R2 instead.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    container_name: pos-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      # Locally the backend uses the root user as its S3 key. The password needs 8+ characters.
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-pos_minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-pos_minio_password}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - pos_miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  # One-shot: creates the bucket and makes its objects publicly readable (like an R2 public
+  # bucket), then exits. Safe to run again.
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+    container_name: pos-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://minio:9000 "$$MINIO_USER" "$$MINIO_PASSWORD" &&
+        mc mb --ignore-existing "local/$$BUCKET" &&
+        mc anonymous set download "local/$$BUCKET"
+    environment:
+      MINIO_USER: ${S3_ACCESS_KEY_ID:-pos_minio}
+      MINIO_PASSWORD: ${S3_SECRET_ACCESS_KEY:-pos_minio_password}
+      BUCKET: ${S3_BUCKET:-pos-products}
+
 volumes:
   # Holds all database data. `npm run db:down` keeps it. Only an explicit
   # `docker volume rm pos-system_pos_pgdata` deletes it.
   pos_pgdata:
+  # Holds the uploaded images. Deleted only by `docker volume rm pos-system_pos_miniodata`.
+  pos_miniodata:

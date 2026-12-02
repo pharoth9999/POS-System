@@ -7,7 +7,7 @@ An admin can put stock into a warehouse or shop in one of two ways: as a **purch
 ## How it works
 | Endpoint (all ADMIN only) | Body / query | Result |
 | --- | --- | --- |
-| `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`) and `location` |
+| `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`, `imageUrl`, `thumbnailUrl`) and `location` |
 | `POST /api/stock/in` | `{ type: "PURCHASE" \| "ADJUSTMENT", locationId, supplierId?, currency?, reason?, lines: [{ productId, quantity, unitCost? }] }` | `201 { locationId, purchaseId, movements: [{ id, productId, qtyChange, balance }] }` |
 | `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note?, lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
 | `GET /api/locations` | | All locations, so the client can find ids (e.g. `WH_A`) |

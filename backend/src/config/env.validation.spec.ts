@@ -6,9 +6,18 @@ const base = {
   ADMIN_USERNAME: 'admin',
   ADMIN_PASSWORD: 'test-admin-password',
 };
+const s3 = {
+  S3_ENDPOINT: 'http://localhost:9000',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'pos-products',
+  S3_ACCESS_KEY_ID: 'key',
+  S3_SECRET_ACCESS_KEY: 'secret',
+  S3_PUBLIC_URL: 'http://localhost:9000/pos-products',
+  S3_FORCE_PATH_STYLE: 'true',
+};
 const parts = { DB_HOST: 'localhost', DB_USER: 'pos', DB_PASS: 'secret', DB_NAME: 'pos' };
 const errorFor = (env: object) =>
-  envValidationSchema.validate({ ...base, ...env }, { allowUnknown: true }).error?.message;
+  envValidationSchema.validate({ ...base, ...s3, ...env }, { allowUnknown: true }).error?.message;
 
 describe('envValidationSchema: database settings', () => {
   it('accepts the DB_* parts', () => {
@@ -25,5 +34,15 @@ describe('envValidationSchema: database settings', () => {
 
   it('rejects a non-Postgres DATABASE_URL', () => {
     expect(errorFor({ DATABASE_URL: 'mysql://pos@localhost/pos' })).toContain('DATABASE_URL');
+  });
+});
+
+describe('envValidationSchema: S3 storage', () => {
+  it.each(Object.keys(s3))('fails fast when %s is missing', (name) => {
+    expect(errorFor({ ...parts, [name]: undefined })).toContain(name);
+  });
+
+  it('rejects an S3_PUBLIC_URL that is not http(s)', () => {
+    expect(errorFor({ ...parts, S3_PUBLIC_URL: 'pos-products' })).toContain('S3_PUBLIC_URL');
   });
 });

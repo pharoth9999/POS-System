@@ -22,6 +22,16 @@ export interface AppConfig {
     botToken: string;
     chatId: string;
   };
+  s3: {
+    endpoint: string;
+    region: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    /** No trailing slash. */
+    publicUrl: string;
+    forcePathStyle: boolean;
+  };
 }
 
 export const parseOrigins = (value: string): string[] =>
@@ -50,5 +60,14 @@ export default (): AppConfig => ({
   telegram: {
     botToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
     chatId: process.env.TELEGRAM_CHAT_ID ?? '',
+  },
+  s3: {
+    endpoint: process.env.S3_ENDPOINT!,
+    region: process.env.S3_REGION!,
+    bucket: process.env.S3_BUCKET!,
+    accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+    publicUrl: (process.env.S3_PUBLIC_URL ?? '').replace(/\/+$/, ''),
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
   },
 });

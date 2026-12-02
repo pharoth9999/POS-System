@@ -49,6 +49,9 @@ the module's own folder and other modules' exported services. Use what exists. I
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
   `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
   ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
+- Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
+  and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
+  `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.
 - Logic used by 2+ modules goes in `src/common/` or in the owning module's exported service.
 - When you add something reusable, list it above so the next agent finds it.
 - In your final summary, say what you reused and what you added to `common/`.

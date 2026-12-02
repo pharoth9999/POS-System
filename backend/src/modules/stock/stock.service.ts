@@ -78,7 +78,9 @@ export class StockService {
         },
       );
     }
-    return paginate(await qb.getManyAndCount(), query);
+    const [levels, total] = await qb.getManyAndCount();
+    for (const level of levels) this.products.withImageUrls(level.product);
+    return paginate([levels, total], query);
   }
 
   /** PURCHASE (from a supplier) or ADJUSTMENT (with a reason). Raises the balance. */

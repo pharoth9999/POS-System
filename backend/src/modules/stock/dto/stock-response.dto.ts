@@ -1,5 +1,6 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, IntersectionType, OmitType } from '@nestjs/swagger';
 import { Location } from '../../locations/entities/location.entity.js';
+import { ProductImageUrlsDto } from '../../products/dto/product-response.dto.js';
 import { Product } from '../../products/entities/product.entity.js';
 import { Unit } from '../../units/entities/unit.entity.js';
 import { StockLevel } from '../entities/stock-level.entity.js';
@@ -46,10 +47,10 @@ export class StockChangeResultDto {
 }
 
 /** Product inside a GET /stock row: the product with its unit (category isn't loaded). */
-export class StockLevelProductDto extends OmitType(Product, [
-  'category',
-  'unit',
-] as const) {
+export class StockLevelProductDto extends IntersectionType(
+  OmitType(Product, ['category', 'unit', 'imageKey'] as const),
+  ProductImageUrlsDto,
+) {
   @ApiProperty({ type: () => Unit })
   unit: Unit;
 }
