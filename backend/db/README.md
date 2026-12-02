@@ -1,6 +1,7 @@
 # Database: migrate, revert, seed
 
-PostgreSQL 17 with TypeORM. The schema follows `pos-schema.dbml` exactly: 24 tables, 13 enum types.
+PostgreSQL 17 with TypeORM. The schema follows [`database/pos-schema.dbml`](../../database/pos-schema.dbml): 24 tables, 14 enum types.
+Every migration after `Init` updates the DBML in the same commit, with a note naming the migration.
 `synchronize` is off, so the schema changes only through migrations.
 
 | What | Where |
@@ -68,7 +69,7 @@ To wipe the local database and rebuild it, run `npm run db:reset`. It asks you t
 
 ## Changing the schema
 
-1. Update `pos-schema.dbml` first. It is the source of truth.
+1. Update `database/pos-schema.dbml` first. It is the source of truth.
 2. Change the entities to match it.
 3. Run `npm run migration:generate -- src/database/migrations/<Name>` and **read the SQL**.
 4. Check that `npm run migration:run`, `npm run migration:revert` and `npm run migration:run` again all work.
@@ -100,6 +101,7 @@ TypeORM gets a few things wrong, so check the generated SQL for these:
 | `CHK_transfer_lines_qty_received_non_negative` | `qty_received >= 0` |
 | `CHK_transfer_lines_reason_when_short` | `reason` is required when `qty_short > 0` |
 | `CHK_sales_credit_needs_member` | `credit_amount = 0 OR member_id IS NOT NULL` (walk-in customers can't buy on credit) |
+| `CHK_stock_movements_reason_only_stock_out` | `(type = 'STOCK_OUT') = (reason IS NOT NULL)`: a stock out always has a reason, and nothing else has one |
 
 Some rules in the notes can't be a CHECK, so the services must enforce them:
 

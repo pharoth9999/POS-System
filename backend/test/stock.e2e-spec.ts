@@ -1,0 +1,515 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { Decimal } from 'decimal.js';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
+import { AppModule } from './../src/app.module.js';
+import { configureApp } from './../src/app.setup.js';
+
+const cookieHeader = (setCookie: string | string[] | undefined): string =>
+  (Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [])
+    .map((cookie) => cookie.split(';')[0]!)
+    .join('; ');
+
+interface Location {
+  id: string;
+  code: string;
+}
+
+// Requires the migrated + seeded database (see backend/db/README.md).
+// Each run creates its own products and supplier, so runs never collide.
+describe('Stock (e2e)', () => {
+  let app: INestApplication<App>;
+  let db: DataSource;
+  let adminCookie: string;
+  let warehouseA: Location;
+  let inTransit: Location;
+  const run = Date.now();
+
+  const http = () => request(app.getHttpServer());
+  const asAdmin = {
+    get: (url: string) => http().get(url).set('Cookie', adminCookie),
+    post: (url: string) => http().post(url).set('Cookie', adminCookie),
+    patch: (url: string) => http().patch(url).set('Cookie', adminCookie),
+  };
+
+  /** A fresh active product, so balances start at nothing. */
+  async function createProduct(
+    suffix: string,
+    isActive = true,
+  ): Promise<string> {
+    const [category] = (await db.query(
+      `SELECT id FROM categories ORDER BY id LIMIT 1`,
+    )) as Array<{ id: string }>;
+    const [unit] = (await db.query(
+      `SELECT id FROM units ORDER BY id LIMIT 1`,
+    )) as Array<{ id: string }>;
+    const [row] = (await db.query(
+      `INSERT INTO products (code, name_km, name_en, category_id, unit_id, buy_price, sell_price, is_active)
+       VALUES ($1, $2, $3, $4, $5, '1.50', '2.00', $6) RETURNING id`,
+      [
+        `E2E-${run}-${suffix}`,
+        `ផលិតផល ${suffix}`,
+        `E2E product ${suffix}`,
+        category!.id,
+        unit!.id,
+        isActive,
+      ],
+    )) as Array<{ id: string }>;
+    return row!.id;
+  }
+
+  const balance = async (
+    locationId: string,
+    productId: string,
+  ): Promise<string | null> => {
+    const rows = (await db.query(
+      `SELECT quantity FROM stock_levels WHERE location_id = $1 AND product_id = $2`,
+      [locationId, productId],
+    )) as Array<{ quantity: string }>;
+    return rows[0]?.quantity ?? null;
+  };
+
+  const movements = (productId: string) =>
+    db.query(
+      `SELECT type, qty_change, ref_type, ref_id, reason, note, unit_cost, user_id
+       FROM stock_movements WHERE product_id = $1 ORDER BY id`,
+      [productId],
+    ) as Promise<
+      Array<{
+        type: string;
+        qty_change: string;
+        ref_type: string | null;
+        ref_id: string | null;
+        reason: string | null;
+        note: string | null;
+        unit_cost: string | null;
+        user_id: string | null;
+      }>
+    >;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = configureApp(moduleFixture.createNestApplication());
+    await app.init();
+    db = app.get(DataSource);
+
+    const login = await http()
+      .post('/api/auth/login')
+      .send({
+        username: process.env.ADMIN_USERNAME,
+        password: process.env.ADMIN_PASSWORD,
+      })
+      .expect(200);
+    adminCookie = cookieHeader(login.headers['set-cookie']);
+
+    const { body } = await asAdmin.get('/api/locations').expect(200);
+    const locations = body as Location[];
+    warehouseA = locations.find((location) => location.code === 'WH_A')!;
+    inTransit = locations.find((location) => location.code === 'IN_TRANSIT')!;
+    expect(warehouseA).toBeDefined();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('access', () => {
+    it('needs a login', async () => {
+      await http().get('/api/stock').expect(401);
+      await http().post('/api/stock/in').send({}).expect(401);
+    });
+
+    it('is ADMIN only', async () => {
+      const username = `e2e_stock_cashier_${run}`;
+      await asAdmin
+        .post('/api/users')
+        .send({
+          username,
+          fullName: 'Stock Cashier',
+          password: 'Cashier123!',
+          role: 'CASHIER',
+        })
+        .expect(201);
+      const login = await http()
+        .post('/api/auth/login')
+        .send({ username, password: 'Cashier123!' })
+        .expect(200);
+      const cashier = cookieHeader(login.headers['set-cookie']);
+
+      await http().get('/api/stock').set('Cookie', cashier).expect(403);
+      await http()
+        .post('/api/stock/in')
+        .set('Cookie', cashier)
+        .send({})
+        .expect(403);
+      await http()
+        .post('/api/stock/out')
+        .set('Cookie', cashier)
+        .send({})
+        .expect(403);
+      await http().get('/api/suppliers').set('Cookie', cashier).expect(403);
+    });
+  });
+
+  describe('stock in, stock out and balances', () => {
+    let productId: string;
+    let supplierId: string;
+
+    beforeAll(async () => {
+      productId = await createProduct('main');
+      const { body } = await asAdmin
+        .post('/api/suppliers')
+        .send({ name: `E2E Supplier ${run}`, phone: '012345678' })
+        .expect(201);
+      supplierId = body.id as string;
+    });
+
+    it('enters opening stock at Warehouse A as an ADJUSTMENT', async () => {
+      const res = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Opening stock',
+          lines: [{ productId, quantity: '10' }],
+        })
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        locationId: warehouseA.id,
+        purchaseId: null,
+      });
+      expect(res.body.movements).toEqual([
+        expect.objectContaining({
+          productId,
+          qtyChange: '10.000',
+          balance: '10.000',
+        }),
+      ]);
+      expect(await balance(warehouseA.id, productId)).toBe('10.000');
+      expect(await movements(productId)).toEqual([
+        expect.objectContaining({
+          type: 'ADJUSTMENT',
+          qty_change: '10.000',
+          ref_type: 'adjustment',
+          reason: null,
+          note: 'Opening stock',
+          unit_cost: '1.50', // the product's buy price when no cost is given
+        }),
+      ]);
+    });
+
+    it('buys from a supplier in KHR: purchase saved, balance raised, costs converted to USD', async () => {
+      const [rate] = (await db.query(
+        `SELECT id, rate FROM exchange_rates WHERE from_currency = 'USD' AND to_currency = 'KHR'
+         AND effective_from <= now() ORDER BY effective_from DESC LIMIT 1`,
+      )) as Array<{ id: string; rate: string }>;
+
+      const res = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId,
+          currency: 'KHR',
+          lines: [{ productId, quantity: '2', unitCost: '4100' }],
+        })
+        .expect(201);
+
+      const purchaseId = res.body.purchaseId as string;
+      expect(purchaseId).toMatch(/^\d+$/);
+      expect(await balance(warehouseA.id, productId)).toBe('12.000');
+
+      const [purchase] = (await db.query(
+        `SELECT * FROM purchases WHERE id = $1`,
+        [purchaseId],
+      )) as Array<Record<string, string>>;
+      const expectedUsd = new Decimal('8200')
+        .dividedBy(rate!.rate)
+        .toFixed(2, Decimal.ROUND_HALF_UP);
+      expect(purchase).toMatchObject({
+        supplier_id: supplierId,
+        currency: 'KHR',
+        total: '8200.00',
+        exchange_rate_id: rate!.id,
+        rate: rate!.rate,
+        total_usd: expectedUsd,
+      });
+
+      const lines = (await db.query(
+        `SELECT product_id, quantity, unit_cost_usd FROM purchase_lines WHERE purchase_id = $1`,
+        [purchaseId],
+      )) as Array<Record<string, string>>;
+      const unitUsd = new Decimal('4100')
+        .dividedBy(rate!.rate)
+        .toFixed(2, Decimal.ROUND_HALF_UP);
+      expect(lines).toEqual([
+        { product_id: productId, quantity: '2.000', unit_cost_usd: unitUsd },
+      ]);
+
+      expect((await movements(productId)).at(-1)).toMatchObject({
+        type: 'STOCK_IN',
+        qty_change: '2.000',
+        ref_type: 'purchase',
+        ref_id: purchaseId,
+        unit_cost: unitUsd,
+      });
+    });
+
+    it('stock out lowers the balance and records the reason', async () => {
+      const res = await asAdmin
+        .post('/api/stock/out')
+        .send({
+          locationId: warehouseA.id,
+          reason: 'DAMAGED',
+          note: 'Crushed box',
+          lines: [{ productId, quantity: '3' }],
+        })
+        .expect(201);
+
+      expect(res.body.movements[0]).toMatchObject({
+        qtyChange: '-3.000',
+        balance: '9.000',
+      });
+      expect(await balance(warehouseA.id, productId)).toBe('9.000');
+      expect((await movements(productId)).at(-1)).toMatchObject({
+        type: 'STOCK_OUT',
+        qty_change: '-3.000',
+        reason: 'DAMAGED',
+        note: 'Crushed box',
+      });
+    });
+
+    it('rejects a stock out over the balance and changes nothing', async () => {
+      const before = await movements(productId);
+      const res = await asAdmin
+        .post('/api/stock/out')
+        .send({
+          locationId: warehouseA.id,
+          reason: 'LOST',
+          lines: [{ productId, quantity: '9.001' }],
+        })
+        .expect(409);
+
+      expect(JSON.stringify(res.body)).toContain('9.000 available');
+      expect(await balance(warehouseA.id, productId)).toBe('9.000');
+      expect(await movements(productId)).toHaveLength(before.length);
+    });
+
+    it('rolls back every line when one line is short', async () => {
+      const other = await createProduct('rollback');
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Opening stock',
+          lines: [{ productId: other, quantity: '5' }],
+        })
+        .expect(201);
+
+      await asAdmin
+        .post('/api/stock/out')
+        .send({
+          locationId: warehouseA.id,
+          reason: 'OTHER',
+          lines: [
+            { productId: other, quantity: '1' },
+            { productId, quantity: '1000' },
+          ],
+        })
+        .expect(409);
+
+      expect(await balance(warehouseA.id, other)).toBe('5.000');
+      expect(await balance(warehouseA.id, productId)).toBe('9.000');
+    });
+
+    it('writes an audit_log row for each change', async () => {
+      const rows = (await db.query(
+        `SELECT action, entity FROM audit_log WHERE after::text LIKE $1 ORDER BY id`,
+        [`%"productId": "${productId}"%`],
+      )) as Array<{ action: string; entity: string }>;
+      expect(rows).toEqual([
+        { action: 'STOCK_IN', entity: 'stock_movement' },
+        { action: 'STOCK_IN', entity: 'purchase' },
+        { action: 'STOCK_OUT', entity: 'stock_movement' },
+      ]);
+    });
+
+    it('GET /stock filters by location and search', async () => {
+      const res = await asAdmin
+        .get(`/api/stock?location_id=${warehouseA.id}&search=E2E-${run}-main`)
+        .expect(200);
+      expect(res.body.meta.total).toBe(1);
+      expect(res.body.items[0]).toMatchObject({
+        locationId: warehouseA.id,
+        productId,
+        quantity: '9.000',
+        product: { code: `E2E-${run}-main` },
+        location: { code: 'WH_A' },
+      });
+
+      const elsewhere = await asAdmin
+        .get(`/api/stock?location_id=${inTransit.id}&search=E2E-${run}-main`)
+        .expect(200);
+      expect(elsewhere.body.meta.total).toBe(0);
+    });
+  });
+
+  describe('validation', () => {
+    let productId: string;
+
+    beforeAll(async () => {
+      productId = await createProduct('validation');
+    });
+
+    const adjustment = (overrides: Record<string, unknown> = {}) => ({
+      type: 'ADJUSTMENT',
+      locationId: warehouseA.id,
+      reason: 'Count correction',
+      lines: [{ productId, quantity: '1' }],
+      ...overrides,
+    });
+
+    it.each([
+      ['a zero quantity', { lines: [{ productId: '1', quantity: '0' }] }],
+      ['a numeric quantity', { lines: [{ productId: '1', quantity: 1 }] }],
+      ['4 decimals', { lines: [{ productId: '1', quantity: '1.0001' }] }],
+      ['no lines', { lines: [] }],
+      ['an adjustment without a reason', { reason: undefined }],
+      [
+        'a purchase without a supplier',
+        { type: 'PURCHASE', reason: undefined },
+      ],
+      ['an unknown type', { type: 'GIFT' }],
+    ])('rejects %s with 400', async (_name, overrides) => {
+      await asAdmin
+        .post('/api/stock/in')
+        .send(adjustment(overrides))
+        .expect(400);
+    });
+
+    it('rejects the same product twice in one request', async () => {
+      await asAdmin
+        .post('/api/stock/in')
+        .send(
+          adjustment({
+            lines: [
+              { productId, quantity: '1' },
+              { productId, quantity: '2' },
+            ],
+          }),
+        )
+        .expect(400);
+    });
+
+    it('rejects stock changes at the virtual IN_TRANSIT location', async () => {
+      await asAdmin
+        .post('/api/stock/in')
+        .send(adjustment({ locationId: inTransit.id }))
+        .expect(400);
+    });
+
+    it('rejects stock in for an inactive product', async () => {
+      const inactive = await createProduct('inactive', false);
+      await asAdmin
+        .post('/api/stock/in')
+        .send(adjustment({ lines: [{ productId: inactive, quantity: '1' }] }))
+        .expect(400);
+    });
+
+    it('rejects a stock out reason outside DAMAGED, LOST, OTHER', async () => {
+      await asAdmin
+        .post('/api/stock/out')
+        .send({
+          locationId: warehouseA.id,
+          reason: 'EXPIRED',
+          lines: [{ productId, quantity: '1' }],
+        })
+        .expect(400);
+    });
+
+    it('rejects a purchase without unit costs', async () => {
+      const { body } = await asAdmin
+        .post('/api/suppliers')
+        .send({ name: `E2E No Cost ${run}` })
+        .expect(201);
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId: body.id,
+          lines: [{ productId, quantity: '1' }],
+        })
+        .expect(400);
+    });
+  });
+
+  describe('suppliers', () => {
+    it('creates, lists, updates and deactivates a supplier', async () => {
+      const name = `E2E Crud Supplier ${run}`;
+      const created = await asAdmin
+        .post('/api/suppliers')
+        .send({ name, contactName: 'Dara' })
+        .expect(201);
+      expect(created.body).toMatchObject({
+        name,
+        contactName: 'Dara',
+        isActive: true,
+      });
+
+      const list = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(name)}`)
+        .expect(200);
+      expect(list.body.items).toEqual([
+        expect.objectContaining({ id: created.body.id }),
+      ]);
+
+      const updated = await asAdmin
+        .patch(`/api/suppliers/${created.body.id}`)
+        .send({ phone: '098765432', isActive: false })
+        .expect(200);
+      expect(updated.body).toMatchObject({
+        phone: '098765432',
+        isActive: false,
+      });
+
+      await asAdmin.get(`/api/suppliers/${created.body.id}`).expect(200);
+    });
+
+    it('rejects a duplicate name with 409, ignoring case', async () => {
+      const name = `E2E Dup Supplier ${run}`;
+      await asAdmin.post('/api/suppliers').send({ name }).expect(201);
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ name: name.toUpperCase() })
+        .expect(409);
+    });
+
+    it('refuses purchases from an inactive supplier', async () => {
+      const productId = await createProduct('inactive-supplier');
+      const { body } = await asAdmin
+        .post('/api/suppliers')
+        .send({ name: `E2E Inactive ${run}` })
+        .expect(201);
+      await asAdmin
+        .patch(`/api/suppliers/${body.id}`)
+        .send({ isActive: false })
+        .expect(200);
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId: body.id,
+          lines: [{ productId, quantity: '1', unitCost: '1.00' }],
+        })
+        .expect(400);
+    });
+  });
+});
