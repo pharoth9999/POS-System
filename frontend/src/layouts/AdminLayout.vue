@@ -3,15 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-import dashboardIcon from '@/assets/icon/dashboard.png'
-import debtIcon from '@/assets/icon/debt.png'
-import memberIcon from '@/assets/icon/member.png'
-import profileIcon from '@/assets/icon/profile.png'
-import settingIcon from '@/assets/icon/setting.png'
-import stockIcon from '@/assets/icon/stock.png'
-import tranferIcon from '@/assets/icon/tranfer.png'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import UserMenu from '@/components/auth/UserMenu.vue'
+import BaseIcon from '@/components/base/BaseIcon.vue'
+import type { IconName } from '@/components/base/icons'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -26,14 +21,14 @@ const NAV = [
   'settings',
 ] as const
 
-const NAV_ICONS: Partial<Record<(typeof NAV)[number], string>> = {
-  dashboard: dashboardIcon,
-  stock: stockIcon,
-  transfers: tranferIcon,
-  members: memberIcon,
-  debts: debtIcon,
-  users: profileIcon,
-  settings: settingIcon,
+const NAV_ICONS: Record<(typeof NAV)[number], IconName> = {
+  dashboard: 'dashboard',
+  stock: 'stock',
+  transfers: 'transfer',
+  members: 'member',
+  debts: 'debt',
+  users: 'user',
+  settings: 'setting',
 }
 
 // This layout is protected by the ADMIN route metadata.
@@ -77,13 +72,7 @@ watch(
           class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
           active-class="!bg-brand-600 !text-white"
         >
-          <img
-            v-if="item.icon"
-            :src="item.icon"
-            alt=""
-            aria-hidden="true"
-            class="mr-3 size-5 shrink-0 object-contain brightness-0 invert"
-          />
+          <BaseIcon :name="item.icon" class="mr-3 size-5 shrink-0" />
           {{ item.label }}
         </RouterLink>
       </nav>

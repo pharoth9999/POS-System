@@ -4,10 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
-import logoutIcon from '@/assets/icon/logout.png'
-import profileIcon from '@/assets/icon/profile.png'
 import { useAuthStore } from '@/stores/authStore'
 
 const props = withDefaults(defineProps<{ profileToSettings?: boolean }>(), {
@@ -47,15 +46,15 @@ function requestLogout() {
       :to="{ name: 'settings' }"
       class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100"
     >
-      <img :src="profileIcon" alt="" aria-hidden="true" class="size-5 object-contain" />
+      <BaseIcon name="profile" class="size-5 text-ink" />
       <span class="hidden max-w-36 truncate font-semibold sm:inline">{{ auth.user?.username }}</span>
     </RouterLink>
     <button
       type="button"
-      class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-red-50"
+      class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium cursor-pointer hover:bg-red-50"
       @click="requestLogout"
     >
-      <img :src="logoutIcon" alt="" aria-hidden="true" class="size-5 object-contain" />
+      <BaseIcon name="logout" class="size-5 text-ink" />
       {{ t('auth.logout') }}
     </button>
   </div>

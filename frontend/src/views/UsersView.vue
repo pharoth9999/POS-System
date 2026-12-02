@@ -3,12 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
-import addIcon from '@/assets/icon/add.png'
-import optionIcon from '@/assets/icon/option.png'
-import profileIcon from '@/assets/icon/profile.png'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -322,7 +320,7 @@ function sortIndicator(key: SortKey): string {
         <p class="mt-1 text-sm text-slate-500">{{ t('users.description') }}</p>
       </div>
       <BaseButton @click="openCreateDialog">
-        <img :src="addIcon" alt="" aria-hidden="true" class="size-4 object-contain brightness-0 invert" />
+        <BaseIcon name="add" class="size-4" />
         {{ t('users.addUser') }}
       </BaseButton>
     </div>
@@ -375,7 +373,7 @@ function sortIndicator(key: SortKey): string {
         <template #cell-username="{ row }">
           <div class="flex min-w-56 items-center justify-start gap-3 text-left">
             <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
-              <img :src="profileIcon" alt="" aria-hidden="true" class="size-5 object-contain" />
+              <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
             <div class="min-w-0">
               <p class="truncate font-semibold text-slate-800">{{ row.fullName }}</p>
@@ -413,7 +411,7 @@ function sortIndicator(key: SortKey): string {
               :aria-expanded="activeMenuId === row.id"
               @click.stop="toggleActionMenu(row, $event)"
             >
-              <img :src="optionIcon" alt="" aria-hidden="true" class="size-5 object-contain" />
+              <BaseIcon name="option" class="size-5 text-ink" />
             </button>
             <Teleport to="body">
               <div
