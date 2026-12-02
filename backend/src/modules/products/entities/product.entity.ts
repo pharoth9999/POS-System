@@ -1,3 +1,5 @@
+import { ApiHideProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -61,6 +63,16 @@ export class Product {
 
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
+
+  /**
+   * Storage key of the main image, `products/{id}/{uuid}.webp`; the thumbnail is the same key
+   * ending in `-thumb.webp`. Never sent to clients: responses carry `imageUrl` / `thumbnailUrl`
+   * (ProductsService.withImageUrls). Added after the original DBML (migration ProductImageKey).
+   */
+  @ApiHideProperty()
+  @Exclude()
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  imageKey: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

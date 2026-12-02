@@ -137,6 +137,7 @@ Table products {
   buy_price decimal(12,2) [not null, note: 'USD']
   sell_price decimal(12,2) [not null, note: 'USD']
   is_active boolean [not null, default: true]
+  image_key varchar(255) [note: 'S3 key products/{id}/{uuid}.webp; thumbnail = same key ending -thumb.webp. Null = no image (migration ProductImageKey)']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 

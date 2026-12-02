@@ -2,6 +2,20 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-02: Product images in S3-compatible storage (MinIO locally, R2 in production)
+**Decision:** Product images go to an S3 bucket through `@aws-sdk/client-s3`. Locally that's MinIO in docker-compose,
+in production Cloudflare R2. Only the `S3_*` env vars differ, and all are required at startup.
+The backend converts every upload with sharp to WebP (1024 px main image plus a 256 px thumbnail) and stores it under a new uuid key.
+The database keeps only the key (`products.image_key`). Responses carry public URLs built from `S3_PUBLIC_URL`.
+Image routes are ADMIN only: the project has no MANAGER role.
+**Reason:** R2 has no egress fees and speaks the S3 API, so the same code runs locally with no cloud account.
+Re-encoding checks that the file really is an image, removes EXIF (GPS, camera), and keeps files small for the POS screen.
+New keys mean a file never changes, so it can be cached for a year, and a replaced image never shows stale.
+**Cost:** Uploads go through the backend (max 2 MB, held in memory) instead of direct-to-bucket presigned uploads.
+That's fine for a few admins. `@aws-sdk/s3-request-presigner` isn't installed because nothing needs a signed URL:
+the bucket is public-read and uploads are server-side. If a failed delete leaves a file behind, it's only logged.
+MinIO no longer publishes Docker images, so compose and CI use the Pigsty community build (`pgsty/minio`, `pgsty/mc`).
+
 ## 2026-12-02: Stock changes: ledger + atomic balance update, two DBML additions
 **Decision:** Every stock change inserts a `stock_movements` row and updates `stock_levels` in the same transaction.
 Increases use `INSERT ... ON CONFLICT DO UPDATE`. Decreases use `UPDATE ... WHERE quantity >= $qty`, and no row back means 409.
@@ -11,7 +25,7 @@ Audit rows go through the new `AuditService` using the caller's transaction.
 DTO decimals must be JSON strings: `@IsDecimalString` validates the raw value, before the pipe's implicit conversion.
 **Reason:** Single-statement updates make the "never below 0" rule hold under concurrent requests without explicit locks.
 A fixed lock order prevents deadlocks. Reasons as an enum make loss reports possible.
-**Cost:** `pos-schema.dbml` must be updated with the two new columns, or it's no longer the source of truth.
+**Cost:** The DBML (`database/pos-schema.dbml`) records both columns, with a note naming the migration.
 The users and auth services still write audit rows their own way.
 
 ## 2026-11-30: Cookie JWT authentication and role guards
