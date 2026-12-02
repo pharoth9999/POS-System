@@ -13,6 +13,8 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('POS System API')
     .setVersion('0.1.0')
+    // Log in with POST /api/auth/login first: the browser then sends the cookie.
+    .addCookieAuth('access_token')
     .build();
   SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swaggerConfig));
 

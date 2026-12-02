@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 /** Query params for list endpoints: `?page=1&limit=20&search=abc`. */
@@ -31,6 +31,21 @@ export interface PaginationMeta {
   page: number;
   limit: number;
   total: number;
+  totalPages: number;
+}
+
+/** Swagger model for `meta` in a paginated response (see `@ApiPaginatedResponse`). */
+export class PaginationMetaDto implements PaginationMeta {
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 20 })
+  limit: number;
+
+  @ApiProperty({ example: 57, description: 'Rows matching the filters, across all pages' })
+  total: number;
+
+  @ApiProperty({ example: 3 })
   totalPages: number;
 }
 

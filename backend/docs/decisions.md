@@ -2,6 +2,18 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-02: Stock changes: ledger + atomic balance update, two DBML additions
+**Decision:** Every stock change inserts a `stock_movements` row and updates `stock_levels` in the same transaction.
+Increases use `INSERT ... ON CONFLICT DO UPDATE`. Decreases use `UPDATE ... WHERE quantity >= $qty`, and no row back means 409.
+Lines are processed in product-id order. Two columns were added beyond the DBML, as agreed with the project owner:
+`locations.is_active`, and `stock_movements.reason` (enum `stock_out_reason`: DAMAGED, LOST, OTHER; set on STOCK_OUT only, enforced by a CHECK).
+Audit rows go through the new `AuditService` using the caller's transaction.
+DTO decimals must be JSON strings: `@IsDecimalString` validates the raw value, before the pipe's implicit conversion.
+**Reason:** Single-statement updates make the "never below 0" rule hold under concurrent requests without explicit locks.
+A fixed lock order prevents deadlocks. Reasons as an enum make loss reports possible.
+**Cost:** `pos-schema.dbml` must be updated with the two new columns, or it's no longer the source of truth.
+The users and auth services still write audit rows their own way.
+
 ## 2026-11-30: Cookie JWT authentication and role guards
 **Decision:** Reintroduce authentication with 12-hour HS256 JWTs in an HttpOnly cookie. A global guard reloads the active user on every protected request; route roles use a second global guard. Health, login, and logout are public, and user management requires ADMIN.
 **Reason:** Deactivation and role changes must take effect immediately, and logout must be able to clear expired cookies.

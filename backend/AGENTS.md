@@ -40,6 +40,15 @@ the module's own folder and other modules' exported services. Use what exists. I
   `@QuantityColumn()` / `@RateColumn()` / `@DecimalColumn(p, s)` (`columns/`), `ParseIdPipe` (bigint route ids),
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
   `PaginationQueryDto` + `paginate()`, filters.
+  DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
+  They take decimals as strings and reject JSON numbers.
+  Swagger (`decorators/api-docs.decorator.ts`): `@ApiCookieSession()` on a controller behind login,
+  `@ApiPaginatedResponse(Model)` for `paginate()` results, `@ApiErrorResponses({ 404: '...' })` (body `ApiErrorDto`).
+  Document every route's response and errors so the frontend can copy the types from `/api/docs`.
+- Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
+  `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
+  `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
+  ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
 - Logic used by 2+ modules goes in `src/common/` or in the owning module's exported service.
 - When you add something reusable, list it above so the next agent finds it.
 - In your final summary, say what you reused and what you added to `common/`.
@@ -56,7 +65,7 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Tests use Vitest: `vi.fn()`, not `jest.fn()`.
 
 **Database**
-- The schema source of truth is `pos-schema.dbml`. Entities match it exactly: `bigserial` ids, typed `string`,
+- The schema source of truth is `database/pos-schema.dbml` (repo root). Update it with every migration. Entities match it exactly: `bigserial` ids, typed `string`,
   plus `created_at` / `updated_at` only where the DBML has them. Columns are snake_case (`SnakeNamingStrategy`).
   Declare each FK as a `bigint` column plus a `@ManyToOne` + `@JoinColumn` on the same name, and wrap relation types in `Relation<T>`.
   Name constraints and indexes explicitly (`PK_`, `UQ_`, `FK_`, `IDX_`, `CHK_` + table + columns).

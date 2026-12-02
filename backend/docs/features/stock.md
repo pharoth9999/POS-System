@@ -1,0 +1,170 @@
+# Stock in, stock out and balances
+**Date:** 2026-12-02 · **Author:** POS team (with Claude)
+
+## What it does
+An admin can put stock into a warehouse or shop in one of two ways: as a **purchase** from a supplier (in USD or KHR), or as an **adjustment** with a reason. Opening stock is entered as an adjustment. An admin can also write stock off as DAMAGED, LOST or OTHER, and the balance can never go below 0. `GET /stock` shows the current quantity of every product at every location, with a location filter and a search box.
+
+## How it works
+| Endpoint (all ADMIN only) | Body / query | Result |
+| --- | --- | --- |
+| `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`) and `location` |
+| `POST /api/stock/in` | `{ type: "PURCHASE" \| "ADJUSTMENT", locationId, supplierId?, currency?, reason?, lines: [{ productId, quantity, unitCost? }] }` | `201 { locationId, purchaseId, movements: [{ id, productId, qtyChange, balance }] }` |
+| `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note?, lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
+| `GET /api/locations` | | All locations, so the client can find ids (e.g. `WH_A`) |
+
+Example: opening stock at Warehouse A.
+```json
+POST /api/stock/in
+{ "type": "ADJUSTMENT", "locationId": "1", "reason": "Opening stock",
+  "lines": [{ "productId": "12", "quantity": "48" }, { "productId": "13", "quantity": "2.5", "unitCost": "3.20" }] }
+```
+
+**Rules**
+- Ids, quantities and costs are **strings**. Quantities are `> 0` with at most 3 decimals. Costs are `>= 0` with at most 2 decimals. A JSON number is rejected (400), even though the global pipe would otherwise convert it.
+- A product may appear only once per request (400).
+- The location must exist (404), be active, and not be `IN_TRANSIT`, which only transfers move stock into (400).
+- **Stock in:** products must exist and be active (400). **Stock out:** products must exist, and inactive products can still be written off.
+- **PURCHASE:** `supplierId` and every line's `unitCost` are required. The supplier must be active. `currency` defaults to USD, and costs are in that currency.
+- **ADJUSTMENT:** `reason` is required (stored in `stock_movements.note`). `unitCost` is optional and in USD; it defaults to the product's buy price.
+- **Stock out:** if any line exceeds its balance, the whole request is rejected with 409 and nothing changes.
+
+**Flow for one request**, all in one database transaction:
+1. Check the location (`LocationsService.getForStockChange`) and the products (`ProductsService.findForStockChange`).
+2. PURCHASE only: check the supplier, read the current USD/KHR rate (`SettingsService.getCurrentRate`), then insert `purchases` and `purchase_lines`.
+3. For each line, sorted by product id: insert a `stock_movements` row, then raise or lower `stock_levels`.
+4. Insert one `audit_log` row (`STOCK_IN` / `STOCK_OUT`) listing every movement and the new balances.
+
+Files: `src/modules/stock/` (controller, service, `dto/`), plus small exported helpers in `locations`, `products`, `settings`, `suppliers` and `audit` (`AuditService`).
+
+**Movement rows written**
+
+| Request | `type` | `qty_change` | `ref_type` / `ref_id` | `reason` | `note` | `unit_cost` (USD) |
+| --- | --- | --- | --- | --- | --- | --- |
+| PURCHASE | `STOCK_IN` | + | `purchase` / purchase id | null | null | `unit_cost_usd` |
+| ADJUSTMENT | `ADJUSTMENT` | + | `adjustment` / null | null | the reason | given cost or buy price |
+| Stock out | `STOCK_OUT` | − | null | DAMAGED/LOST/OTHER | optional note | product buy price |
+
+## Behind the scenes
+**Request path:** cookie parser → global `JwtAuthGuard` (401 without a valid `access_token` cookie) → global `RolesGuard` (403 unless ADMIN, from `@Roles(Role.ADMIN)` on the controller) → `ValidationPipe` (whitelist, rejects unknown fields, 400 on bad input) → `StockController` → `StockService` → TypeORM.
+
+**SQL for a KHR purchase**, captured from the Postgres log (the SELECT column lists are shortened):
+```sql
+START TRANSACTION
+SELECT ... FROM "locations" WHERE "id" = $1 LIMIT 1
+SELECT ... FROM "products" WHERE "id" IN ($1)
+SELECT ... FROM "suppliers" WHERE "id" = $1 LIMIT 1
+SELECT ... FROM "exchange_rates" WHERE from_currency = $1 AND to_currency = $2
+  AND effective_from <= $3 ORDER BY effective_from DESC LIMIT 1
+INSERT INTO "purchases"(...) VALUES (...) RETURNING "id", "created_at"
+INSERT INTO "purchase_lines"(...) VALUES (...) RETURNING "id"
+INSERT INTO "stock_movements"(...) VALUES (...) RETURNING "id", "created_at"
+INSERT INTO "stock_levels" ("location_id", "product_id", "quantity") VALUES ($1, $2, $3)
+  ON CONFLICT ("location_id", "product_id")
+  DO UPDATE SET "quantity" = "stock_levels"."quantity" + EXCLUDED."quantity", "updated_at" = now()
+  RETURNING "quantity"
+INSERT INTO "audit_log"(...) VALUES (...)
+COMMIT
+```
+
+**SQL for a stock out that exceeds the balance:**
+```sql
+START TRANSACTION
+SELECT ... FROM "locations" ... ; SELECT ... FROM "products" ...
+UPDATE "stock_levels" SET "quantity" = "quantity" - $3, "updated_at" = now()
+  WHERE "location_id" = $1 AND "product_id" = $2 AND "quantity" >= $3 RETURNING "quantity"
+-- 0 rows: not enough stock. Read the balance for the error message:
+SELECT ... FROM "stock_levels" WHERE location_id = $1 AND product_id = $2 LIMIT 1
+ROLLBACK
+```
+
+**Why each statement looks like this**
+- **The upsert and the guarded UPDATE are single statements.** Postgres locks the `stock_levels` row while it changes it. If two requests change the same product at the same location, the second waits, then re-checks `quantity >= $3` against the new value. That's why we don't read the balance and then write it: two cashiers could both read "5" and both take 5.
+- **Lines are processed in product-id order.** Every request locks rows in the same order, so two multi-line requests can't deadlock each other.
+- **One transaction around everything.** `DataSource.transaction()` gives us an `EntityManager`, and every helper (location, product, supplier, rate, audit) takes that manager. If anything throws, TypeORM issues `ROLLBACK`: no movement, purchase, balance or audit row survives.
+- **The database is the last line of defence:** `CHK_stock_levels_quantity_non_negative` (`quantity >= 0`) and `CHK_stock_movements_reason_only_stock_out` (a STOCK_OUT has a reason, and nothing else does). `stock_movements` is append-only: a trigger rejects UPDATE and DELETE.
+
+**What the frameworks do for us**
+- `@nestjs/typeorm`'s `@InjectDataSource()` gives the shared connection pool. `transaction()` takes one connection from it for the whole callback.
+- class-transformer builds the nested line DTOs (`@Type(() => StockInLineDto)`), and class-validator checks each one (`@ValidateNested({ each: true })`).
+- `manager.query()` on Postgres returns `[rows, rowCount]` for UPDATE but only `rows` for INSERT. The service relies on that difference.
+
+**Errors** (shape from `AllExceptionsFilter`: `{ statusCode, message, path, ... }`)
+
+| Case | Status |
+| --- | --- |
+| No or expired cookie | 401 |
+| Not ADMIN | 403 |
+| Bad body: numeric quantity, 4 decimals, missing reason/supplier/unitCost, unknown type, duplicate product | 400 |
+| Inactive or IN_TRANSIT location, inactive product (stock in), inactive supplier | 400 |
+| Unknown location or supplier id | 404 |
+| Stock out over balance: `Not enough stock for <code>: 9.000 available, 9.001 requested` | 409 |
+| No USD/KHR exchange rate set (purchase) | 409 |
+
+```mermaid
+sequenceDiagram
+  participant A as Admin
+  participant G as Guards + ValidationPipe
+  participant S as StockService
+  participant DB as PostgreSQL
+  A->>G: POST /api/stock/out (cookie, JSON)
+  G->>S: StockOutDto + admin id
+  S->>DB: START TRANSACTION
+  S->>DB: check location + products
+  loop each line, by product id
+    S->>DB: UPDATE stock_levels ... WHERE quantity >= qty RETURNING quantity
+    alt row returned
+      S->>DB: INSERT stock_movements (STOCK_OUT, -qty, reason)
+    else no row
+      S->>DB: ROLLBACK
+      S-->>A: 409 Not enough stock
+    end
+  end
+  S->>DB: INSERT audit_log (STOCK_OUT)
+  S->>DB: COMMIT
+  S-->>A: 201 movements + new balances
+```
+
+## Why this way
+- **The ledger is the truth; `stock_levels` is a cache.** Every change inserts a `stock_movements` row and updates `stock_levels` in the same transaction, so `stock_levels.quantity` always equals `SUM(qty_change)` for that product and location. The DBML specifies this.
+- **One `/stock/in` endpoint with a `type`**, as the task asked. Purchases need a supplier, a currency and a `purchases` row; adjustments need a reason. Conditional validation (`@ValidateIf`) keeps that in one DTO.
+- **Costs are saved in USD on movements**, so stock value and profit reports never need a currency lookup. KHR costs are divided by the current rate with decimal.js and rounded half-up to 2 decimals only at the end (`toMoneyString`). The purchase keeps the original currency, its total, and a copy of the rate it used.
+- **Two schema additions beyond the DBML, agreed 2026-12-02:**
+  - `locations.is_active`, so a location can be closed without deleting it.
+  - `stock_movements.reason` (enum `stock_out_reason`), so losses can be reported by reason.
+
+  Migration: `1796300000000-StockInOut`.
+- **`AuditService` (new, in `audit/`)** writes audit rows through the caller's transaction manager. The `users` and `auth` services still write audit rows their own way; they can move to `AuditService` later.
+
+## Trade-offs
+- **Lock order vs. speed:** processing lines one by one keeps the code simple and deadlock-free. A 500-line request runs about 1000 statements. That's fine for a shop, and could be batched later if needed.
+- **409 vs. 400 for "not enough stock":** 409 means "valid request, but it conflicts with the current state". The client should show the message and let the user change the quantity.
+- **Adjustments can only add stock.** A count that comes out lower than the system is entered as a stock out with reason `OTHER`, so every decrease is checked against the balance the same way.
+- **No row-level lock on the product or supplier we read:** an admin could deactivate a product while a stock-in for it is running. The stock-in still completes, which is harmless.
+
+## Limits
+- **Low-stock alerts** are not checked here yet (`low_stock_alerts`, `telegram_outbox`). They belong to the low-stock feature.
+- **No undo or void endpoint.** A wrong entry is corrected with an opposite movement, because the ledger is append-only.
+- **The response's `qtyChange` and `balance` are strings with 3 decimals**, the same as Postgres returns them.
+- **Error messages are English.** The frontend should translate them by status code and show the message only as a detail.
+
+## How to test
+- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (24 tests). It needs a migrated, seeded database. It covers:
+  - opening stock at WH_A,
+  - a KHR purchase with exact USD conversion,
+  - stock out lowering the balance,
+  - an over-balance stock out rejected with nothing changed,
+  - multi-line rollback,
+  - movement and audit rows,
+  - `GET /stock` filters,
+  - 401/403,
+  - validation cases.
+
+  The decimal validator also has unit tests in `src/common/validators/`.
+- **Swagger** (`http://localhost:3000/api/docs`): every route lists its response model (`StockLevelDto`,
+  `StockChangeResultDto`, `Supplier`, `Location`) and its error codes, with the `ApiErrorDto` body.
+  The frontend types in `src/types/` should match these models.
+  1. Log in with `POST /api/auth/login`.
+  2. `GET /api/locations` and note the `WH_A` id.
+  3. `POST /api/stock/in` with the opening-stock example above.
+  4. `GET /api/stock?location_id=<id>`.
+  5. `POST /api/stock/out` with a quantity larger than the balance; it should return 409.
