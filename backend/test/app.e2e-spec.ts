@@ -5,11 +5,18 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
 
+const cookieHeader = (setCookie: string | string[] | undefined): string =>
+  (Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [])
+    .map((cookie) => cookie.split(';')[0]!)
+    .join('; ');
+
 // Requires the migrated + seeded database: npm run db:up && npm run migration:run && npm run seed.
-// These tests only read from the database.
+// The admin/CASHIER access test creates one disposable CASHIER user.
 describe('App (e2e)', () => {
   let app: INestApplication<App>;
   let userId: string;
+  let adminId: string;
+  let adminCookie: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -19,7 +26,17 @@ describe('App (e2e)', () => {
     app = configureApp(moduleFixture.createNestApplication());
     await app.init();
 
-    const { body } = await request(app.getHttpServer()).get('/api/users?limit=1');
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD })
+      .expect(200);
+    expect(login.body).toMatchObject({ username: process.env.ADMIN_USERNAME, role: 'ADMIN' });
+    adminId = login.body.id as string;
+    adminCookie = cookieHeader(login.headers['set-cookie']);
+
+    const { body } = await request(app.getHttpServer())
+      .get('/api/users?limit=1')
+      .set('Cookie', adminCookie);
     const first = (body as { items?: Array<{ id: string }> }).items?.[0];
     if (!first) throw new Error('No users found; run npm run seed');
     userId = first.id;
@@ -43,11 +60,84 @@ describe('App (e2e)', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
-  it('has no auth: /api/auth/login is gone and /api/users needs no token', async () => {
-    await http().post('/api/auth/login').send({}).expect(404);
-    const res = await http().get('/api/users?page=1&limit=5').expect(200);
+  it('requires auth for protected routes and returns no password hash', async () => {
+    await http().get('/api/users?page=1&limit=5').expect(401);
+    const res = await http().get('/api/users?page=1&limit=5').set('Cookie', adminCookie).expect(200);
     expect(res.body.meta).toMatchObject({ page: 1, limit: 5 });
     expect(JSON.stringify(res.body)).not.toContain('passwordHash');
+    expect(JSON.stringify(res.body)).not.toContain('password_hash');
+  });
+
+  it('does not return password hashes from create or update responses', async () => {
+    const created = await http()
+      .post('/api/users')
+      .set('Cookie', adminCookie)
+      .send({ username: `e2e_response_${Date.now()}`, fullName: 'Response Check', password: 'Cashier123!' })
+      .expect(201);
+    expect(JSON.stringify(created.body)).not.toMatch(/password(?:Hash|_hash)/i);
+
+    const updated = await http()
+      .post(`/api/users/${created.body.id}/reset-password`)
+      .set('Cookie', adminCookie)
+      .send({ newPassword: 'Updated123!' })
+      .expect(201);
+    expect(JSON.stringify(updated.body)).not.toMatch(/password(?:Hash|_hash)/i);
+  });
+
+  it('does not expose password hashes in error responses', async () => {
+    const invalidLogin = await http()
+      .post('/api/auth/login')
+      .send({ username: 'unknown-user', password: 'WrongPassword123!' })
+      .expect(401);
+    expect(JSON.stringify(invalidLogin.body)).not.toMatch(/password(?:Hash|_hash)/i);
+
+    const invalidUpdate = await http()
+      .patch(`/api/users/${userId}`)
+      .set('Cookie', adminCookie)
+      .send({ fullName: null })
+      .expect(400);
+    expect(JSON.stringify(invalidUpdate.body)).not.toMatch(/password(?:Hash|_hash)/i);
+  });
+
+  it('denies CASHIER access to admin user management', async () => {
+    const created = await http()
+      .post('/api/users')
+      .set('Cookie', adminCookie)
+      .send({ username: `e2e_cashier_${Date.now()}`, fullName: 'E2E Cashier', password: 'Cashier123!' })
+      .expect(201);
+    expect(JSON.stringify(created.body)).not.toMatch(/password(?:Hash|_hash)/i);
+    const login = await http()
+      .post('/api/auth/login')
+      .send({ username: created.body.username, password: 'Cashier123!' })
+      .expect(200);
+    const cashierCookie = cookieHeader(login.headers['set-cookie']);
+    await http().get('/api/users').set('Cookie', cashierCookie).expect(403);
+  });
+
+  it('rejects duplicate usernames', async () => {
+    const username = `e2e_duplicate_${Date.now()}`;
+    const payload = { username, fullName: 'Duplicate Check', password: 'Cashier123!' };
+    await http().post('/api/users').set('Cookie', adminCookie).send(payload).expect(201);
+    await http().post('/api/users').set('Cookie', adminCookie).send(payload).expect(409);
+  });
+
+  it('blocks an admin from deactivating their own account', async () => {
+    await http()
+      .patch(`/api/users/${adminId}/active`)
+      .set('Cookie', adminCookie)
+      .send({ isActive: false })
+      .expect(400);
+  });
+
+  // A wrong old password is a 400, not a 401: the frontend treats any 401 as an
+  // expired session and logs the user out, which a typo in this form must not do.
+  it('requires the old password to change a password', async () => {
+    const response = await http()
+      .patch('/api/auth/password')
+      .set('Cookie', adminCookie)
+      .send({ oldPassword: 'not-the-current-password', newPassword: 'NewPassword123!' })
+      .expect(400);
+    expect(JSON.stringify(response.body)).toContain('Current password is incorrect');
   });
 
   it('answers unknown routes with the standard error shape', async () => {
@@ -55,14 +145,20 @@ describe('App (e2e)', () => {
     expect(res.body).toMatchObject({ statusCode: 404, path: '/api/nope' });
   });
 
-  it('PATCH /api/users/:id rejects null fields with 400, not 500', async () => {
-    for (const field of ['fullName', 'password', 'role', 'isActive']) {
+  it('PATCH /api/users/:id rejects null editable fields with 400, not 500', async () => {
+    for (const field of ['fullName', 'role']) {
       const res = await http()
         .patch(`/api/users/${userId}`)
+        .set('Cookie', adminCookie)
         .send({ [field]: null })
         .expect(400);
       expect(JSON.stringify(res.body.message)).toContain(field);
     }
+    await http()
+      .patch(`/api/users/${userId}/active`)
+      .set('Cookie', adminCookie)
+      .send({ isActive: null })
+      .expect(400);
   });
 
   describe('CORS', () => {

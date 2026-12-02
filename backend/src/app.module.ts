@@ -5,6 +5,7 @@ import configuration from './config/configuration.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { DebtsModule } from './modules/debts/debts.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module.js';
     DatabaseModule,
 
     UsersModule,
+    AuthModule,
     ProductsModule,
     CategoriesModule,
     UnitsModule,

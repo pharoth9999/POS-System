@@ -7,6 +7,8 @@ export interface AppConfig {
   port: number;
   /** Exact origins allowed by CORS, from comma-separated CORS_ORIGIN. */
   corsOrigins: string[];
+  jwt: { secret: string; expiresIn: string };
+  cookieSecure: boolean;
   db: {
     /** DATABASE_URL. When set, it wins over the DB_* fields below. */
     url?: string;
@@ -32,6 +34,11 @@ export default (): AppConfig => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 3000),
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN!),
+  jwt: {
+    secret: process.env.JWT_SECRET!,
+    expiresIn: process.env.JWT_EXPIRES_IN ?? '12h',
+  },
+  cookieSecure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
   db: {
     url: process.env.DATABASE_URL || undefined,
     host: process.env.DB_HOST!,

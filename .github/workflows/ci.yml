@@ -80,8 +80,11 @@ jobs:
       DB_PASS: pos_ci_password
       DB_NAME: pos_ci
       CORS_ORIGIN: http://localhost:5173
-      SEED_ADMIN_USERNAME: admin
-      SEED_ADMIN_PASSWORD: ci-admin-password
+      JWT_SECRET: ci-only-signing-secret-that-is-at-least-32-characters
+      JWT_EXPIRES_IN: 12h
+      COOKIE_SECURE: false
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ci-admin-password
 
     steps:
       - uses: actions/checkout@v7

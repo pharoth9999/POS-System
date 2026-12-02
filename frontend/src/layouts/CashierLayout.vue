@@ -2,6 +2,8 @@
 import { useI18n } from 'vue-i18n'
 
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import UserMenu from '@/components/auth/UserMenu.vue'
+import { useAuthStore } from '@/stores/authStore'
 
 /**
  * Full-screen sale screen: a slim top bar and the POS taking the rest of the
@@ -9,6 +11,7 @@ import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
  * areas (product grid, cart).
  */
 const { t } = useI18n()
+const auth = useAuthStore()
 </script>
 
 <template>
@@ -17,12 +20,14 @@ const { t } = useI18n()
       <p class="font-semibold">{{ t('app.name') }}</p>
       <div class="flex-1" />
       <RouterLink
+        v-if="auth.isAdmin"
         :to="{ name: 'dashboard' }"
         class="flex min-h-9 items-center rounded-lg px-3 text-sm text-slate-200 hover:bg-slate-800"
       >
         {{ t('nav.backOffice') }}
       </RouterLink>
       <LanguageSwitcher />
+      <UserMenu />
     </header>
     <main class="min-h-0 flex-1">
       <RouterView />

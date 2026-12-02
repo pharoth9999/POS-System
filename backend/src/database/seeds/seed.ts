@@ -65,10 +65,10 @@ async function insertMissing<T extends ObjectLiteral>(
 }
 
 async function seed(): Promise<void> {
-  const adminUsername = (process.env.SEED_ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const adminUsername = (process.env.ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 8) {
-    throw new Error('Set SEED_ADMIN_PASSWORD (min 8 chars) in .env before seeding');
+    throw new Error('Set ADMIN_PASSWORD (min 8 chars) in .env before seeding');
   }
 
   await AppDataSource.initialize();

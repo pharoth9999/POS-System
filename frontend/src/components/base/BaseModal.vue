@@ -8,10 +8,11 @@ const props = withDefaults(
   defineProps<{
     title: string
     size?: 'sm' | 'md' | 'lg'
+    placement?: 'center' | 'right'
     /** Close when clicking the backdrop. Turn off for forms with unsaved input. */
     closeOnBackdrop?: boolean
   }>(),
-  { size: 'md', closeOnBackdrop: true },
+  { size: 'md', placement: 'center', closeOnBackdrop: true },
 )
 
 const { t } = useI18n()
@@ -51,7 +52,11 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-50 flex"
+      :class="props.placement === 'right' ? 'justify-end' : 'items-center justify-center p-4'"
+    >
       <div
         class="absolute inset-0 bg-slate-900/50"
         aria-hidden="true"
@@ -63,8 +68,10 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="relative flex max-h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none"
-        :class="WIDTHS[size]"
+        class="relative flex max-h-full w-full flex-col overflow-hidden bg-white shadow-xl outline-none"
+        :class="props.placement === 'right'
+          ? 'h-full max-w-xl rounded-l-xl'
+          : ['rounded-xl', WIDTHS[size]]"
       >
         <header class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
@@ -77,7 +84,7 @@ onBeforeUnmount(() => {
             ×
           </button>
         </header>
-        <div class="overflow-y-auto px-5 py-4">
+        <div class="overflow-y-auto px-5 py-4" :class="props.placement === 'right' && 'flex-1'">
           <slot />
         </div>
         <footer
