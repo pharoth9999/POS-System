@@ -142,6 +142,7 @@ sequenceDiagram
 - **No row-level lock on the product or supplier we read:** an admin could deactivate a product while a stock-in for it is running. The stock-in still completes, which is harmless.
 
 ## Limits
+- **Transfer holds aren't counted yet.** When transfer requests are built (`transfers.md`), stock out must compare against *available* (on hand − held by open requests), not on-hand.
 - **Low-stock alerts** are not checked here yet (`low_stock_alerts`, `telegram_outbox`). They belong to the low-stock feature.
 - **No undo or void endpoint.** A wrong entry is corrected with an opposite movement, because the ledger is append-only.
 - **The response's `qtyChange` and `balance` are strings with 3 decimals**, the same as Postgres returns them.
