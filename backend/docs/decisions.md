@@ -2,6 +2,25 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-03: Transfers start with a request, and requested stock is held
+**Decision:** agreed with the project owner. Spec in `docs/features/transfers.md`.
+- Warehouse B requests stock from A (the admin), and Shop C requests from B (the cashier). Only those two routes exist.
+- A request can't exceed the sender's available stock (on hand − open requests), and it holds that amount until it's sent or cancelled.
+- The sender can't reject a request and must send exactly the requested amount. The requester can cancel before it's sent.
+- Direct sends without a request are still allowed.
+- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `DAMAGED` and `OTHER`. No photos.
+
+Schema changes are planned in the DBML and not migrated yet:
+- `transfer_status.REQUESTED`;
+- `transfers.created_at`, `sent_by`, `cancelled_by`, `cancelled_at`, with `sent_at` nullable;
+- `transfer_lines.qty_requested` and `receive_note`, with `qty_sent` nullable.
+
+**Reason:** this matches how the shop works: the receiver knows what it needs. Holding stock keeps the "you can request at most N" promise true until shipping.
+**Cost:**
+- Stock out and direct sends must check available stock, not on-hand.
+- Requests can stay open forever, because there's no reject and no expiry.
+- Cashiers now change stock when they confirm receipt at Shop C.
+
 ## 2026-12-02: Product images in S3-compatible storage (MinIO locally, R2 in production)
 **Decision:** Product images go to an S3 bucket through `@aws-sdk/client-s3`. Locally that's MinIO in docker-compose,
 in production Cloudflare R2. Only the `S3_*` env vars differ, and all are required at startup.

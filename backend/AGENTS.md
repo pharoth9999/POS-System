@@ -94,11 +94,17 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Business rules
 - **Stock:** tracked per product per location. Every change is written to stock history.
-- **Transfers:** A → B → C, through the virtual `IN_TRANSIT` location. A transfer stays `IN_TRANSIT` until the receiver confirms
-  (`RECEIVED` / `RECEIVED_SHORT`). Save `qty_sent` and `qty_received`. A shortage needs a `reason`, and an admin resolves it (`LOSS` / `RETURNED`).
+- **Transfers:** only WH_A → WH_B and WH_B → SHOP_C, through the virtual `IN_TRANSIT` location. Full spec: `docs/features/transfers.md`.
+  - The receiver usually **requests** first (`REQUESTED`). The requested amount is **held** at the sender:
+    available = on hand − open requests. Requests, direct sends and stock out may only use available stock.
+  - The sender can't reject a request and sends **exactly** the requested amount (`IN_TRANSIT`). Direct sends without a request are allowed.
+  - The requester can cancel before sending (`CANCELLED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
+  - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations.
+  Exception: CASHIER requests, cancels and receives WH_B → SHOP_C transfers. The admin does everything for A and B.
 - **Discounts:** none. The schema has no discount fields, and `sales.total` = SUM(line totals).
 - **Walk-in buyers:** `sales.member_id` is null. Only members can buy on credit (`CHK_sales_credit_needs_member`).
 - **Members:** no discount. After each sale, update `visitCount` and `totalSpend`, then set the level
