@@ -313,7 +313,7 @@ function sortIndicator(key: SortKey): string {
 </script>
 
 <template>
-  <section class="space-y-5">
+  <section class="space-y-3">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.users') }}</h1>
@@ -332,7 +332,9 @@ function sortIndicator(key: SortKey): string {
         </p>
         <label class="relative block w-full sm:max-w-sm">
           <span class="sr-only">{{ t('users.searchLabel') }}</span>
-          <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-400" aria-hidden="true">⌕</span>
+          <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-400" aria-hidden="true">
+            <BaseIcon name="search" class="size-4" />
+          </span>
           <input
             v-model="pager.search.value"
             type="search"
@@ -349,7 +351,14 @@ function sortIndicator(key: SortKey): string {
         </button>
       </p>
 
-      <BaseTable :columns="columns" :rows="rows" row-key="id" :loading="loading">
+      <!-- Rows scroll inside the card so the search bar and pagination stay on screen. -->
+      <BaseTable
+        :columns="columns"
+        :rows="rows"
+        row-key="id"
+        :loading="loading"
+        max-height="max(18rem, calc(100dvh - 22rem))"
+      >
         <template #header-username>
           <button type="button" class="font-bold text-slate-800" @click="sortBy('username')">
             {{ t('users.userColumn') }} <span aria-hidden="true">{{ sortIndicator('username') }}</span>

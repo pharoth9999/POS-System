@@ -7,12 +7,12 @@ withDefaults(
   defineProps<{
     columns: TableColumn<T>[]
     rows: T[]
-    /** Property used as the v-for key. */
     rowKey: keyof T & string
     loading?: boolean
     emptyText?: string
+    maxHeight?: string
   }>(),
-  { loading: false, emptyText: '' },
+  { loading: false, emptyText: '', maxHeight: undefined },
 )
 
 defineSlots<
@@ -31,9 +31,14 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+  <div
+    class="rounded-xl border border-slate-200 bg-white"
+    :class="maxHeight ? 'overflow-auto overscroll-contain' : 'overflow-x-auto'"
+    :style="maxHeight ? { maxHeight } : undefined"
+  >
     <table class="w-full text-sm" :aria-busy="loading">
-      <thead class="bg-slate-50 text-slate-600">
+      <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
+      <thead class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]">
         <tr>
           <th
             v-for="column in columns"
