@@ -7,7 +7,7 @@ This note is the spec for the transfers task in `docs/PLAN.md`. When the feature
 - **Request:** Warehouse B asks Warehouse A for stock, or Shop C asks Warehouse B.
   The requested quantities are **held** at the sender, so nobody else can take them.
 - **Send:** the sender ships **exactly** what was asked for.
-- **Receive:** the receiver confirms what actually arrived. A shortage needs a reason, and an admin resolves it.
+- **Receive:** the receiver confirms what actually arrived in good condition. Missing or broken items are a shortage, with a reason and, for damage, a note saying what happened. An admin then resolves it.
 - **Direct send:** A sender can also ship without a request, e.g. a regular refill.
 
 ## How it works
@@ -20,7 +20,7 @@ Only two routes exist: **WH_A → WH_B** and **WH_B → SHOP_C**. Every other pa
 | Request (up to the sender's *available* stock) | Admin | Cashier |
 | Cancel a request (only while `REQUESTED`) | Admin | Cashier |
 | Send the request, or send directly without one | Admin | Admin |
-| Confirm receipt (reason required for a shortage) | Admin | Cashier |
+| Confirm receipt (reason for a shortage, note for damage) | Admin | Cashier |
 | Resolve a shortage (`LOSS` / `RETURNED`) | Admin | Admin |
 
 Users have no location. The admin acts for Warehouses A and B, and the cashier acts for Shop C.
@@ -61,6 +61,21 @@ stateDiagram-v2
 | `qty_sent` | null until sent, then = `qty_requested` | set when sent |
 | `qty_received` | set on receipt | set on receipt |
 | `qty_short` | generated: `qty_sent − qty_received` | same |
+| `reason` | `DAMAGED` / `MISSING` / `MISCOUNT` / `OTHER`, required when short | same |
+| `receive_note` | the receiver's explanation, required for `DAMAGED` and `OTHER` | same |
+
+### Receiving broken items
+Damage is reported **on receipt**. The sender always ships the full amount, even if something breaks while packing or on the road.
+
+Example: 30 sent, 3 arrive broken.
+1. The receiver enters `qty_received` = **27**. Received means *arrived in good condition*. `qty_short` becomes 3.
+2. Reason **`DAMAGED`**, and `receive_note` "Box crushed in transport, 3 bottles broken". The note is required for `DAMAGED` and `OTHER`, and optional for `MISSING` and `MISCOUNT`.
+3. The transfer becomes `RECEIVED_SHORT`. The Telegram message lists each short line with its reason and note.
+4. The admin opens the pending shortages, reads the note, and resolves:
+   - `LOSS`: the 3 are written off;
+   - `RETURNED`: the 3 go back to the sender, e.g. for a supplier claim.
+
+There's no photo upload; the note is the record.
 
 ### Stock movements
 | Step | Movements (all in one transaction) |
@@ -90,7 +105,8 @@ None yet: no endpoints or SQL exist. Points for the builder:
 ## Why this way
 - **One row per transfer, not a requests table:** request, shipment and receipt are one story. Each line keeps `qty_requested`, `qty_sent` and `qty_received` side by side, which makes it easy to report requested vs. sent vs. received.
 - **Hold at request time** (agreed): it keeps the "you can request at most 30" promise true until the stock is sent.
-- **Exact amount, no reject** (agreed): the sender's only job is to ship what was asked. Problems found when packing are handled by cancelling and re-requesting, or by the receiver reporting a shortage. The team should pick one of those and note it here.
+- **Exact amount, no reject** (agreed): the sender's only job is to ship what was asked. Anything broken, whether while packing or on the road, is reported by the receiver as a `DAMAGED` shortage with a note (agreed 2026-12-03).
+- **A note per line, not per transfer:** one transfer can have several products, each with its own problem. The note sits on the line it explains, where the admin resolving that shortage reads it.
 - **Computed hold, not a stored column:** a `held` column on `stock_levels` would be one more cache to keep in step. Summing open requests is cheap with the `(status, from_location_id)` index, and it's always correct.
 
 ## Trade-offs
@@ -101,7 +117,6 @@ None yet: no endpoints or SQL exist. Points for the builder:
 ## Limits
 - **Schema not migrated:** the changes are in `database/pos-schema.dbml`, marked "planned 2026-12-03". The builder writes the migration (`TransferRequests`) and updates the entities.
 - **The `sent_at` change:** the current schema has `sent_at NOT NULL DEFAULT now()` and `qty_sent NOT NULL`. Both become nullable.
-- **Damage found while packing:** the team still needs to pick one of the two options.
 
 ## How to test (when built)
 - Request within available stock: held goes up, available goes down.
@@ -110,5 +125,5 @@ None yet: no endpoints or SQL exist. Points for the builder:
 - Stock out and direct send can't use held stock.
 - Cancel: the hold is released. Cancel after sending: 409.
 - Send: exact amounts, the hold is gone, stock is at `IN_TRANSIT`.
-- Receive in full and short. Resolve LOSS and RETURNED. Balances equal the movements at every location.
+- Receive in full and short. A `DAMAGED` or `OTHER` shortage without a note: 400. A `MISSING` shortage without a note: allowed. Resolve LOSS and RETURNED. Balances equal the movements at every location.
 - Wrong route: 400. A cashier on A → B: 403. A cashier requesting and receiving B → C: allowed.

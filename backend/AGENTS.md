@@ -99,7 +99,8 @@ the module's own folder and other modules' exported services. Use what exists. I
     available = on hand − open requests. Requests, direct sends and stock out may only use available stock.
   - The sender can't reject a request and sends **exactly** the requested amount (`IN_TRANSIT`). Direct sends without a request are allowed.
   - The requester can cancel before sending (`CANCELLED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
-  - Save `qty_requested`, `qty_sent` and `qty_received`. A shortage needs a `reason`, and an admin resolves it (`LOSS` / `RETURNED`).
+  - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations.

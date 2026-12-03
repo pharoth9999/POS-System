@@ -8,11 +8,12 @@ Project-wide decisions, newest first. Each entry has the date, the decision and 
 - A request can't exceed the sender's available stock (on hand − open requests), and it holds that amount until it's sent or cancelled.
 - The sender can't reject a request and must send exactly the requested amount. The requester can cancel before it's sent.
 - Direct sends without a request are still allowed.
+- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `DAMAGED` and `OTHER`. No photos.
 
 Schema changes are planned in the DBML and not migrated yet:
 - `transfer_status.REQUESTED`;
 - `transfers.created_at`, `sent_by`, `cancelled_by`, `cancelled_at`, with `sent_at` nullable;
-- `transfer_lines.qty_requested`, with `qty_sent` nullable.
+- `transfer_lines.qty_requested` and `receive_note`, with `qty_sent` nullable.
 
 **Reason:** this matches how the shop works: the receiver knows what it needs. Holding stock keeps the "you can request at most N" promise true until shipping.
 **Cost:**
