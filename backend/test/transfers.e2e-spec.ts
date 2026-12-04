@@ -163,6 +163,15 @@ describe('Transfers (e2e)', () => {
   });
 
   afterAll(async () => {
+    // These test messages must never reach the real group when the backend later runs with a token.
+    await db.query(
+      `DELETE FROM telegram_outbox WHERE kind = 'STOCK_TRANSFER'
+       AND (payload->'lines' @> $1::jsonb OR payload->'lines' @> $2::jsonb)`,
+      [
+        JSON.stringify([{ productId: p1 }]),
+        JSON.stringify([{ productId: p2 }]),
+      ],
+    );
     await app.close();
   });
 

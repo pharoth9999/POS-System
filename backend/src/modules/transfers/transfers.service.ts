@@ -564,8 +564,11 @@ export class TransfersService {
       event,
       from: transfer.fromLocation.code,
       to: transfer.toLocation.code,
+      fromName: transfer.fromLocation.name,
+      toName: transfer.toLocation.name,
       lines,
       user: actor.username,
+      userName: actor.full_name,
       time: new Date().toISOString(),
     });
     return transfer;
