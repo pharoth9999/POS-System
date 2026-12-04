@@ -2,6 +2,15 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-04: Excel export with our own small .xlsx writer, not exceljs
+**Decision:** `src/common/xlsx.ts` writes one-sheet .xlsx files (Office Open XML in a zip) with Node's built-in `zlib` (`deflateRawSync`, `crc32`), about 150 lines with tests. Exports use it with `toCsv()` from `common/csv.ts`.
+**Reason:** `exceljs` 4.4.0 is the usual choice, but it hasn't been released since 2024. `npm audit` flags it (moderate, through an old `uuid`), and it adds 50 MB of dependencies. We only need to write simple tables.
+If we ever need to *read* Excel files, formulas or several sheets, switch to a maintained library instead of growing this one.
+
+## 2026-12-04: One global low-stock threshold, not per product
+**Decision:** the products task asked for a `low_stock_threshold` per product. The owner chose to keep the single `settings.low_stock_threshold` from the DBML. Products also keep the DBML names `code` and `buy_price` (the task said `sku` and `cost_price`).
+**Reason:** the DBML is the schema source of truth, and one threshold is enough for this shop. A per-product value can be added later as a nullable column that falls back to the global one.
+
 ## 2026-12-03: Transfers start with a request, and requested stock is held
 **Decision:** agreed with the project owner. Spec in `docs/features/transfers.md`.
 - Warehouse B requests stock from A (the admin), and Shop C requests from B (the cashier). Only those two routes exist.

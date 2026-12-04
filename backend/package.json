@@ -27,6 +27,7 @@
     "migration:revert": "npm run build && typeorm -d dist/database/data-source.js migration:revert",
     "migration:show": "npm run build && typeorm -d dist/database/data-source.js migration:show",
     "seed": "npm run build && node dist/database/seeds/seed.js",
+    "import:products": "npm run build && node dist/database/seeds/import-products.js",
     "db:up": "docker compose -f ../infra/docker-compose.yml --env-file .env up -d --wait postgres minio && docker compose -f ../infra/docker-compose.yml --env-file .env run --rm minio-init",
     "db:down": "docker compose -f ../infra/docker-compose.yml --env-file .env down",
     "db:logs": "docker compose -f ../infra/docker-compose.yml --env-file .env logs -f --tail=100",
