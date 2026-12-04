@@ -62,8 +62,8 @@ export async function toProductImages(
         .webp({ quality })
         .toBuffer();
     const [main, thumbnail] = await Promise.all([
-      fit(MAIN_SIZE, 82),
-      fit(THUMBNAIL_SIZE, 75),
+      fit(MAIN_SIZE, 80),
+      fit(THUMBNAIL_SIZE, 70),
     ]);
     return { main, thumbnail };
   } catch (error) {

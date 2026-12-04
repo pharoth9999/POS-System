@@ -1,5 +1,10 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { DataSource, ILike, type EntityTarget } from 'typeorm';
+import {
+  DataSource,
+  ILike,
+  type EntityManager,
+  type EntityTarget,
+} from 'typeorm';
 import { paginate, type PaginationQueryDto } from './dto/pagination.dto.js';
 
 export interface CatalogRow {
@@ -28,6 +33,19 @@ export abstract class CatalogService<
       }),
       query,
     );
+  }
+
+  /**
+   * For other modules that reference an entry (a product's category or unit): 400 unless it
+   * exists and is active. `field` names the request field in the message. Pass the
+   * transaction's manager.
+   */
+  async assertActive(manager: EntityManager, id: string, field: string) {
+    const row = await manager.findOneBy(this.target, { id });
+    if (!row?.isActive)
+      throw new BadRequestException(
+        `${field} ${id} doesn't exist or is inactive`,
+      );
   }
 
   create(fields: Fields) {

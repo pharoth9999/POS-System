@@ -50,6 +50,12 @@ the module's own folder and other modules' exported services. Use what exists. I
   `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
   ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
+  Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
+- Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
+  money as `{ decimal }` number cells). Return them as a `StreamableFile` with `disposition: attachment` (see `ProductsController.export`).
+- Seeds and scripts: a script that must follow the app's rules boots `NestFactory.createApplicationContext(AppModule)`
+  and calls the services (see `import-products.ts`).
+- Products: `ProductsService` `create()`, `setImage()` and `findForStockChange()`. Prices change only through it, so `product_price_history` stays complete.
 - Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
   and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
   `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.
