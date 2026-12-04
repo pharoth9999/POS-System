@@ -2,6 +2,10 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-04: Telegram: outbox + @nestjs/schedule worker, one group with three topics
+**Decision:** messages are written to `telegram_outbox` in the change's own transaction and sent by `TelegramOutboxWorker` every 5 s (`FOR UPDATE SKIP LOCKED`, backoff from 30 s to 1 h, `FAILED` after 10 attempts). One group, three forum topics: invoice, stock alert, transfer. The bot token, chat id and topic ids come from `.env` (`TELEGRAM_*`), not from the `settings` table yet. Nothing is sent when `NODE_ENV=test`.
+**Reason:** a sale must never fail or wait because of Telegram, and a message must not be lost if Telegram is down. There's no Settings page yet; when it's built, the chat id and topics can move to `settings`. Tests run against the same local database as development, so the worker must never post test data to the real group.
+
 ## 2026-12-04: Transfers built; receive takes only what arrived out of IN_TRANSIT
 **Decision:** receive moves `qty_received` (not `qty_sent`) from `IN_TRANSIT` to the receiver. A shortage stays in `IN_TRANSIT` until an admin resolves it (`LOSS` or `RETURNED`). The admin may also act on WH_B → SHOP_C. `GET /stock` and `GET /locations` are open to every logged-in user.
 **Reason:** the 2026-12-03 design said both "receive takes qty_sent out" and "the shortage stays in IN_TRANSIT", which contradict each other. The ledger stays exact this way. The cashier needs WH_B's available stock and the location ids to request, and AGENTS.md already said the cashier views stock at all locations. Shop C shouldn't be stuck when no cashier is logged in.

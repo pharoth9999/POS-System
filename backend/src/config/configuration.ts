@@ -21,6 +21,11 @@ export interface AppConfig {
   telegram: {
     botToken: string;
     chatId: string;
+    topics: {
+      invoice: number | null;
+      stockAlert: number | null;
+      transfer: number | null;
+    };
   };
   s3: {
     endpoint: string;
@@ -48,7 +53,9 @@ export default (): AppConfig => ({
     secret: process.env.JWT_SECRET!,
     expiresIn: process.env.JWT_EXPIRES_IN ?? '12h',
   },
-  cookieSecure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
+  cookieSecure:
+    process.env.COOKIE_SECURE === 'true' ||
+    process.env.NODE_ENV === 'production',
   db: {
     url: process.env.DATABASE_URL || undefined,
     host: process.env.DB_HOST!,
@@ -60,6 +67,12 @@ export default (): AppConfig => ({
   telegram: {
     botToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
     chatId: process.env.TELEGRAM_CHAT_ID ?? '',
+    /** message_thread_id per topic; null = the group's General topic. */
+    topics: {
+      invoice: topicId(process.env.TELEGRAM_TOPIC_INVOICE),
+      stockAlert: topicId(process.env.TELEGRAM_TOPIC_STOCK_ALERT),
+      transfer: topicId(process.env.TELEGRAM_TOPIC_TRANSFER),
+    },
   },
   s3: {
     endpoint: process.env.S3_ENDPOINT!,
@@ -71,3 +84,8 @@ export default (): AppConfig => ({
     forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
   },
 });
+
+/** "5" → 5; empty → null. Joi has already checked it's a positive integer. */
+function topicId(value: string | undefined): number | null {
+  return value ? Number.parseInt(value, 10) : null;
+}

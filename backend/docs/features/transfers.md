@@ -105,11 +105,11 @@ The rule that matters: every location's `stock_levels` equals the sum of its mov
 ### Telegram
 Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
 - **Events:** `REQUESTED`, `CANCELLED`, `SENT`, `RECEIVED` or `RECEIVED_SHORT`.
-- **Payload:** `transferId`, `event`, `from`, `to` (location codes), `user`, `time`, and `lines`.
+- **Payload:** `transferId`, `event`, `from`, `to` (location codes), `fromName`, `toName`, `user`, `userName`, `time`, and `lines`.
   Each line has `product` (the code), `nameKm`, `qtyRequested`, `qtySent`, `qtyReceived`, `qtyShort`, `reason` and `receiveNote`.
 - `REQUESTED` tells the admin there's something to send.
 - Resolving a shortage writes an audit row, not a Telegram message.
-- **Not yet sent:** nothing delivers these rows to Telegram yet; that job comes with the Telegram task.
+- `TelegramOutboxWorker` posts them in the group's **transfer** topic within about 5 seconds (see `telegram.md`).
 
 ### Files
 - `src/modules/transfers/transfers.service.ts`: every step. `transfers.controller.ts`: the routes. `dto/transfer.dto.ts`: request bodies and the list query.
@@ -197,7 +197,6 @@ sequenceDiagram
 - **Reading is open:** any logged-in user can list transfers, stock and locations. Nothing there is secret from staff, and the cashier needs it.
 
 ## Limits
-- Telegram rows are queued, not sent: there's no sender job yet.
 - No partial send, no editing a request (cancel and request again), no expiry.
 - A product deactivated after it was requested can still be sent and received; it just can't be requested again.
 - Error messages are English. The frontend shows its own translated messages.

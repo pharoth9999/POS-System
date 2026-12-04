@@ -47,7 +47,8 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row).
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
   Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
@@ -121,6 +122,8 @@ the module's own folder and other modules' exported services. Use what exists. I
 - **Debt:** a credit sale adds to the member's debt. Payments can be partial and are kept in a history. No credit limit.
 - **Low stock:** one global threshold in settings, checked per location after each stock change.
 - **Telegram:** send every receipt and low-stock alert. If sending fails, the sale still succeeds.
+  Never call Telegram in a request: write an outbox row with `TelegramService.enqueue()` in the same transaction.
+  Receipts go to the invoice topic, low stock to stock alert, transfers to transfer (`TELEGRAM_TOPIC_*`).
 
 ## Feature docs (required)
 When you finish a feature, write or update `backend/docs/features/<module>.md` in the same commit,

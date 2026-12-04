@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
 import configuration from './config/configuration.js';
 import { envValidationSchema } from './config/env.validation.js';
@@ -31,6 +32,7 @@ import { UsersModule } from './modules/users/users.module.js';
       validationSchema: envValidationSchema,
     }),
     DatabaseModule,
+    ScheduleModule.forRoot(),
 
     UsersModule,
     AuthModule,
