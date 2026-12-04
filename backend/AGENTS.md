@@ -49,6 +49,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
   `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
   ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
+- Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
 - Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
   and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
   `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.

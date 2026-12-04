@@ -1,0 +1,26 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CatalogText } from '../../../common/decorators/catalog-text.decorator.js';
+import { Optional } from '../../../common/decorators/optional.decorator.js';
+
+export class CreateCategoryDto {
+  @ApiProperty({ maxLength: 100 })
+  @CatalogText(100)
+  nameKm: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @Optional()
+  @CatalogText(100)
+  nameEn?: string;
+}
+
+export class UpdateCategoryDto {
+  @ApiPropertyOptional({ maxLength: 100 })
+  @Optional()
+  @CatalogText(100)
+  nameKm?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @Optional()
+  @CatalogText(100)
+  nameEn?: string;
+}
