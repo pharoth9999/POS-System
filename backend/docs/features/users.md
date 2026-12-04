@@ -2,13 +2,14 @@
 **Date:** 2026-12-01 · **Author:** POS team (with Codex)
 
 ## What it does
-Admins can search and page through users, create accounts, edit names and roles, toggle account status, and reset passwords. Users can change their own password after providing the current password. Accounts are deactivated rather than deleted.
+Admins can search and page through users, create accounts, edit names and roles, toggle account status, reset passwords, and soft-delete accounts after at least 10 days of deactivation. Users can change their own password after providing the current password.
 
 ## How it works
 - `GET /api/users` accepts the shared `PaginationQueryDto` (`page`, `limit`, `search`).
 - `POST /api/users` creates a cashier by default and bcrypt-hashes passwords with cost 12.
 - `PATCH /api/users/:id` updates `fullName` and/or `role`.
 - `PATCH /api/users/:id/active` accepts `{ "isActive": boolean }`; an admin cannot deactivate their own account.
+- `DELETE /api/users/:id` soft-deletes only accounts deactivated for at least 10 days. The row remains for historical foreign keys; normal queries and login exclude it.
 - `POST /api/users/:id/reset-password` accepts `{ "newPassword": string }` and records a reset audit event.
 - `PATCH /api/auth/password` accepts `{ "oldPassword": string, "newPassword": string }` for the authenticated user.
 - The global JWT guard authenticates all routes by default and the user controller requires ADMIN. Password hashes are excluded from normal database selects and response serialization.
@@ -40,10 +41,10 @@ sequenceDiagram
 Separate active-status and password routes keep ordinary profile edits from silently changing access or credentials. Deactivation preserves historical references from sales and audit records. Audit snapshots include only non-secret account fields.
 
 ## Trade-offs
-The user mutation and audit insert are separate repository operations rather than one transaction; if the audit insert fails after the mutation, the request errors but the user change may already be committed.
+User mutation and audit insert are separate repository operations; if an audit insert fails after a mutation, the request errors but the user change may already be committed.
 
 ## Limits
-The backend uses `fullName` in request/response JSON, mapped to the database `full_name` column by the naming strategy. No user deletion endpoint exists. Search uses case-insensitive substring matching.
+The backend uses `fullName` in request/response JSON, mapped to the database `full_name` column by the naming strategy. `deactivated_at` records the start of the inactivity window; `deleted_at` is the soft-delete timestamp. Existing inactive rows receive a fresh 10-day grace period in the migration. Search uses case-insensitive substring matching.
 
 ## How to test
 Run `npm test`, `npm run type-check`, and `npm run check:lint`. E2E tests require a migrated and seeded PostgreSQL database and cover admin-only access, duplicate usernames, self-deactivation, and old-password checking.

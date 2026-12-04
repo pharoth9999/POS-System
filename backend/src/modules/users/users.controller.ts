@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -58,6 +58,15 @@ export class UsersController {
     @Body() dto: ResetUserPasswordDto,
   ) {
     await this.usersService.resetPassword(id, dto.newPassword, request.user.id);
+    return { success: true };
+  }
+
+  @Delete(':id')
+  async remove(
+    @Req() request: Request & { user: AuthUser },
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    await this.usersService.remove(id, request.user.id);
     return { success: true };
   }
 }

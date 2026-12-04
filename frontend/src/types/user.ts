@@ -21,6 +21,7 @@ export interface User extends BaseEntity {
   fullName: string
   role: Role
   isActive: boolean
+  deactivatedAt: IsoDateString | null
   lastLoginAt: IsoDateString | null
 }
 

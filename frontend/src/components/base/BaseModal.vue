@@ -52,16 +52,20 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
+    <Transition name="modal-root">
     <div
       v-if="open"
       class="fixed inset-0 z-50 flex"
       :class="props.placement === 'right' ? 'justify-end' : 'items-center justify-center p-4'"
     >
+      <Transition name="modal-backdrop">
       <div
         class="absolute inset-0 bg-slate-900/50"
         aria-hidden="true"
         @click="props.closeOnBackdrop && close()"
       />
+      </Transition>
+      <Transition :name="props.placement === 'right' ? 'drawer-panel' : 'modal-panel'">
       <div
         ref="panel"
         role="dialog"
@@ -94,6 +98,36 @@ onBeforeUnmount(() => {
           <slot name="footer" :close="close" />
         </footer>
       </div>
+      </Transition>
     </div>
+    </Transition>
   </Teleport>
 </template>
+
+<style>
+.modal-backdrop-enter-active,
+.modal-backdrop-leave-active {
+  transition: opacity 200ms ease;
+}
+.modal-backdrop-enter-from,
+.modal-backdrop-leave-to {
+  opacity: 0;
+}
+.drawer-panel-enter-active,
+.drawer-panel-leave-active {
+  transition: transform 280ms ease;
+}
+.drawer-panel-enter-from,
+.drawer-panel-leave-to {
+  transform: translateX(100%);
+}
+.modal-panel-enter-active,
+.modal-panel-leave-active {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.modal-panel-enter-from,
+.modal-panel-leave-to {
+  opacity: 0;
+  transform: scale(0.98);
+}
+</style>

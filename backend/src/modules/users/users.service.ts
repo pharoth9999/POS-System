@@ -15,6 +15,8 @@ import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './entities/user.entity.js';
 
+const USER_DELETE_AFTER_MS = 10 * 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -77,7 +79,10 @@ export class UsersService {
     }
     if (before.isActive === isActive) return before;
 
-    await this.usersRepo.update(id, { isActive });
+    await this.usersRepo.update(id, {
+      isActive,
+      deactivatedAt: isActive ? null : new Date(),
+    });
     const updated = await this.findById(id);
     await this.writeAudit(
       actorId,
@@ -96,12 +101,26 @@ export class UsersService {
     await this.writeAudit(actorId, 'RESET_PASSWORD', id, null, { passwordReset: true });
   }
 
+  async remove(id: string, actorId: string): Promise<void> {
+    const user = await this.findById(id);
+    if (user.isActive || !user.deactivatedAt) {
+      throw new BadRequestException('Only deactivated users can be deleted');
+    }
+    if (Date.now() - user.deactivatedAt.getTime() < USER_DELETE_AFTER_MS) {
+      throw new BadRequestException('Users can be deleted after 10 days of deactivation');
+    }
+
+    await this.usersRepo.softDelete(id);
+    await this.writeAudit(actorId, 'DELETE', id, this.auditFields(user), { deletedAt: new Date() });
+  }
+
   private auditFields(user: User): Record<string, unknown> {
     return {
       username: user.username,
       fullName: user.fullName,
       role: user.role,
       isActive: user.isActive,
+      deactivatedAt: user.deactivatedAt,
     };
   }
 
