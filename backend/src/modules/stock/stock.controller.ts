@@ -29,7 +29,6 @@ import { StockService } from './stock.service.js';
 
 @ApiTags('stock')
 @ApiCookieSession()
-@Roles(Role.ADMIN)
 @Controller('stock')
 export class StockController {
   constructor(private readonly stockService: StockService) {}
@@ -44,6 +43,7 @@ export class StockController {
 
   /** Purchase from a supplier, or an adjustment (e.g. opening stock). */
   @Post('in')
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: StockChangeResultDto })
   @ApiErrorResponses({
@@ -58,14 +58,15 @@ export class StockController {
     return this.stockService.stockIn(dto, request.user.id);
   }
 
-  /** Write stock off: DAMAGED, LOST or OTHER. 409 if a line exceeds the balance. */
+  /** Write stock off: DAMAGED, LOST or OTHER. 409 if a line exceeds the available stock. */
   @Post('out')
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: StockChangeResultDto, description: 'qtyChange is negative' })
   @ApiErrorResponses({
     400: 'Invalid body, inactive or IN_TRANSIT location, unknown product',
     404: 'Unknown location',
-    409: 'A line is more than the balance. Nothing is changed.',
+    409: 'A line is more than the available stock (on hand − held for transfer requests). Nothing is changed.',
   })
   stockOut(
     @Req() request: Request & { user: AuthUser },

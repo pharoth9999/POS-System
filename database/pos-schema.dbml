@@ -36,7 +36,7 @@ Enum movement_type {
 }
 
 Enum transfer_status {
-  REQUESTED [note: 'Asked for by the receiver; quantities held at the sender until sent or cancelled (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+  REQUESTED [note: 'Asked for by the receiver; quantities held at the sender until sent or cancelled (migration TransferRequests, 2026-12-04)']
   IN_TRANSIT
   RECEIVED
   RECEIVED_SHORT
@@ -244,35 +244,35 @@ Table transfers {
   to_location_id bigint [not null, ref: > locations.id, note: 'CHECK (from_location_id <> to_location_id)']
   status transfer_status [not null, default: 'IN_TRANSIT', note: 'Starts at REQUESTED (request) or IN_TRANSIT (direct send)']
   created_by bigint [not null, ref: > users.id, note: 'The requester, or the sender of a direct send']
-  created_at timestamptz [not null, default: `now()`, note: 'planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet']
-  sent_by bigint [ref: > users.id, note: 'Null until sent (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+  created_at timestamptz [not null, default: `now()`, note: 'migration TransferRequests, 2026-12-04']
+  sent_by bigint [ref: > users.id, note: 'Null until sent (migration TransferRequests, 2026-12-04)']
   received_by bigint [ref: > users.id]
-  sent_at timestamptz [note: 'Null until sent. Was NOT NULL DEFAULT now() (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+  sent_at timestamptz [note: 'Null until sent. Was NOT NULL DEFAULT now() (migration TransferRequests, 2026-12-04)']
   received_at timestamptz
-  cancelled_by bigint [ref: > users.id, note: 'planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet']
-  cancelled_at timestamptz [note: 'planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet']
+  cancelled_by bigint [ref: > users.id, note: 'migration TransferRequests, 2026-12-04']
+  cancelled_at timestamptz [note: 'migration TransferRequests, 2026-12-04']
   note text
 
   indexes {
     (status, to_location_id)
-    (status, from_location_id) [note: 'Held stock: open REQUESTED transfers per sender (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+    (status, from_location_id) [note: 'Held stock: open REQUESTED transfers per sender (migration TransferRequests, 2026-12-04)']
   }
   Note: '''Routes: only WH_A -> WH_B and WH_B -> SHOP_C (service rule: it depends on location codes).
 CHECK (sent_at IS NULL) = (status IN ('REQUESTED', 'CANCELLED')).
 CHECK (cancelled_at IS NOT NULL) = (status = 'CANCELLED').
-Both CHECKs planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet.'''
+Both CHECKs: migration TransferRequests (2026-12-04). Spec: backend/docs/features/transfers.md.'''
 }
 
 Table transfer_lines {
   id bigserial [pk]
   transfer_id bigint [not null, ref: > transfers.id]
   product_id bigint [not null, ref: > products.id]
-  qty_requested decimal(12,3) [note: 'Null for a direct send. CHECK (qty_requested > 0) (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
-  qty_sent decimal(12,3) [note: 'Null until sent; then equals qty_requested when there was a request. CHECK (qty_sent > 0). CHECK (qty_requested IS NULL OR qty_sent IS NULL OR qty_sent = qty_requested). Was NOT NULL (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+  qty_requested decimal(12,3) [note: 'Null for a direct send. CHECK (qty_requested > 0) (migration TransferRequests, 2026-12-04)']
+  qty_sent decimal(12,3) [note: 'Null until sent; then equals qty_requested when there was a request. CHECK (qty_sent > 0). CHECK (qty_requested IS NULL OR qty_sent IS NULL OR qty_sent = qty_requested). Was NOT NULL (migration TransferRequests, 2026-12-04)']
   qty_received decimal(12,3) [note: 'Null until confirmed. CHECK (qty_received >= 0)']
   qty_short decimal(12,3) [note: 'GENERATED ALWAYS AS (qty_sent - qty_received) STORED']
   reason shortage_reason [note: 'Required when qty_short > 0']
-  receive_note text [note: 'Receiver explains the shortage, e.g. "box crushed in transport". Required when reason is DAMAGED or OTHER: CHECK (reason NOT IN (DAMAGED, OTHER) OR length(trim(receive_note)) > 0) (planned 2026-12-03, see backend/docs/features/transfers.md; not migrated yet)']
+  receive_note text [note: 'Receiver explains the shortage, e.g. "box crushed in transport". Required when reason is DAMAGED or OTHER: CHECK (reason NOT IN (DAMAGED, OTHER) OR length(trim(receive_note)) > 0) (migration TransferRequests, 2026-12-04)']
   resolution shortage_resolution [note: 'PENDING until an admin decides']
   resolved_by bigint [ref: > users.id]
   resolved_at timestamptz
@@ -436,7 +436,7 @@ Table debt_payments {
 Table telegram_outbox {
   id bigserial [pk]
   kind outbox_kind [not null]
-  payload jsonb [not null, note: 'STOCK_TRANSFER: transfer_id, event (SENT/RECEIVED/RECEIVED_SHORT/CANCELLED), from/to location, lines (product, qty_sent, qty_received, qty_short), user, time']
+  payload jsonb [not null, note: 'STOCK_TRANSFER: transfer_id, event (REQUESTED/CANCELLED/SENT/RECEIVED/RECEIVED_SHORT), from/to location, lines (product, qty_sent, qty_received, qty_short), user, time']
   status outbox_status [not null, default: 'PENDING']
   attempts int [not null, default: 0]
   next_attempt_at timestamptz [not null, default: `now()`]

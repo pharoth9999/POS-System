@@ -42,6 +42,40 @@ interface MovementLine {
 /** The response body; the class is the Swagger model. */
 export type StockChangeResult = StockChangeResultDto;
 
+/** One product's stock at one location, locked for the rest of the transaction. */
+export interface AvailableStock {
+  onHand: string;
+  /** Held for open transfer requests from this location (status REQUESTED). */
+  held: string;
+  /** onHand − held: what stock out, a new request or a direct send may take. */
+  available: string;
+}
+
+/** One ledger row for `StockService.move()`. */
+export interface StockMove {
+  product: Pick<Product, 'id' | 'code' | 'buyPrice'>;
+  locationId: string;
+  /** Signed decimal string: + in, − out. */
+  qtyChange: string;
+  type: MovementType;
+  refType: string;
+  refId: string;
+  userId: string;
+  note?: string | null;
+}
+
+/**
+ * Held stock per product at one location: SUM(qty_requested) over the lines of REQUESTED
+ * transfers from there (docs/features/transfers.md). Computed, never stored.
+ * $1 = location id, $2 = product ids.
+ */
+const HELD_SQL = `
+  SELECT l."product_id", SUM(l."qty_requested")::text AS "held"
+  FROM "transfer_lines" l
+  JOIN "transfers" t ON t."id" = l."transfer_id"
+  WHERE t."status" = 'REQUESTED' AND t."from_location_id" = $1 AND l."product_id" = ANY($2::bigint[])
+  GROUP BY l."product_id"`;
+
 @Injectable()
 export class StockService {
   constructor(
@@ -79,8 +113,122 @@ export class StockService {
       );
     }
     const [levels, total] = await qb.getManyAndCount();
-    for (const level of levels) this.products.withImageUrls(level.product);
+    const held = await this.heldByLevel(levels);
+    for (const level of levels) {
+      this.products.withImageUrls(level.product);
+      const amount = held.get(`${level.locationId}:${level.productId}`) ?? '0';
+      Object.assign(level, {
+        held: toQuantityString(amount),
+        available: toQuantityString(
+          new Decimal(level.quantity).minus(amount).toFixed(),
+        ),
+      });
+    }
     return paginate([levels, total], query);
+  }
+
+  /**
+   * Locks the location's stock_levels rows for these products (SELECT ... FOR UPDATE, in
+   * product-id order, so concurrent changes can't deadlock) and returns on hand, held and
+   * available per product. A product without a row has 0 of everything.
+   * Two requests for the same last items then run one after the other, and the second sees
+   * the first one's hold.
+   */
+  async lockAvailable(
+    manager: EntityManager,
+    locationId: string,
+    productIds: string[],
+  ): Promise<Map<string, AvailableStock>> {
+    const ids = sortIds(productIds);
+    const rows = (await manager.query(
+      `SELECT "product_id", "quantity" FROM "stock_levels"
+       WHERE "location_id" = $1 AND "product_id" = ANY($2::bigint[])
+       ORDER BY "product_id" FOR UPDATE`,
+      [locationId, ids],
+    )) as Array<{ product_id: string; quantity: string }>;
+    const held = (await manager.query(HELD_SQL, [locationId, ids])) as Array<{
+      product_id: string;
+      held: string;
+    }>;
+    const onHand = new Map(rows.map((row) => [row.product_id, row.quantity]));
+    const heldBy = new Map(held.map((row) => [row.product_id, row.held]));
+    return new Map(
+      ids.map((id) => {
+        const quantity = new Decimal(onHand.get(id) ?? '0');
+        const reserved = new Decimal(heldBy.get(id) ?? '0');
+        return [
+          id,
+          {
+            onHand: quantity.toFixed(3),
+            held: reserved.toFixed(3),
+            available: quantity.minus(reserved).toFixed(3),
+          },
+        ];
+      }),
+    );
+  }
+
+  /**
+   * Writes one stock_movements row and changes the balance in the same transaction.
+   * Raising creates the stock_levels row if needed; lowering never goes below 0 (409).
+   * Callers check *available* stock first where held stock matters (lockAvailable).
+   * Returns the new balance.
+   */
+  async move(manager: EntityManager, move: StockMove): Promise<string> {
+    const quantity = new Decimal(move.qtyChange);
+    let balance: string;
+    if (quantity.isNegative()) {
+      balance = await this.decreaseBalance(
+        manager,
+        move.locationId,
+        move.product,
+        quantity.negated().toFixed(),
+      );
+    } else {
+      const [row] = (await manager.query(
+        `INSERT INTO "stock_levels" ("location_id", "product_id", "quantity")
+         VALUES ($1, $2, $3)
+         ON CONFLICT ("location_id", "product_id")
+         DO UPDATE SET "quantity" = "stock_levels"."quantity" + EXCLUDED."quantity", "updated_at" = now()
+         RETURNING "quantity"`,
+        [move.locationId, move.product.id, move.qtyChange],
+      )) as Array<{ quantity: string }>;
+      balance = row!.quantity;
+    }
+    await manager.insert(StockMovement, {
+      productId: move.product.id,
+      locationId: move.locationId,
+      qtyChange: move.qtyChange,
+      type: move.type,
+      refType: move.refType,
+      refId: move.refId,
+      unitCost: move.product.buyPrice,
+      userId: move.userId,
+      note: move.note ?? null,
+    });
+    return balance;
+  }
+
+  /** Held amounts for a page of stock levels, keyed `locationId:productId`. */
+  private async heldByLevel(
+    levels: StockLevel[],
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const byLocation = new Map<string, string[]>();
+    for (const level of levels)
+      byLocation.set(level.locationId, [
+        ...(byLocation.get(level.locationId) ?? []),
+        level.productId,
+      ]);
+    for (const [locationId, productIds] of byLocation) {
+      const rows = (await this.dataSource.query(HELD_SQL, [
+        locationId,
+        productIds,
+      ])) as Array<{ product_id: string; held: string }>;
+      for (const row of rows)
+        result.set(`${locationId}:${row.product_id}`, row.held);
+    }
+    return result;
   }
 
   /** PURCHASE (from a supplier) or ADJUSTMENT (with a reason). Raises the balance. */
@@ -182,6 +330,16 @@ export class StockService {
         productIds,
         { activeOnly: false },
       );
+
+      // Stock held for transfer requests can't be written off (docs/features/transfers.md).
+      const stock = await this.lockAvailable(manager, location.id, productIds);
+      for (const line of dto.lines) {
+        const { onHand, held, available } = stock.get(line.productId)!;
+        if (new Decimal(available).lt(line.quantity))
+          throw new ConflictException(
+            `Not enough available stock for ${products.get(line.productId)!.code}: ${available} available (${onHand} on hand, ${held} held for transfer requests), ${line.quantity} requested`,
+          );
+      }
 
       const movements: StockChangeResult['movements'] = [];
       for (const line of sortByProduct(dto.lines)) {
@@ -340,7 +498,7 @@ export class StockService {
   private async decreaseBalance(
     manager: EntityManager,
     locationId: string,
-    product: Product,
+    product: Pick<Product, 'id' | 'code'>,
     quantity: string,
   ): Promise<string> {
     const [rows] = (await manager.query(
@@ -378,9 +536,15 @@ function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
   return ids;
 }
 
+const byBigInt = (a: string, b: string) =>
+  BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0;
+
 /** Same lock order in every request, so concurrent changes can't deadlock. */
 function sortByProduct<T extends { productId: string }>(lines: T[]): T[] {
-  return [...lines].sort((a, b) =>
-    BigInt(a.productId) < BigInt(b.productId) ? -1 : 1,
-  );
+  return [...lines].sort((a, b) => byBigInt(a.productId, b.productId));
+}
+
+/** Product ids in lock order. */
+export function sortIds(ids: string[]): string[] {
+  return [...ids].sort(byBigInt);
 }

@@ -6,6 +6,9 @@
 /** A decimal(12,2) amount exactly as the API sends it, e.g. "12.50". */
 export type MoneyString = string
 
+/** A decimal(12,3) quantity exactly as the API sends it, e.g. "30.000". See utils/quantity.ts. */
+export type QuantityString = string
+
 /** ISO 8601 timestamp, e.g. "2026-11-21T11:58:31.681Z". */
 export type IsoDateString = string
 

@@ -2,6 +2,10 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-04: Transfers built; receive takes only what arrived out of IN_TRANSIT
+**Decision:** receive moves `qty_received` (not `qty_sent`) from `IN_TRANSIT` to the receiver. A shortage stays in `IN_TRANSIT` until an admin resolves it (`LOSS` or `RETURNED`). The admin may also act on WH_B → SHOP_C. `GET /stock` and `GET /locations` are open to every logged-in user.
+**Reason:** the 2026-12-03 design said both "receive takes qty_sent out" and "the shortage stays in IN_TRANSIT", which contradict each other. The ledger stays exact this way. The cashier needs WH_B's available stock and the location ids to request, and AGENTS.md already said the cashier views stock at all locations. Shop C shouldn't be stuck when no cashier is logged in.
+
 ## 2026-12-04: Excel export with our own small .xlsx writer, not exceljs
 **Decision:** `src/common/xlsx.ts` writes one-sheet .xlsx files (Office Open XML in a zip) with Node's built-in `zlib` (`deflateRawSync`, `crc32`), about 150 lines with tests. Exports use it with `toCsv()` from `common/csv.ts`.
 **Reason:** `exceljs` 4.4.0 is the usual choice, but it hasn't been released since 2024. `npm audit` flags it (moderate, through an old `uuid`), and it adds 50 MB of dependencies. We only need to write simple tables.
