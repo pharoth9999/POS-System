@@ -65,4 +65,18 @@ export class StockLevelDto extends OmitType(StockLevel, [
 
   @ApiProperty({ type: () => Location })
   location: Location;
+
+  @ApiProperty({
+    example: '20.000',
+    description:
+      'Held for open transfer requests from this location (REQUESTED)',
+  })
+  held: string;
+
+  @ApiProperty({
+    example: '28.000',
+    description:
+      'quantity − held: what stock out, a transfer request or a direct send may take',
+  })
+  available: string;
 }

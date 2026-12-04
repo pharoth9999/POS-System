@@ -18,6 +18,16 @@ export class LocationsService {
     return this.locationsRepo.find({ order: { id: 'ASC' } });
   }
 
+  /** The virtual IN_TRANSIT location, which holds stock on the road (created by the seed). */
+  async getTransit(manager: EntityManager): Promise<Location> {
+    const location = await manager.findOneBy(Location, {
+      type: LocationType.TRANSIT,
+    });
+    if (!location)
+      throw new Error('The IN_TRANSIT location is missing: run npm run seed');
+    return location;
+  }
+
   /**
    * A location that can take stock in or out by hand: it exists, is active, and is
    * not the virtual IN_TRANSIT location (only transfers move stock there).

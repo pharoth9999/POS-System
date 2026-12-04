@@ -31,6 +31,19 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/PosView.vue'),
         meta: { title: 'nav.pos' },
       },
+      {
+        // The cashier requests, cancels and receives WH_B → SHOP_C transfers here.
+        path: 'transfers',
+        name: 'posTransfers',
+        component: () => import('@/views/TransfersView.vue'),
+        meta: { title: 'nav.transfers', padded: true },
+      },
+      {
+        path: 'transfers/new',
+        name: 'posTransferNew',
+        component: () => import('@/views/TransferCreateView.vue'),
+        meta: { title: 'transfers.create.titleRequest', padded: true },
+      },
     ],
   },
   {
@@ -62,6 +75,13 @@ export const routes: RouteRecordRaw[] = [
         name: 'transfers',
         component: () => import('@/views/TransfersView.vue'),
         meta: { title: 'nav.transfers' },
+      },
+      {
+        // ?mode=send: send without a request (admin).
+        path: 'transfers/new',
+        name: 'transferNew',
+        component: () => import('@/views/TransferCreateView.vue'),
+        meta: { title: 'transfers.create.titleRequest', nav: 'transfers' },
       },
       {
         path: 'members',

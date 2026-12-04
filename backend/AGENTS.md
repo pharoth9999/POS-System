@@ -47,8 +47,10 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
-  ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row).
+  Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
+  on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
+  Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
   Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
 - Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
@@ -110,7 +112,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
-  adds members, records debt payments, and views stock at all locations.
+  adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).
   Exception: CASHIER requests, cancels and receives WH_B → SHOP_C transfers. The admin does everything for A and B.
 - **Discounts:** none. The schema has no discount fields, and `sales.total` = SUM(line totals).
 - **Walk-in buyers:** `sales.member_id` is null. Only members can buy on credit (`CHK_sales_credit_needs_member`).

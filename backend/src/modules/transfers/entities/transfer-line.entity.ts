@@ -29,11 +29,24 @@ export enum ShortageResolution {
 }
 
 @Entity('transfer_lines')
-@Index('UQ_transfer_lines_transfer_id_product_id', ['transferId', 'productId'], { unique: true })
+@Index(
+  'UQ_transfer_lines_transfer_id_product_id',
+  ['transferId', 'productId'],
+  { unique: true },
+)
 @Index('IDX_transfer_lines_resolution_pending', ['resolution'], {
   where: `"resolution" = 'PENDING'`,
 })
+@Check('CHK_transfer_lines_qty_requested_positive', '"qty_requested" > 0')
 @Check('CHK_transfer_lines_qty_sent_positive', '"qty_sent" > 0')
+@Check(
+  'CHK_transfer_lines_qty_sent_equals_requested',
+  '"qty_requested" IS NULL OR "qty_sent" IS NULL OR "qty_sent" = "qty_requested"',
+)
+@Check(
+  'CHK_transfer_lines_note_when_damaged_or_other',
+  `"reason" IS NULL OR "reason" NOT IN ('DAMAGED', 'OTHER') OR length(trim("receive_note")) > 0`,
+)
 @Check('CHK_transfer_lines_qty_received_non_negative', '"qty_received" >= 0')
 // "reason: required when qty_short > 0", written on the base columns
 // (qty_short = qty_sent - qty_received).
@@ -42,25 +55,39 @@ export enum ShortageResolution {
   '"qty_received" IS NULL OR "qty_received" >= "qty_sent" OR "reason" IS NOT NULL',
 )
 export class TransferLine {
-  @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_transfer_lines' })
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
+    primaryKeyConstraintName: 'PK_transfer_lines',
+  })
   id: string;
 
   @Column({ type: 'bigint' })
   transferId: string;
 
   @ManyToOne(() => Transfer, (transfer) => transfer.lines, { nullable: false })
-  @JoinColumn({ name: 'transfer_id', foreignKeyConstraintName: 'FK_transfer_lines_transfer_id' })
+  @JoinColumn({
+    name: 'transfer_id',
+    foreignKeyConstraintName: 'FK_transfer_lines_transfer_id',
+  })
   transfer: Relation<Transfer>;
 
   @Column({ type: 'bigint' })
   productId: string;
 
   @ManyToOne(() => Product, { nullable: false })
-  @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_transfer_lines_product_id' })
+  @JoinColumn({
+    name: 'product_id',
+    foreignKeyConstraintName: 'FK_transfer_lines_product_id',
+  })
   product: Relation<Product>;
 
-  @QuantityColumn()
-  qtySent: string;
+  /** Null for a direct send. */
+  @QuantityColumn({ nullable: true })
+  qtyRequested: string | null;
+
+  /** Null until sent; then equals qtyRequested when there was a request. */
+  @QuantityColumn({ nullable: true })
+  qtySent: string | null;
 
   /** Null until confirmed. */
   @QuantityColumn({ nullable: true })
@@ -75,8 +102,17 @@ export class TransferLine {
   readonly qtyShort: string | null;
 
   /** Required when qty_short > 0. */
-  @Column({ type: 'enum', enum: ShortageReason, enumName: 'shortage_reason', nullable: true })
+  @Column({
+    type: 'enum',
+    enum: ShortageReason,
+    enumName: 'shortage_reason',
+    nullable: true,
+  })
   reason: ShortageReason | null;
+
+  /** The receiver explains the shortage. Required when reason is DAMAGED or OTHER. */
+  @Column({ type: 'text', nullable: true })
+  receiveNote: string | null;
 
   /** PENDING until an admin decides. */
   @Column({
@@ -91,7 +127,10 @@ export class TransferLine {
   resolvedBy: string | null;
 
   @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'resolved_by', foreignKeyConstraintName: 'FK_transfer_lines_resolved_by' })
+  @JoinColumn({
+    name: 'resolved_by',
+    foreignKeyConstraintName: 'FK_transfer_lines_resolved_by',
+  })
   resolvedByUser: Relation<User> | null;
 
   @Column({ type: 'timestamptz', nullable: true })

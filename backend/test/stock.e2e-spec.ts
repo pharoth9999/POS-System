@@ -140,7 +140,8 @@ describe('Stock (e2e)', () => {
         .expect(200);
       const cashier = cookieHeader(login.headers['set-cookie']);
 
-      await http().get('/api/stock').set('Cookie', cashier).expect(403);
+      // Reading is open to the cashier (views stock at all locations); changes are ADMIN only.
+      await http().get('/api/stock').set('Cookie', cashier).expect(200);
       await http()
         .post('/api/stock/in')
         .set('Cookie', cashier)

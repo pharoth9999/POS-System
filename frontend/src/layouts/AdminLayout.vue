@@ -37,8 +37,10 @@ const navItems = computed(() => NAV.map((name) => ({
   label: t(`nav.${name}`),
   icon: NAV_ICONS[name],
 })))
+/** The sidebar item for this page: its own name, or meta.nav (e.g. transferNew → transfers). */
+const navName = computed(() => route.meta.nav ?? String(route.name ?? ''))
 const currentView = computed(() => {
-  const name = String(route.name ?? '')
+  const name = navName.value
   return NAV.includes(name as (typeof NAV)[number]) ? t(`nav.${name}`) : ''
 })
 
@@ -71,6 +73,7 @@ watch(
           :to="{ name: item.name }"
           class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
           active-class="!bg-brand-600 !text-white"
+          :class="navName === item.name && '!bg-brand-600 !text-white'"
         >
           <BaseIcon :name="item.icon" class="mr-3 size-5 shrink-0" />
           {{ item.label }}
