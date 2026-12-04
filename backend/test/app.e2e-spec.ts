@@ -114,6 +114,54 @@ describe('App (e2e)', () => {
     await http().get('/api/users').set('Cookie', cashierCookie).expect(403);
   });
 
+  describe.each(['categories', 'units'])('%s catalog', (collection) => {
+    const path = `/api/${collection}`;
+    const suffix = `${Date.now()}-${collection}`;
+    const payload = {
+      nameKm: `សាកល្បង-${suffix}`,
+      nameEn: `Test-${suffix}`,
+      ...(collection === 'units' ? { abbreviation: 'ea' } : {}),
+    };
+
+    it('requires a session and limits all writes to admins', async () => {
+      await http().get(path).expect(401);
+      const username = `cashier_${suffix}`;
+      const password = 'Cashier123!';
+      await http().post('/api/users').set('Cookie', adminCookie)
+        .send({ username, fullName: 'Catalog Cashier', password }).expect(201);
+      const login = await http().post('/api/auth/login').send({ username, password }).expect(200);
+      const cookie = cookieHeader(login.headers['set-cookie']);
+      await http().get(path).set('Cookie', cookie).expect(200);
+      await http().post(path).set('Cookie', cookie).send(payload).expect(403);
+      await http().patch(`${path}/1`).set('Cookie', cookie).send(payload).expect(403);
+      await http().patch(`${path}/1/active`).set('Cookie', cookie).send({ isActive: false }).expect(403);
+    });
+
+    it('creates, renames and deactivates while keeping both names unique', async () => {
+      const create = (body: object) => http().post(path).set('Cookie', adminCookie).send(body);
+      const res = await create(payload).expect(201);
+      expect(res.body).toMatchObject({ ...payload, isActive: true });
+      if (collection === 'categories') expect(res.body).toMatchObject({
+        createdAt: expect.any(String), updatedAt: expect.any(String),
+      });
+      const entry = `${path}/${res.body.id}`;
+      const patch = (url: string, body: object) => http().patch(url).set('Cookie', adminCookie).send(body);
+      const other = await create({ ...payload, nameKm: payload.nameKm + '2', nameEn: payload.nameEn + '2' }).expect(201);
+      await patch(entry, {}).expect(400);
+      await patch(entry, { nameEn: other.body.nameEn }).expect(409);
+      const renamed = payload.nameEn + '-new';
+      await patch(entry, { nameEn: renamed }).expect(200);
+      await patch(entry + '/active', { isActive: 'false' }).expect(400);
+      await patch(entry + '/active', { isActive: false }).expect(200);
+      await create({ ...payload, nameEn: 'unused-' + suffix }).expect(409);
+      await create({ ...payload, nameKm: 'unused-' + suffix, nameEn: renamed }).expect(409);
+      const list = await http().get(path).query({ search: renamed }).set('Cookie', adminCookie).expect(200);
+      expect(list.body.items).toMatchObject([{ id: res.body.id, nameEn: renamed, isActive: false }]);
+      await patch(entry + '/active', { isActive: true }).expect(200);
+      await http().delete(entry).set('Cookie', adminCookie).expect(404);
+    });
+  });
+
   it('rejects duplicate usernames', async () => {
     const username = `e2e_duplicate_${Date.now()}`;
     const payload = { username, fullName: 'Duplicate Check', password: 'Cashier123!' };

@@ -9,6 +9,10 @@ declare module 'vue-router' {
     public?: boolean
     /** Roles allowed to access the route. */
     roles?: Array<'ADMIN' | 'CASHIER'>
+    /** CashierLayout: the page scrolls and gets padding (the POS manages its own scrolling). */
+    padded?: boolean
+    /** AdminLayout: the sidebar item this page belongs to, when its route name differs. */
+    nav?: string
   }
 }
 

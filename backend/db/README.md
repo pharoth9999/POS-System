@@ -65,6 +65,31 @@ It creates:
 The seed is idempotent: it adds missing rows and never overwrites existing ones, so it's safe to run again.
 The exchange rate is only added if no USD/KHR rate exists yet, because that table is append-only.
 
+## Import products from CSV
+
+```bash
+npm run import:products -- ./products.csv --dry-run   # check only
+npm run import:products -- ./products.csv             # import
+```
+
+The file is UTF-8 with a header row (in Excel: **Save as → CSV UTF-8**, which keeps the Khmer text). Example: [`products.sample.csv`](products.sample.csv).
+
+| Column | Required | Example |
+| --- | --- | --- |
+| `code` | yes | `8851234500017` (code or barcode, unique) |
+| `name_km` | yes | `ឆ្នាំងបាយ Sharp 1.8L` |
+| `name_en` | no | `Sharp rice cooker 1.8L` |
+| `category` | yes | an active category's Khmer or English name: `Rice cookers` or `ឆ្នាំងបាយ` |
+| `unit` | yes | an active unit's Khmer name, English name or abbreviation: `Piece`, `ដុំ` or `pc` |
+| `buy_price`, `sell_price` | yes | USD, `>= 0`, max 2 decimals: `18.50` |
+| `image` | no | a JPEG/PNG/WebP path relative to the CSV file, max 2 MB: `images/8851234500017.jpg` |
+
+- Every row is checked first. If any row is wrong, all problems are listed with their line numbers and **nothing** is written.
+- Products are created through `ProductsService`: same rules, price history and audit rows (user empty) as the app, and images are converted and uploaded like `POST /products/:id/image`. Images need MinIO or R2 running.
+- A code that already exists is skipped, never overwritten. Running the file again is safe: it creates only what's missing, and adds an image to a skipped product that has none yet.
+- Missing categories or units must be added in the app first.
+- A CSV from `GET /api/products/export?format=csv` can be imported as it is: the extra `is_active` and `image_url` columns are ignored, and the `'` the export puts in front of formula-like text is removed. Images aren't copied, because the export has URLs, not files.
+
 To wipe the local database and rebuild it, run `npm run db:reset`. It asks you to type the database name, then drops the schema and runs the migrations and the seed.
 
 ## Changing the schema

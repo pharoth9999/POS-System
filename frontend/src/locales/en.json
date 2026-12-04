@@ -151,5 +151,143 @@
     "total": "Total",
     "credit": "Credit sale (unpaid)",
     "thanks": "Thank you!"
+  },
+  "transfers": {
+    "description": "Request stock from the warehouse before it moves, send it, and confirm what arrived.",
+    "requestStock": "Request stock",
+    "sendDirect": "Send without request",
+    "tabs": {
+      "open": "Open requests",
+      "inTransit": "In transit",
+      "shortages": "Shortages",
+      "history": "History"
+    },
+    "columns": {
+      "id": "No.",
+      "route": "Route",
+      "status": "Status",
+      "items": "Items",
+      "created": "Created",
+      "actions": "Actions",
+      "product": "Product",
+      "requested": "Requested",
+      "sent": "Sent",
+      "received": "Received",
+      "short": "Short",
+      "reason": "Reason",
+      "note": "Note",
+      "resolution": "Decision",
+      "available": "Available",
+      "quantity": "Quantity"
+    },
+    "status": {
+      "REQUESTED": "Requested",
+      "IN_TRANSIT": "In transit",
+      "RECEIVED": "Received",
+      "RECEIVED_SHORT": "Received short",
+      "CANCELLED": "Cancelled"
+    },
+    "reasons": {
+      "DAMAGED": "Damaged",
+      "MISSING": "Missing",
+      "MISCOUNT": "Miscount",
+      "OTHER": "Other"
+    },
+    "resolutions": {
+      "PENDING": "Waiting",
+      "LOSS": "Written off",
+      "RETURNED": "Returned to sender"
+    },
+    "itemsCount": "{count} item | {count} items",
+    "routeLabel": "{from} → {to}",
+    "actions": {
+      "view": "View",
+      "send": "Send",
+      "cancel": "Cancel request",
+      "receive": "Receive",
+      "loss": "Write off",
+      "returned": "Return to sender"
+    },
+    "receive": {
+      "title": "Receive transfer No. {id}",
+      "hint": "Enter what arrived in good condition. Broken or missing items are a shortage: choose a reason.",
+      "noteLabel": "What happened?",
+      "notePlaceholder": "e.g. Box crushed in transport, 3 bottles broken",
+      "reasonPlaceholder": "Choose a reason",
+      "invalidQuantity": "Enter 0 or more, at most 3 decimals.",
+      "moreThanSent": "More than the {sent} sent.",
+      "reasonRequired": "Choose why it is short.",
+      "noteRequired": "Say what happened for this reason.",
+      "shortSummary": "{count} line short | {count} lines short",
+      "submit": "Confirm receipt"
+    },
+    "detail": {
+      "title": "Transfer No. {id}",
+      "requestedBy": "Requested by {name}",
+      "createdBy": "Created by {name}",
+      "sentBy": "Sent by {name}",
+      "receivedBy": "Received by {name}",
+      "cancelledBy": "Cancelled by {name}"
+    },
+    "confirm": {
+      "sendTitle": "Send this request?",
+      "sendBody": "Exactly the requested amounts leave {from} now.",
+      "cancelTitle": "Cancel this request?",
+      "cancelBody": "The held stock is released. Nothing has moved yet.",
+      "lossTitle": "Write off this shortage?",
+      "lossBody": "{qty} × {product} will be removed from stock in transit.",
+      "returnTitle": "Return this shortage to the sender?",
+      "returnBody": "{qty} × {product} goes back to {location}.",
+      "back": "Back"
+    },
+    "toast": {
+      "requested": "Request sent. The stock is held for you.",
+      "sent": "Transfer sent.",
+      "cancelled": "Request cancelled.",
+      "received": "Receipt confirmed.",
+      "receivedShort": "Receipt confirmed with a shortage. An admin will decide what happens to it.",
+      "resolved": "Shortage resolved."
+    },
+    "errors": {
+      "notEnough": "Not enough stock available. The available amounts were refreshed.",
+      "conflict": "This transfer was changed by someone else. The list was refreshed.",
+      "forbidden": "You can't do this for this route.",
+      "invalid": "Some details are not valid. Check the form."
+    },
+    "empty": {
+      "open": "No open requests.",
+      "inTransit": "Nothing in transit.",
+      "shortages": "No shortages waiting.",
+      "history": "No transfers yet."
+    },
+    "create": {
+      "back": "Back to transfers",
+      "titleRequest": "Request stock",
+      "titleSend": "Send without request",
+      "from": "From:",
+      "to": "To:",
+      "categories": "Categories",
+      "searchPlaceholder": "Search products…",
+      "all": "All ({count})",
+      "stock": "Stock: {qty}",
+      "outOfStock": "Out of stock",
+      "noProducts": "No products to transfer here.",
+      "addProduct": "Add {name}",
+      "products": "Products",
+      "clearAll": "Clear all",
+      "emptyLines": "Tap a product on the left to add it.",
+      "decrease": "Less {name}",
+      "increase": "More {name}",
+      "quantityOf": "Quantity of {name}",
+      "remove": "Remove {name}",
+      "note": "Note",
+      "notePlaceholder": "Note…",
+      "summary": "Total: {lines} items • {units} units",
+      "invalidQuantity": "Enter a quantity above 0, at most 3 decimals.",
+      "overAvailable": "{location} has only {available} available.",
+      "noLines": "Add at least one product.",
+      "submitRequest": "Send request",
+      "submitSend": "Send now"
+    }
   }
 }

@@ -4,7 +4,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 export enum OutboxKind {
   RECEIPT = 'RECEIPT',
   LOW_STOCK = 'LOW_STOCK',
-  /** Written when a transfer is sent, received (in full or short) or cancelled. */
+  /** Written when a transfer is requested, cancelled, sent or received (in full or short). */
   STOCK_TRANSFER = 'STOCK_TRANSFER',
 }
 
@@ -26,7 +26,7 @@ export class TelegramOutbox {
   kind: OutboxKind;
 
   /**
-   * STOCK_TRANSFER: transfer_id, event (SENT/RECEIVED/RECEIVED_SHORT/CANCELLED),
+   * STOCK_TRANSFER: transfer_id, event (REQUESTED/CANCELLED/SENT/RECEIVED/RECEIVED_SHORT),
    * from/to location, lines (product, qty_sent, qty_received, qty_short), user, time.
    */
   @Column({ type: 'jsonb' })

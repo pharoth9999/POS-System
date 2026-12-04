@@ -47,8 +47,18 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`. Changing stock outside `StockService` must follow its pattern:
-  ledger row + atomic `stock_levels` update in one transaction (see `docs/features/stock.md`).
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
+  Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
+  on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
+  Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
+- Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
+  Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
+- Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
+  money as `{ decimal }` number cells). Return them as a `StreamableFile` with `disposition: attachment` (see `ProductsController.export`).
+- Seeds and scripts: a script that must follow the app's rules boots `NestFactory.createApplicationContext(AppModule)`
+  and calls the services (see `import-products.ts`).
+- Products: `ProductsService` `create()`, `setImage()` and `findForStockChange()`. Prices change only through it, so `product_price_history` stays complete.
 - Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
   and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
   `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.
@@ -94,11 +104,17 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Business rules
 - **Stock:** tracked per product per location. Every change is written to stock history.
-- **Transfers:** A → B → C, through the virtual `IN_TRANSIT` location. A transfer stays `IN_TRANSIT` until the receiver confirms
-  (`RECEIVED` / `RECEIVED_SHORT`). Save `qty_sent` and `qty_received`. A shortage needs a `reason`, and an admin resolves it (`LOSS` / `RETURNED`).
+- **Transfers:** only WH_A → WH_B and WH_B → SHOP_C, through the virtual `IN_TRANSIT` location. Full spec: `docs/features/transfers.md`.
+  - The receiver usually **requests** first (`REQUESTED`). The requested amount is **held** at the sender:
+    available = on hand − open requests. Requests, direct sends and stock out may only use available stock.
+  - The sender can't reject a request and sends **exactly** the requested amount (`IN_TRANSIT`). Direct sends without a request are allowed.
+  - The requester can cancel before sending (`CANCELLED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
+  - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
-  adds members, records debt payments, and views stock at all locations.
+  adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).
+  Exception: CASHIER requests, cancels and receives WH_B → SHOP_C transfers. The admin does everything for A and B.
 - **Discounts:** none. The schema has no discount fields, and `sales.total` = SUM(line totals).
 - **Walk-in buyers:** `sales.member_id` is null. Only members can buy on credit (`CHK_sales_credit_needs_member`).
 - **Members:** no discount. After each sale, update `visitCount` and `totalSpend`, then set the level
@@ -106,6 +122,8 @@ the module's own folder and other modules' exported services. Use what exists. I
 - **Debt:** a credit sale adds to the member's debt. Payments can be partial and are kept in a history. No credit limit.
 - **Low stock:** one global threshold in settings, checked per location after each stock change.
 - **Telegram:** send every receipt and low-stock alert. If sending fails, the sale still succeeds.
+  Never call Telegram in a request: write an outbox row with `TelegramService.enqueue()` in the same transaction.
+  Receipts go to the invoice topic, low stock to stock alert, transfers to transfer (`TELEGRAM_TOPIC_*`).
 
 ## Feature docs (required)
 When you finish a feature, write or update `backend/docs/features/<module>.md` in the same commit,

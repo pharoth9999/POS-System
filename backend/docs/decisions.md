@@ -2,6 +2,42 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-04: Telegram: outbox + @nestjs/schedule worker, one group with three topics
+**Decision:** messages are written to `telegram_outbox` in the change's own transaction and sent by `TelegramOutboxWorker` every 5 s (`FOR UPDATE SKIP LOCKED`, backoff from 30 s to 1 h, `FAILED` after 10 attempts). One group, three forum topics: invoice, stock alert, transfer. The bot token, chat id and topic ids come from `.env` (`TELEGRAM_*`), not from the `settings` table yet. Nothing is sent when `NODE_ENV=test`.
+**Reason:** a sale must never fail or wait because of Telegram, and a message must not be lost if Telegram is down. There's no Settings page yet; when it's built, the chat id and topics can move to `settings`. Tests run against the same local database as development, so the worker must never post test data to the real group.
+
+## 2026-12-04: Transfers built; receive takes only what arrived out of IN_TRANSIT
+**Decision:** receive moves `qty_received` (not `qty_sent`) from `IN_TRANSIT` to the receiver. A shortage stays in `IN_TRANSIT` until an admin resolves it (`LOSS` or `RETURNED`). The admin may also act on WH_B → SHOP_C. `GET /stock` and `GET /locations` are open to every logged-in user.
+**Reason:** the 2026-12-03 design said both "receive takes qty_sent out" and "the shortage stays in IN_TRANSIT", which contradict each other. The ledger stays exact this way. The cashier needs WH_B's available stock and the location ids to request, and AGENTS.md already said the cashier views stock at all locations. Shop C shouldn't be stuck when no cashier is logged in.
+
+## 2026-12-04: Excel export with our own small .xlsx writer, not exceljs
+**Decision:** `src/common/xlsx.ts` writes one-sheet .xlsx files (Office Open XML in a zip) with Node's built-in `zlib` (`deflateRawSync`, `crc32`), about 150 lines with tests. Exports use it with `toCsv()` from `common/csv.ts`.
+**Reason:** `exceljs` 4.4.0 is the usual choice, but it hasn't been released since 2024. `npm audit` flags it (moderate, through an old `uuid`), and it adds 50 MB of dependencies. We only need to write simple tables.
+If we ever need to *read* Excel files, formulas or several sheets, switch to a maintained library instead of growing this one.
+
+## 2026-12-04: One global low-stock threshold, not per product
+**Decision:** the products task asked for a `low_stock_threshold` per product. The owner chose to keep the single `settings.low_stock_threshold` from the DBML. Products also keep the DBML names `code` and `buy_price` (the task said `sku` and `cost_price`).
+**Reason:** the DBML is the schema source of truth, and one threshold is enough for this shop. A per-product value can be added later as a nullable column that falls back to the global one.
+
+## 2026-12-03: Transfers start with a request, and requested stock is held
+**Decision:** agreed with the project owner. Spec in `docs/features/transfers.md`.
+- Warehouse B requests stock from A (the admin), and Shop C requests from B (the cashier). Only those two routes exist.
+- A request can't exceed the sender's available stock (on hand − open requests), and it holds that amount until it's sent or cancelled.
+- The sender can't reject a request and must send exactly the requested amount. The requester can cancel before it's sent.
+- Direct sends without a request are still allowed.
+- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `DAMAGED` and `OTHER`. No photos.
+
+Schema changes are planned in the DBML and not migrated yet:
+- `transfer_status.REQUESTED`;
+- `transfers.created_at`, `sent_by`, `cancelled_by`, `cancelled_at`, with `sent_at` nullable;
+- `transfer_lines.qty_requested` and `receive_note`, with `qty_sent` nullable.
+
+**Reason:** this matches how the shop works: the receiver knows what it needs. Holding stock keeps the "you can request at most N" promise true until shipping.
+**Cost:**
+- Stock out and direct sends must check available stock, not on-hand.
+- Requests can stay open forever, because there's no reject and no expiry.
+- Cashiers now change stock when they confirm receipt at Shop C.
+
 ## 2026-12-02: Product images in S3-compatible storage (MinIO locally, R2 in production)
 **Decision:** Product images go to an S3 bucket through `@aws-sdk/client-s3`. Locally that's MinIO in docker-compose,
 in production Cloudflare R2. Only the `S3_*` env vars differ, and all are required at startup.

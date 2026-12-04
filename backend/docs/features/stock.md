@@ -5,9 +5,9 @@
 An admin can put stock into a warehouse or shop in one of two ways: as a **purchase** from a supplier (in USD or KHR), or as an **adjustment** with a reason. Opening stock is entered as an adjustment. An admin can also write stock off as DAMAGED, LOST or OTHER, and the balance can never go below 0. `GET /stock` shows the current quantity of every product at every location, with a location filter and a search box.
 
 ## How it works
-| Endpoint (all ADMIN only) | Body / query | Result |
+| Endpoint (writes ADMIN only; `GET /stock` any logged-in user) | Body / query | Result |
 | --- | --- | --- |
-| `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`, `imageUrl`, `thumbnailUrl`) and `location` |
+| `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`, `imageUrl`, `thumbnailUrl`), `location`, and `held` / `available` (on hand − held for transfer requests) |
 | `POST /api/stock/in` | `{ type: "PURCHASE" \| "ADJUSTMENT", locationId, supplierId?, currency?, reason?, lines: [{ productId, quantity, unitCost? }] }` | `201 { locationId, purchaseId, movements: [{ id, productId, qtyChange, balance }] }` |
 | `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note?, lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
 | `GET /api/locations` | | All locations, so the client can find ids (e.g. `WH_A`) |
@@ -45,7 +45,7 @@ Files: `src/modules/stock/` (controller, service, `dto/`), plus small exported h
 | Stock out | `STOCK_OUT` | − | null | DAMAGED/LOST/OTHER | optional note | product buy price |
 
 ## Behind the scenes
-**Request path:** cookie parser → global `JwtAuthGuard` (401 without a valid `access_token` cookie) → global `RolesGuard` (403 unless ADMIN, from `@Roles(Role.ADMIN)` on the controller) → `ValidationPipe` (whitelist, rejects unknown fields, 400 on bad input) → `StockController` → `StockService` → TypeORM.
+**Request path:** cookie parser → global `JwtAuthGuard` (401 without a valid `access_token` cookie) → global `RolesGuard` (403 unless ADMIN, from `@Roles(Role.ADMIN)` on stock in and stock out; `GET /stock` is open to the cashier, who views stock at all locations) → `ValidationPipe` (whitelist, rejects unknown fields, 400 on bad input) → `StockController` → `StockService` → TypeORM.
 
 **SQL for a KHR purchase**, captured from the Postgres log (the SELECT column lists are shortened):
 ```sql
@@ -93,7 +93,7 @@ ROLLBACK
 | Case | Status |
 | --- | --- |
 | No or expired cookie | 401 |
-| Not ADMIN | 403 |
+| Not ADMIN, on stock in or stock out | 403 |
 | Bad body: numeric quantity, 4 decimals, missing reason/supplier/unitCost, unknown type, duplicate product | 400 |
 | Inactive or IN_TRANSIT location, inactive product (stock in), inactive supplier | 400 |
 | Unknown location or supplier id | 404 |
@@ -142,6 +142,7 @@ sequenceDiagram
 - **No row-level lock on the product or supplier we read:** an admin could deactivate a product while a stock-in for it is running. The stock-in still completes, which is harmless.
 
 ## Limits
+- **Stock out uses available stock** (since 2026-12-04): it locks the rows with `StockService.lockAvailable()` and refuses to write off stock held for transfer requests (409 `Not enough available stock for <code>: 70.000 available (100.000 on hand, 30.000 held for transfer requests), 71 requested`). See `transfers.md`.
 - **Low-stock alerts** are not checked here yet (`low_stock_alerts`, `telegram_outbox`). They belong to the low-stock feature.
 - **No undo or void endpoint.** A wrong entry is corrected with an opposite movement, because the ledger is append-only.
 - **The response's `qtyChange` and `balance` are strings with 3 decimals**, the same as Postgres returns them.
