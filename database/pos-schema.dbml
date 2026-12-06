@@ -109,6 +109,8 @@ Table users {
   full_name varchar(100) [not null]
   role user_role [not null]
   is_active boolean [not null, default: true]
+  deactivated_at timestamptz [note: 'Set when the account is deactivated; deletion allowed after 10 days']
+  deleted_at timestamptz [note: 'Soft delete timestamp; retains user references in sales and audit history']
   last_login_at timestamptz [note: 'Added with login (AddUserLoginTimestamps)']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`, note: 'Added with login (AddUserLoginTimestamps)']

@@ -40,4 +40,8 @@ export const userService = {
   async resetPassword(id: string, body: ResetUserPasswordRequest): Promise<void> {
     await api.post(`/users/${id}/reset-password`, body)
   },
+
+  async remove(id: string): Promise<void> {
+    await api.delete(`/users/${id}`)
+  },
 }

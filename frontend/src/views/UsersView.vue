@@ -33,7 +33,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const settings = useSettingsStore()
 const toast = useToast()
-const pager = usePagination({ limit: 10 })
+const pager = usePagination({ limit: 100 })
 
 const users = ref<User[]>([])
 const loading = ref(false)
@@ -42,13 +42,14 @@ const dialogOpen = ref(false)
 const clearConfirmOpen = ref(false)
 const createConfirmOpen = ref(false)
 const createConfirmed = ref(false)
+const deleteConfirmOpen = ref(false)
+const deleteTarget = ref<User | null>(null)
 const dialogMode = ref<DialogMode>('create')
 const selectedUser = ref<User | null>(null)
 const activeMenuId = ref<string | null>(null)
 const menuPosition = ref({ top: '0px', left: '0px' })
-const sortRules = ref<{ key: SortKey; ascending: boolean }[]>([
-  { key: 'username', ascending: true },
-])
+const sortKey = ref<SortKey | null>(null)
+const sortAscending = ref(true)
 const saving = ref(false)
 const formError = ref('')
 const form = ref<UserForm>({
@@ -64,18 +65,16 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 const rows = computed<UserRow[]>(() => [...users.value]
   .sort((a, b) => {
-    for (const rule of sortRules.value) {
-      const comparison = rule.key === 'username'
-        ? a.fullName.localeCompare(b.fullName)
-        : rule.key === 'role'
-          ? a.role.localeCompare(b.role)
-          : rule.key === 'lastLoginAt'
-            ? (a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0)
-              - (b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0)
-            : Number(a.isActive) - Number(b.isActive)
-      if (comparison !== 0) return rule.ascending ? comparison : -comparison
-    }
-    return 0
+    if (!sortKey.value) return 0
+    const comparison = sortKey.value === 'username'
+      ? a.fullName.localeCompare(b.fullName)
+      : sortKey.value === 'role'
+        ? a.role.localeCompare(b.role)
+        : sortKey.value === 'lastLoginAt'
+          ? (a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0)
+            - (b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0)
+          : Number(a.isActive) - Number(b.isActive)
+    return sortAscending.value ? comparison : -comparison
   })
   .map((user) => ({ ...user, actions: '' })))
 const columns = computed<TableColumn<UserRow>[]>(() => [
@@ -153,7 +152,7 @@ function toggleActionMenu(user: User, event: MouseEvent) {
   if (!(trigger instanceof HTMLElement)) return
   const bounds = trigger.getBoundingClientRect()
   const menuWidth = 192
-  const menuHeight = 150
+  const menuHeight = 200
   const margin = 8
   const left = Math.max(margin, Math.min(window.innerWidth - menuWidth - margin, bounds.right - menuWidth))
   const top = bounds.bottom + menuHeight + margin <= window.innerHeight
@@ -256,6 +255,7 @@ async function submitDialog() {
         role: form.value.role,
       })
       toast.success(t('users.created'))
+      resetForm()
     } else if (dialogMode.value === 'edit' && selectedUser.value) {
       await userService.update(selectedUser.value.id, {
         fullName: form.value.fullName.trim(),
@@ -294,21 +294,46 @@ async function toggleActive(user: User) {
   }
 }
 
+function canDeleteUser(user: User): boolean {
+  if (user.isActive || !user.deactivatedAt) return false
+  return Date.now() - new Date(user.deactivatedAt).getTime() >= 10 * 24 * 60 * 60 * 1000
+}
+
+function requestDeleteUser(user: User) {
+  activeMenuId.value = null
+  deleteTarget.value = user
+  deleteConfirmOpen.value = true
+}
+
+async function deleteUser() {
+  if (!deleteTarget.value) return
+  try {
+    await userService.remove(deleteTarget.value.id)
+    toast.success(t('users.deleted'))
+    deleteConfirmOpen.value = false
+    deleteTarget.value = null
+    await loadUsers()
+  } catch (error: unknown) {
+    const apiError = toApiError(error)
+    toast.error(t(apiError.status === 400 ? 'users.deleteNotEligible' : 'errors.unexpected'))
+  }
+}
+
 function displayLastLogin(value: User['lastLoginAt']): string {
   return value ? formatDate(value, 'datetime', settings.intlLocale) : t('users.neverLoggedIn')
 }
 
 function sortBy(key: SortKey) {
-  const current = sortRules.value.find((rule) => rule.key === key)
-  if (current) current.ascending = !current.ascending
-  else sortRules.value.push({ key, ascending: true })
+  if (sortKey.value === key) sortAscending.value = !sortAscending.value
+  else {
+    sortKey.value = key
+    sortAscending.value = true
+  }
 }
 
 function sortIndicator(key: SortKey): string {
-  const index = sortRules.value.findIndex((rule) => rule.key === key)
-  if (index === -1) return '↕'
-  const rule = sortRules.value[index]
-  return rule?.ascending ? '↑' : '↓'
+  if (sortKey.value !== key) return ''
+  return sortAscending.value ? '↑' : '↓'
 }
 </script>
 
@@ -357,7 +382,7 @@ function sortIndicator(key: SortKey): string {
         :rows="rows"
         row-key="id"
         :loading="loading"
-        max-height="max(18rem, calc(100dvh - 22rem))"
+        max-height="calc(100dvh - 22rem)"
       >
         <template #header-username>
           <button type="button" class="font-bold text-slate-800" @click="sortBy('username')">
@@ -452,6 +477,16 @@ function sortIndicator(key: SortKey): string {
                 >
                   {{ t(row.isActive ? 'users.deactivateUser' : 'users.activateUser') }}
                 </button>
+                <button
+                  v-if="!row.isActive"
+                  type="button"
+                  class="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-white"
+                  :disabled="!canDeleteUser(row)"
+                  :title="canDeleteUser(row) ? undefined : t('users.deleteAfterTenDays')"
+                  @click="requestDeleteUser(row)"
+                >
+                  {{ t('users.deleteUser') }}
+                </button>
               </div>
             </Teleport>
           </div>
@@ -461,19 +496,9 @@ function sortIndicator(key: SortKey): string {
         </template>
       </BaseTable>
 
-      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+      <footer class="border-t border-slate-100 px-4 py-3">
         <p class="text-xs text-slate-500">
-          {{ t('users.pageSummary', { page: pager.page.value, totalPages: pager.totalPages.value }) }}
         </p>
-        <div class="flex items-center gap-2">
-          <label class="sr-only" for="users-page-size">{{ t('users.rowsPerPage') }}</label>
-          <BaseButton variant="secondary" size="sm" :disabled="!pager.hasPrev.value || loading" @click="pager.prev">
-            {{ t('common.previous') }}
-          </BaseButton>
-          <BaseButton variant="secondary" size="sm" :disabled="!pager.hasNext.value || loading" @click="pager.next">
-            {{ t('common.next') }}
-          </BaseButton>
-        </div>
       </footer>
     </div>
 
@@ -572,6 +597,16 @@ function sortIndicator(key: SortKey): string {
         <BaseButton @click="confirmClearForm">
           {{ t('common.yes') }}
         </BaseButton>
+      </template>
+    </BaseModal>
+
+    <BaseModal v-model:open="deleteConfirmOpen" :title="t('users.deleteUser')" size="sm">
+      <p class="text-sm text-slate-600">
+        {{ t('users.deleteConfirm', { name: deleteTarget?.fullName ?? '' }) }}
+      </p>
+      <template #footer>
+        <BaseButton variant="secondary" @click="deleteConfirmOpen = false">{{ t('common.no') }}</BaseButton>
+        <BaseButton @click="deleteUser">{{ t('common.yes') }}</BaseButton>
       </template>
     </BaseModal>
   </section>
