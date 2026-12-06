@@ -2,6 +2,73 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-04: Telegram: outbox + @nestjs/schedule worker, one group with three topics
+**Decision:** messages are written to `telegram_outbox` in the change's own transaction and sent by `TelegramOutboxWorker` every 5 s (`FOR UPDATE SKIP LOCKED`, backoff from 30 s to 1 h, `FAILED` after 10 attempts). One group, three forum topics: invoice, stock alert, transfer. The bot token, chat id and topic ids come from `.env` (`TELEGRAM_*`), not from the `settings` table yet. Nothing is sent when `NODE_ENV=test`.
+**Reason:** a sale must never fail or wait because of Telegram, and a message must not be lost if Telegram is down. There's no Settings page yet; when it's built, the chat id and topics can move to `settings`. Tests run against the same local database as development, so the worker must never post test data to the real group.
+
+## 2026-12-04: Transfers built; receive takes only what arrived out of IN_TRANSIT
+**Decision:** receive moves `qty_received` (not `qty_sent`) from `IN_TRANSIT` to the receiver. A shortage stays in `IN_TRANSIT` until an admin resolves it (`LOSS` or `RETURNED`). The admin may also act on WH_B → SHOP_C. `GET /stock` and `GET /locations` are open to every logged-in user.
+**Reason:** the 2026-12-03 design said both "receive takes qty_sent out" and "the shortage stays in IN_TRANSIT", which contradict each other. The ledger stays exact this way. The cashier needs WH_B's available stock and the location ids to request, and AGENTS.md already said the cashier views stock at all locations. Shop C shouldn't be stuck when no cashier is logged in.
+
+## 2026-12-04: Excel export with our own small .xlsx writer, not exceljs
+**Decision:** `src/common/xlsx.ts` writes one-sheet .xlsx files (Office Open XML in a zip) with Node's built-in `zlib` (`deflateRawSync`, `crc32`), about 150 lines with tests. Exports use it with `toCsv()` from `common/csv.ts`.
+**Reason:** `exceljs` 4.4.0 is the usual choice, but it hasn't been released since 2024. `npm audit` flags it (moderate, through an old `uuid`), and it adds 50 MB of dependencies. We only need to write simple tables.
+If we ever need to *read* Excel files, formulas or several sheets, switch to a maintained library instead of growing this one.
+
+## 2026-12-04: One global low-stock threshold, not per product
+**Decision:** the products task asked for a `low_stock_threshold` per product. The owner chose to keep the single `settings.low_stock_threshold` from the DBML. Products also keep the DBML names `code` and `buy_price` (the task said `sku` and `cost_price`).
+**Reason:** the DBML is the schema source of truth, and one threshold is enough for this shop. A per-product value can be added later as a nullable column that falls back to the global one.
+
+## 2026-12-03: Transfers start with a request, and requested stock is held
+**Decision:** agreed with the project owner. Spec in `docs/features/transfers.md`.
+- Warehouse B requests stock from A (the admin), and Shop C requests from B (the cashier). Only those two routes exist.
+- A request can't exceed the sender's available stock (on hand − open requests), and it holds that amount until it's sent or cancelled.
+- The sender can't reject a request and must send exactly the requested amount. The requester can cancel before it's sent.
+- Direct sends without a request are still allowed.
+- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `DAMAGED` and `OTHER`. No photos.
+
+Schema changes are planned in the DBML and not migrated yet:
+- `transfer_status.REQUESTED`;
+- `transfers.created_at`, `sent_by`, `cancelled_by`, `cancelled_at`, with `sent_at` nullable;
+- `transfer_lines.qty_requested` and `receive_note`, with `qty_sent` nullable.
+
+**Reason:** this matches how the shop works: the receiver knows what it needs. Holding stock keeps the "you can request at most N" promise true until shipping.
+**Cost:**
+- Stock out and direct sends must check available stock, not on-hand.
+- Requests can stay open forever, because there's no reject and no expiry.
+- Cashiers now change stock when they confirm receipt at Shop C.
+
+## 2026-12-02: Product images in S3-compatible storage (MinIO locally, R2 in production)
+**Decision:** Product images go to an S3 bucket through `@aws-sdk/client-s3`. Locally that's MinIO in docker-compose,
+in production Cloudflare R2. Only the `S3_*` env vars differ, and all are required at startup.
+The backend converts every upload with sharp to WebP (1024 px main image plus a 256 px thumbnail) and stores it under a new uuid key.
+The database keeps only the key (`products.image_key`). Responses carry public URLs built from `S3_PUBLIC_URL`.
+Image routes are ADMIN only: the project has no MANAGER role.
+**Reason:** R2 has no egress fees and speaks the S3 API, so the same code runs locally with no cloud account.
+Re-encoding checks that the file really is an image, removes EXIF (GPS, camera), and keeps files small for the POS screen.
+New keys mean a file never changes, so it can be cached for a year, and a replaced image never shows stale.
+**Cost:** Uploads go through the backend (max 2 MB, held in memory) instead of direct-to-bucket presigned uploads.
+That's fine for a few admins. `@aws-sdk/s3-request-presigner` isn't installed because nothing needs a signed URL:
+the bucket is public-read and uploads are server-side. If a failed delete leaves a file behind, it's only logged.
+MinIO no longer publishes Docker images, so compose and CI use the Pigsty community build (`pgsty/minio`, `pgsty/mc`).
+
+## 2026-12-02: Stock changes: ledger + atomic balance update, two DBML additions
+**Decision:** Every stock change inserts a `stock_movements` row and updates `stock_levels` in the same transaction.
+Increases use `INSERT ... ON CONFLICT DO UPDATE`. Decreases use `UPDATE ... WHERE quantity >= $qty`, and no row back means 409.
+Lines are processed in product-id order. Two columns were added beyond the DBML, as agreed with the project owner:
+`locations.is_active`, and `stock_movements.reason` (enum `stock_out_reason`: DAMAGED, LOST, OTHER; set on STOCK_OUT only, enforced by a CHECK).
+Audit rows go through the new `AuditService` using the caller's transaction.
+DTO decimals must be JSON strings: `@IsDecimalString` validates the raw value, before the pipe's implicit conversion.
+**Reason:** Single-statement updates make the "never below 0" rule hold under concurrent requests without explicit locks.
+A fixed lock order prevents deadlocks. Reasons as an enum make loss reports possible.
+**Cost:** The DBML (`database/pos-schema.dbml`) records both columns, with a note naming the migration.
+The users and auth services still write audit rows their own way.
+
+## 2026-11-30: Cookie JWT authentication and role guards
+**Decision:** Reintroduce authentication with 12-hour HS256 JWTs in an HttpOnly cookie. A global guard reloads the active user on every protected request; route roles use a second global guard. Health, login, and logout are public, and user management requires ADMIN.
+**Reason:** Deactivation and role changes must take effect immediately, and logout must be able to clear expired cookies.
+**Cost:** JWTs are not individually revocable; account deactivation blocks access, otherwise a token remains valid until expiry. Login attempts are limited in per-process memory, so multiple API instances need a shared rate-limit store. Signing and verification use Node’s built-in `crypto` rather than an additional JWT package.
+
 ## 2026-11-29: Schema rebuilt from pos-schema.dbml
 **Decision:** The DBML is the source of truth for the database. The two earlier migrations (`Init`, `DropRefreshTokens`)
 were replaced by one `Init` generated from entities that match the DBML exactly: 24 tables, 13 enum types, `bigserial` ids

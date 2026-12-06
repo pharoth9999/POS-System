@@ -27,4 +27,8 @@ export class Location {
   /** True only for Shop C. */
   @Column({ type: 'boolean', default: false })
   canSell: boolean;
+
+  /** Inactive locations take no stock in or out. Not in the original DBML (added 2026-12-02). */
+  @Column({ type: 'boolean', default: true })
+  isActive: boolean;
 }

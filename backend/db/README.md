@@ -1,6 +1,7 @@
 # Database: migrate, revert, seed
 
-PostgreSQL 17 with TypeORM. The schema follows `pos-schema.dbml` exactly: 24 tables, 13 enum types.
+PostgreSQL 17 with TypeORM. The schema follows [`database/pos-schema.dbml`](../../database/pos-schema.dbml): 24 tables, 14 enum types.
+Every migration after `Init` updates the DBML in the same commit, with a note naming the migration.
 `synchronize` is off, so the schema changes only through migrations.
 
 | What | Where |
@@ -64,11 +65,36 @@ It creates:
 The seed is idempotent: it adds missing rows and never overwrites existing ones, so it's safe to run again.
 The exchange rate is only added if no USD/KHR rate exists yet, because that table is append-only.
 
+## Import products from CSV
+
+```bash
+npm run import:products -- ./products.csv --dry-run   # check only
+npm run import:products -- ./products.csv             # import
+```
+
+The file is UTF-8 with a header row (in Excel: **Save as → CSV UTF-8**, which keeps the Khmer text). Example: [`products.sample.csv`](products.sample.csv).
+
+| Column | Required | Example |
+| --- | --- | --- |
+| `code` | yes | `8851234500017` (code or barcode, unique) |
+| `name_km` | yes | `ឆ្នាំងបាយ Sharp 1.8L` |
+| `name_en` | no | `Sharp rice cooker 1.8L` |
+| `category` | yes | an active category's Khmer or English name: `Rice cookers` or `ឆ្នាំងបាយ` |
+| `unit` | yes | an active unit's Khmer name, English name or abbreviation: `Piece`, `ដុំ` or `pc` |
+| `buy_price`, `sell_price` | yes | USD, `>= 0`, max 2 decimals: `18.50` |
+| `image` | no | a JPEG/PNG/WebP path relative to the CSV file, max 2 MB: `images/8851234500017.jpg` |
+
+- Every row is checked first. If any row is wrong, all problems are listed with their line numbers and **nothing** is written.
+- Products are created through `ProductsService`: same rules, price history and audit rows (user empty) as the app, and images are converted and uploaded like `POST /products/:id/image`. Images need MinIO or R2 running.
+- A code that already exists is skipped, never overwritten. Running the file again is safe: it creates only what's missing, and adds an image to a skipped product that has none yet.
+- Missing categories or units must be added in the app first.
+- A CSV from `GET /api/products/export?format=csv` can be imported as it is: the extra `is_active` and `image_url` columns are ignored, and the `'` the export puts in front of formula-like text is removed. Images aren't copied, because the export has URLs, not files.
+
 To wipe the local database and rebuild it, run `npm run db:reset`. It asks you to type the database name, then drops the schema and runs the migrations and the seed.
 
 ## Changing the schema
 
-1. Update `pos-schema.dbml` first. It is the source of truth.
+1. Update `database/pos-schema.dbml` first. It is the source of truth.
 2. Change the entities to match it.
 3. Run `npm run migration:generate -- src/database/migrations/<Name>` and **read the SQL**.
 4. Check that `npm run migration:run`, `npm run migration:revert` and `npm run migration:run` again all work.
@@ -100,6 +126,7 @@ TypeORM gets a few things wrong, so check the generated SQL for these:
 | `CHK_transfer_lines_qty_received_non_negative` | `qty_received >= 0` |
 | `CHK_transfer_lines_reason_when_short` | `reason` is required when `qty_short > 0` |
 | `CHK_sales_credit_needs_member` | `credit_amount = 0 OR member_id IS NOT NULL` (walk-in customers can't buy on credit) |
+| `CHK_stock_movements_reason_only_stock_out` | `(type = 'STOCK_OUT') = (reason IS NOT NULL)`: a stock out always has a reason, and nothing else has one |
 
 Some rules in the notes can't be a CHECK, so the services must enforce them:
 

@@ -10,6 +10,9 @@
   --color-brand-500: oklch(0.58 0.17 255);
   --color-brand-600: oklch(0.51 0.18 258);
   --color-brand-700: oklch(0.44 0.16 260);
+
+  /* Default icon colour (navy), for <BaseIcon> on light backgrounds. */
+  --color-ink: #1e3050;
 }
 
 @layer base {

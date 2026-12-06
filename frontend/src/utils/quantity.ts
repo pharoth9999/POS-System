@@ -1,0 +1,41 @@
+import { Decimal } from 'decimal.js'
+
+import type { QuantityString } from '@/types'
+
+/**
+ * Quantities are decimal(12,3) strings ("30.000"), like money: never Number() them.
+ * Same rule as the backend's @IsQuantity(): up to 9 digits, up to 3 decimals.
+ */
+const PATTERN = /^\d{1,9}(\.\d{1,3})?$/
+
+/** A valid quantity string. `allowZero` for received amounts (nothing arrived). */
+export function isQuantity(value: string, { allowZero = false } = {}): boolean {
+  const text = value.trim()
+  if (!PATTERN.test(text)) return false
+  return allowZero || new Decimal(text).gt(0)
+}
+
+/** a > b */
+export function quantityGreaterThan(a: QuantityString, b: QuantityString): boolean {
+  return new Decimal(a).gt(b)
+}
+
+/** a < b */
+export function quantityLessThan(a: QuantityString, b: QuantityString): boolean {
+  return new Decimal(a).lt(b)
+}
+
+/** a + b (use −1 via a negative string, e.g. "-1"). Never below 0. */
+export function addQuantity(a: QuantityString, b: QuantityString): QuantityString {
+  return Decimal.max(new Decimal(a).plus(b), 0).toString()
+}
+
+/** Sum of quantities, e.g. the units on a transfer. */
+export function sumQuantities(values: QuantityString[]): QuantityString {
+  return values.reduce((total, value) => total.plus(value), new Decimal(0)).toString()
+}
+
+/** "30.000" → "30", "2.500" → "2.5". For display only. */
+export function formatQuantity(value: QuantityString | null | undefined): string {
+  return value == null ? '–' : new Decimal(value).toString()
+}

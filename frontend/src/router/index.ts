@@ -3,18 +3,27 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import CashierLayout from '@/layouts/CashierLayout.vue'
 import { i18n } from '@/locales'
+import { useAuthStore } from '@/stores/authStore'
+import { authGuard } from '@/router/guard'
 
 import './meta'
 
 /**
  * Pages are lazy-loaded, so each view is its own chunk. Layouts are parent
  * routes: AdminLayout (sidebar back office) and CashierLayout (full-screen
- * POS). There is no login or role guard right now: every page is open.
+ * POS). The global guard restores cookie sessions and checks route roles.
  */
 export const routes: RouteRecordRaw[] = [
   {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { title: 'auth.loginTitle', public: true },
+  },
+  {
     path: '/pos',
     component: CashierLayout,
+    meta: { roles: ['ADMIN', 'CASHIER'] },
     children: [
       {
         path: '',
@@ -22,11 +31,25 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/PosView.vue'),
         meta: { title: 'nav.pos' },
       },
+      {
+        // The cashier requests, cancels and receives WH_B → SHOP_C transfers here.
+        path: 'transfers',
+        name: 'posTransfers',
+        component: () => import('@/views/TransfersView.vue'),
+        meta: { title: 'nav.transfers', padded: true },
+      },
+      {
+        path: 'transfers/new',
+        name: 'posTransferNew',
+        component: () => import('@/views/TransferCreateView.vue'),
+        meta: { title: 'transfers.create.titleRequest', padded: true },
+      },
     ],
   },
   {
     path: '/',
     component: AdminLayout,
+    meta: { roles: ['ADMIN'] },
     children: [
       { path: '', name: 'home', redirect: { name: 'dashboard' } },
       {
@@ -52,6 +75,13 @@ export const routes: RouteRecordRaw[] = [
         name: 'transfers',
         component: () => import('@/views/TransfersView.vue'),
         meta: { title: 'nav.transfers' },
+      },
+      {
+        // ?mode=send: send without a request (admin).
+        path: 'transfers/new',
+        name: 'transferNew',
+        component: () => import('@/views/TransferCreateView.vue'),
+        meta: { title: 'transfers.create.titleRequest', nav: 'transfers' },
       },
       {
         path: 'members',
@@ -92,6 +122,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
+
+router.beforeEach((to) => authGuard(to, useAuthStore()))
 
 router.afterEach((to) => {
   const appName = i18n.global.t('app.name')

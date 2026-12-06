@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -28,10 +29,19 @@ export enum MovementType {
   VOID = 'VOID',
 }
 
+/** Postgres enum `stock_out_reason`. Not in the original DBML (added 2026-12-02). */
+export enum StockOutReason {
+  DAMAGED = 'DAMAGED',
+  LOST = 'LOST',
+  OTHER = 'OTHER',
+}
+
 /** Append-only ledger (a trigger blocks UPDATE and DELETE). */
 @Entity('stock_movements')
 @Index('IDX_stock_movements_product_location_created_at', ['productId', 'locationId', 'createdAt'])
 @Index('IDX_stock_movements_ref_type_ref_id', ['refType', 'refId'])
+// A STOCK_OUT always has a reason, and only a STOCK_OUT has one.
+@Check('CHK_stock_movements_reason_only_stock_out', `("type" = 'STOCK_OUT') = ("reason" IS NOT NULL)`)
 export class StockMovement {
   @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_stock_movements' })
   id: string;
@@ -74,6 +84,10 @@ export class StockMovement {
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'user_id', foreignKeyConstraintName: 'FK_stock_movements_user_id' })
   user: Relation<User> | null;
+
+  /** Why stock was written off. Set on STOCK_OUT only. */
+  @Column({ type: 'enum', enum: StockOutReason, enumName: 'stock_out_reason', nullable: true })
+  reason: StockOutReason | null;
 
   @Column({ type: 'text', nullable: true })
   note: string | null;

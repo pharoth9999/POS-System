@@ -4,24 +4,45 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import UserMenu from '@/components/auth/UserMenu.vue'
+import BaseIcon from '@/components/base/BaseIcon.vue'
+import type { IconName } from '@/components/base/icons'
 
 const { t } = useI18n()
 const route = useRoute()
 
 const NAV = [
   'dashboard',
-  'products',
   'stock',
   'transfers',
   'members',
   'debts',
-  'reports',
   'users',
   'settings',
 ] as const
 
-// No auth right now, so every page is listed. Filter by role here when login comes back.
-const navItems = computed(() => NAV.map((name) => ({ name, label: t(`nav.${name}`) })))
+const NAV_ICONS: Record<(typeof NAV)[number], IconName> = {
+  dashboard: 'dashboard',
+  stock: 'stock',
+  transfers: 'transfer',
+  members: 'member',
+  debts: 'debt',
+  users: 'user',
+  settings: 'setting',
+}
+
+// This layout is protected by the ADMIN route metadata.
+const navItems = computed(() => NAV.map((name) => ({
+  name,
+  label: t(`nav.${name}`),
+  icon: NAV_ICONS[name],
+})))
+/** The sidebar item for this page: its own name, or meta.nav (e.g. transferNew → transfers). */
+const navName = computed(() => route.meta.nav ?? String(route.name ?? ''))
+const currentView = computed(() => {
+  const name = navName.value
+  return NAV.includes(name as (typeof NAV)[number]) ? t(`nav.${name}`) : ''
+})
 
 const sidebarOpen = ref(false)
 watch(
@@ -41,7 +62,7 @@ watch(
     />
 
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-100 transition-transform lg:static lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-100 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <div class="px-5 py-5 text-lg font-semibold">{{ t('app.name') }}</div>
@@ -50,13 +71,15 @@ watch(
           v-for="item in navItems"
           :key="item.name"
           :to="{ name: item.name }"
-          class="flex min-h-11 items-center rounded-lg px-3 text-slate-300 hover:bg-slate-800 hover:text-white"
+          class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
           active-class="!bg-brand-600 !text-white"
+          :class="navName === item.name && '!bg-brand-600 !text-white'"
         >
+          <BaseIcon :name="item.icon" class="mr-3 size-5 shrink-0" />
           {{ item.label }}
         </RouterLink>
       </nav>
-      <div class="border-t border-slate-800 p-3">
+      <div class="border-t-2 border-black p-3">
         <RouterLink
           :to="{ name: 'pos' }"
           class="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 font-medium text-white hover:bg-emerald-700"
@@ -79,8 +102,18 @@ watch(
         >
           ☰
         </button>
-        <div class="flex-1" />
+        <div
+          class="flex min-w-0 flex-1 items-center gap-2 truncate text-sm text-slate-500"
+          :aria-label="`${t('roles.ADMIN')} / ${currentView}`"
+        >
+          <span class="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">
+            {{ t('roles.ADMIN') }}
+          </span>
+          <span aria-hidden="true">/</span>
+          <span class="truncate font-bold text-slate-800">{{ currentView }}</span>
+        </div>
         <LanguageSwitcher />
+        <UserMenu profile-to-settings />
       </header>
 
       <main class="flex-1 p-4 sm:p-6 lg:p-8">

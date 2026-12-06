@@ -2,6 +2,7 @@ import { ClassSerializerInterceptor, type INestApplication } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
@@ -20,9 +21,10 @@ export function configureApp(app: INestApplication): INestApplication {
   // Defaults are fine for a JSON API, and Swagger UI loads its scripts from
   // files, so it works under the default CSP too.
   app.use(helmet());
+  app.use(cookieParser());
 
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: config.get('corsOrigins', { infer: true }) });
+  app.enableCors({ origin: config.get('corsOrigins', { infer: true }), credentials: true });
   app.enableShutdownHooks();
 
   app.useGlobalPipes(createValidationPipe());

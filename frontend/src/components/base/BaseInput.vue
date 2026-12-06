@@ -26,7 +26,7 @@ const message = computed(() => props.error || props.hint)
 <template>
   <div class="flex flex-col gap-1.5">
     <label v-if="label" :for="id" class="text-sm font-medium text-slate-700">
-      {{ label }}<span v-if="required" class="text-red-600" aria-hidden="true"> *</span>
+      {{ label }}
     </label>
     <input
       :id="id"

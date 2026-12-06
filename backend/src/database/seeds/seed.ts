@@ -16,32 +16,34 @@ import { AppDataSource } from '../data-source.js';
  * overwrites existing ones (including the admin's password and level thresholds).
  */
 const LOCATIONS: Array<Pick<Location, 'code' | 'name' | 'type' | 'canSell'>> = [
-  { code: 'WH_A', name: 'Warehouse A', type: LocationType.WAREHOUSE, canSell: false },
-  { code: 'WH_B', name: 'Warehouse B', type: LocationType.WAREHOUSE, canSell: false },
-  { code: 'SHOP_C', name: 'Shop C', type: LocationType.SHOP, canSell: true },
+  { code: 'WH_A', name: 'ឃ្លាំងពូជា', type: LocationType.WAREHOUSE, canSell: false },
+  { code: 'WH_B', name: 'ផ្ទះ', type: LocationType.WAREHOUSE, canSell: false },
+  { code: 'SHOP_C', name: 'ផ្សារ', type: LocationType.SHOP, canSell: true },
   // Virtual location that holds stock while a transfer is on the road.
   { code: 'IN_TRANSIT', name: 'In Transit', type: LocationType.TRANSIT, canSell: false },
 ];
 
 /** Labels only, no discounts. Starting thresholds (USD); the admin changes them later. */
 const MEMBER_LEVELS: Array<Pick<MemberLevel, 'name' | 'minTotalSpend' | 'sortOrder'>> = [
-  { name: 'Silver', minTotalSpend: '0.00', sortOrder: 1 },
-  { name: 'Gold', minTotalSpend: '500.00', sortOrder: 2 },
-  { name: 'Diamond', minTotalSpend: '2000.00', sortOrder: 3 },
+  { name: 'Silver', minTotalSpend: '10000.00', sortOrder: 1 },
+  { name: 'Gold', minTotalSpend: '50000.00', sortOrder: 2 },
+  { name: 'Diamond', minTotalSpend: '100000.00', sortOrder: 3 },
 ];
 
-const UNITS: Array<Pick<Unit, 'nameKm' | 'nameEn'>> = [
-  { nameKm: 'ដុំ', nameEn: 'Piece' },
-  { nameKm: 'ប្រអប់', nameEn: 'Box' },
-  { nameKm: 'កេស', nameEn: 'Case' },
-  { nameKm: 'គីឡូក្រាម', nameEn: 'Kilogram' },
-  { nameKm: 'លីត្រ', nameEn: 'Liter' },
+const UNITS: Array<Pick<Unit, 'nameKm' | 'nameEn' | 'abbreviation'>> = [
+  { nameKm: 'គ្រឿង', nameEn: 'Item', abbreviation: 'item' },
+  { nameKm: 'គ្រាប់', nameEn: 'Each', abbreviation: 'ea' },
+  { nameKm: 'ដុំ', nameEn: 'Piece', abbreviation: 'pc' },
+  { nameKm: 'ប្រអប់', nameEn: 'Box', abbreviation: 'box' },
+  { nameKm: 'កេស', nameEn: 'Case', abbreviation: 'cs' },
 ];
 
 const CATEGORIES: Array<Pick<Category, 'nameKm' | 'nameEn'>> = [
+  { nameKm: 'ឆ្នាំងបាយ', nameEn: 'Rice cookers' },
+  { nameKm: 'កង្ហារ', nameEn: 'Fans' },
+  { nameKm: 'សោរ', nameEn: 'Locks' },
+  { nameKm: 'ខ្សែរភ្លើង', nameEn: 'Electrical wires' },
   { nameKm: 'ភេសជ្ជៈ', nameEn: 'Drinks' },
-  { nameKm: 'អាហារសម្រន់', nameEn: 'Snacks' },
-  { nameKm: 'គ្រឿងប្រើប្រាស់ក្នុងផ្ទះ', nameEn: 'Household' },
 ];
 
 /** Starting USD -> KHR rate (riel per dollar). */
@@ -65,10 +67,10 @@ async function insertMissing<T extends ObjectLiteral>(
 }
 
 async function seed(): Promise<void> {
-  const adminUsername = (process.env.SEED_ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const adminUsername = (process.env.ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 8) {
-    throw new Error('Set SEED_ADMIN_PASSWORD (min 8 chars) in .env before seeding');
+    throw new Error('Set ADMIN_PASSWORD (min 8 chars) in .env before seeding');
   }
 
   await AppDataSource.initialize();

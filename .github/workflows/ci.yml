@@ -80,11 +80,31 @@ jobs:
       DB_PASS: pos_ci_password
       DB_NAME: pos_ci
       CORS_ORIGIN: http://localhost:5173
-      SEED_ADMIN_USERNAME: admin
-      SEED_ADMIN_PASSWORD: ci-admin-password
+      JWT_SECRET: ci-only-signing-secret-that-is-at-least-32-characters
+      JWT_EXPIRES_IN: 12h
+      COOKIE_SECURE: false
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ci-admin-password
+      # Product images go to the throwaway MinIO started below.
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: pos-products
+      S3_ACCESS_KEY_ID: pos_minio_ci
+      S3_SECRET_ACCESS_KEY: pos_minio_ci_password
+      S3_PUBLIC_URL: http://localhost:9000/pos-products
+      S3_FORCE_PATH_STYLE: true
 
     steps:
       - uses: actions/checkout@v7
+      # MinIO for the product image e2e tests. A step, not a `services:` entry, because MinIO
+      # needs the `server /data` command, which `services:` can't pass. Same images and
+      # bucket setup as infra/docker-compose.yml. It starts in the background; the e2e step
+      # waits for it.
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER="$S3_ACCESS_KEY_ID" -e MINIO_ROOT_PASSWORD="$S3_SECRET_ACCESS_KEY" \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -110,5 +130,15 @@ jobs:
         run: npm run migration:check
       - name: Seed
         run: npm run seed
+      - name: Create the MinIO bucket
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:9000/minio/health/live && break
+            sleep 1
+          done
+          docker run --rm --network host --entrypoint /bin/sh pgsty/mc:RELEASE.2026-11-12T00-00-00Z -c \
+            "mc alias set local http://localhost:9000 \"$S3_ACCESS_KEY_ID\" \"$S3_SECRET_ACCESS_KEY\" &&
+             mc mb --ignore-existing local/$S3_BUCKET &&
+             mc anonymous set download local/$S3_BUCKET"
       - name: E2E tests
         run: npm run test:e2e

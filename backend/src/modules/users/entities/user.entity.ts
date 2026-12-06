@@ -1,9 +1,16 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
+} from 'typeorm';
 import { Role } from '../../../common/enums/role.enum.js';
 
-/** Kept while login is off, so every sale and stock change records who did it. */
 @Entity('users')
 @Unique('UQ_users_username', ['username'])
 export class User {
@@ -16,8 +23,8 @@ export class User {
   /** Never selected by default, never serialized, hidden from Swagger. */
   @ApiHideProperty()
   @Exclude()
-  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
-  passwordHash: string | null;
+  @Column({ type: 'varchar', length: 255, select: false })
+  passwordHash: string;
 
   @Column({ type: 'varchar', length: 100 })
   fullName: string;
@@ -28,6 +35,18 @@ export class User {
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  deactivatedAt: Date | null;
+
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lastLoginAt: Date | null;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
 }

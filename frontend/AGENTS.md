@@ -38,9 +38,17 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseModal`, `BaseTable`, `PagePlaceholder`, `ReceiptPrint`.
+- UI: `BaseButton`, `BaseInput`, `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays), `PagePlaceholder`, `ReceiptPrint`.
+  Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
+  add new icons to `components/base/icons.ts`). Don't use `<img>` for icons.
   Don't style a raw `<button>` or `<table>` when a Base component exists.
 - Logic: `useMoney`, `usePagination`, `useToast`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
+  Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
+  `addQuantity`, `sumQuantities` too.
+  Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`). `<TransferStatusBadge>`.
+- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`.
+- Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
+  An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.
 - A pattern used in 2+ places becomes a component, composable or util.
 - When you add something reusable, list it above so the next agent finds it.

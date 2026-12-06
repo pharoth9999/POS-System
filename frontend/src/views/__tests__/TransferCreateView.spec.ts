@@ -1,0 +1,189 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { i18n } from '@/locales'
+import { stockService } from '@/services/stockService'
+import { transferService } from '@/services/transferService'
+import { useAuthStore } from '@/stores/authStore'
+import type { Location, StockLevel } from '@/types'
+import TransferCreateView from '@/views/TransferCreateView.vue'
+
+vi.mock('@/services/locationService', () => ({
+  locationService: {
+    list: vi.fn<() => Promise<Location[]>>().mockResolvedValue([
+      {
+        id: '1',
+        code: 'WH_A',
+        name: 'Warehouse A',
+        type: 'WAREHOUSE',
+        canSell: false,
+        isActive: true,
+      },
+      {
+        id: '2',
+        code: 'WH_B',
+        name: 'Warehouse B',
+        type: 'WAREHOUSE',
+        canSell: false,
+        isActive: true,
+      },
+      { id: '3', code: 'SHOP_C', name: 'Shop C', type: 'SHOP', canSell: true, isActive: true },
+    ]),
+  },
+}))
+vi.mock('@/services/categoryService', () => ({
+  categoryService: {
+    list: vi.fn<(...args: unknown[]) => unknown>().mockResolvedValue({
+      items: [
+        { id: '5', nameKm: 'ស្រាបៀរ', nameEn: 'Beer', isActive: true },
+        { id: '6', nameKm: 'ភេសជ្ជៈ', nameEn: 'Drinks', isActive: true },
+      ],
+      meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
+    }),
+  },
+}))
+vi.mock('@/services/stockService', () => ({
+  stockService: { allLevels: vi.fn<(...args: unknown[]) => unknown>() },
+}))
+vi.mock('@/services/transferService', () => ({
+  transferService: {
+    request: vi.fn<(...args: unknown[]) => unknown>(),
+    sendDirect: vi.fn<(...args: unknown[]) => unknown>(),
+  },
+}))
+
+const level = (productId: string, nameKm: string, categoryId: string, available: string) =>
+  ({
+    locationId: '1',
+    productId,
+    quantity: available,
+    held: '0.000',
+    available,
+    product: {
+      id: productId,
+      code: `P${productId}`,
+      nameKm,
+      nameEn: null,
+      categoryId,
+      sellPrice: '1.25',
+      isActive: true,
+      imageUrl: null,
+      thumbnailUrl: null,
+    },
+  }) as unknown as StockLevel
+
+async function mountPage(role: 'ADMIN' | 'CASHIER' = 'ADMIN', path = '/transfers/new') {
+  setActivePinia(createPinia())
+  useAuthStore().user = { id: '1', username: 'u', full_name: 'U', role }
+  i18n.global.locale.value = 'en'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/transfers', name: 'transfers', component: { template: '<div />' } },
+      { path: '/transfers/new', name: 'transferNew', component: TransferCreateView },
+      { path: '/pos/transfers', name: 'posTransfers', component: { template: '<div />' } },
+      { path: '/pos/transfers/new', name: 'posTransferNew', component: TransferCreateView },
+    ],
+  })
+  await router.push(path)
+  const wrapper = mount(TransferCreateView, { global: { plugins: [i18n, router] } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+const card = (wrapper: Awaited<ReturnType<typeof mountPage>>['wrapper'], name: string) =>
+  wrapper.get(`button[aria-label="Add ${name}"]`)
+const button = (wrapper: Awaited<ReturnType<typeof mountPage>>['wrapper'], label: string) =>
+  wrapper.get(`button[aria-label="${label}"]`)
+
+describe('TransferCreateView', () => {
+  beforeEach(() => {
+    vi.mocked(transferService.request).mockReset()
+    vi.mocked(stockService.allLevels).mockResolvedValue([
+      level('10', 'ABC Red', '5', '3.000'),
+      level('11', 'Hanuman', '5', '85.000'),
+      level('12', 'Coca-Cola', '6', '0.000'),
+    ])
+  })
+
+  it("lists the sender's products with available stock and category counts", async () => {
+    const { wrapper } = await mountPage()
+    expect(stockService.allLevels).toHaveBeenCalledWith('1')
+    const text = wrapper.text()
+    expect(text).toContain('Stock: 3')
+    expect(text).toContain('Out of stock')
+    expect(text).toContain('All (3)')
+    expect(text).toContain('ស្រាបៀរ (2)')
+    expect(text).toContain('From:Warehouse A→To:Warehouse B')
+    expect(card(wrapper, 'Coca-Cola').attributes('disabled')).toBeDefined()
+
+    await wrapper
+      .findAll('button[role="tab"]')
+      .find((b) => b.text() === 'ភេសជ្ជៈ (1)')!
+      .trigger('click')
+    expect(wrapper.text()).not.toContain('Hanuman')
+
+    await wrapper
+      .findAll('button[role="tab"]')
+      .find((b) => b.text() === 'All (3)')!
+      .trigger('click')
+    await wrapper.get('input[type="search"]').setValue('hanu')
+    expect(wrapper.text()).toContain('Hanuman')
+    expect(wrapper.text()).not.toContain('ABC Red')
+  })
+
+  it('adds with a tap, steps up to the available amount, and totals the units', async () => {
+    const { wrapper } = await mountPage()
+    await card(wrapper, 'ABC Red').trigger('click')
+    await card(wrapper, 'ABC Red').trigger('click')
+    await card(wrapper, 'Hanuman').trigger('click')
+    expect(wrapper.text()).toContain('Total: 2 items • 3 units')
+
+    await button(wrapper, 'More ABC Red').trigger('click')
+    expect(button(wrapper, 'More ABC Red').attributes('disabled')).toBeDefined() // 3 of 3
+    await card(wrapper, 'ABC Red').trigger('click') // no more than available
+    expect(wrapper.text()).toContain('Total: 2 items • 4 units')
+
+    await button(wrapper, 'Remove Hanuman').trigger('click')
+    expect(wrapper.text()).toContain('Total: 1 items • 3 units')
+  })
+
+  it('blocks more than available, then sends the request and returns to open requests', async () => {
+    vi.mocked(transferService.request).mockResolvedValue({} as never)
+    const { wrapper, router } = await mountPage()
+    await card(wrapper, 'Hanuman').trigger('click')
+    await wrapper.get('input[aria-label="Quantity of Hanuman"]').setValue('90')
+    expect(wrapper.text()).toContain('Warehouse A has only 85 available.')
+
+    const submit = () =>
+      wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Send request')!
+        .trigger('click')
+    await submit()
+    expect(transferService.request).not.toHaveBeenCalled()
+
+    await wrapper.get('input[aria-label="Quantity of Hanuman"]').setValue('20')
+    await wrapper.get('textarea').setValue('  For the weekend ')
+    await submit()
+    await flushPromises()
+    expect(transferService.request).toHaveBeenCalledWith({
+      fromLocationId: '1',
+      toLocationId: '2',
+      note: 'For the weekend',
+      lines: [{ productId: '11', quantity: '20' }],
+    })
+    expect(router.currentRoute.value.fullPath).toBe('/transfers?tab=open')
+  })
+
+  it('gives the cashier only Warehouse B → Shop C, and never direct send', async () => {
+    const { wrapper } = await mountPage('CASHIER', '/pos/transfers/new?mode=send')
+    expect(stockService.allLevels).toHaveBeenCalledWith('2')
+    expect(wrapper.findAll('button[role="tab"]').map((b) => b.text())).toContain('Warehouse B')
+    expect(wrapper.text()).not.toContain('Warehouse A')
+    expect(wrapper.text()).toContain('From:Warehouse B→To:Shop C')
+    expect(wrapper.find('h1').text()).toBe('Request stock')
+  })
+})

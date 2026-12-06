@@ -2,6 +2,8 @@ import type {
   CreateUserRequest,
   Paginated,
   PaginationQuery,
+  ResetUserPasswordRequest,
+  SetUserActiveRequest,
   UpdateUserRequest,
   User,
 } from '@/types'
@@ -28,5 +30,18 @@ export const userService = {
   async update(id: string, body: UpdateUserRequest): Promise<User> {
     const { data } = await api.patch<User>(`/users/${id}`, body)
     return data
+  },
+
+  async setActive(id: string, body: SetUserActiveRequest): Promise<User> {
+    const { data } = await api.patch<User>(`/users/${id}/active`, body)
+    return data
+  },
+
+  async resetPassword(id: string, body: ResetUserPasswordRequest): Promise<void> {
+    await api.post(`/users/${id}/reset-password`, body)
+  },
+
+  async remove(id: string): Promise<void> {
+    await api.delete(`/users/${id}`)
   },
 }

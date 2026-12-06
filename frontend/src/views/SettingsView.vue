@@ -1,7 +1,24 @@
 <script setup lang="ts">
-import PagePlaceholder from '@/components/PagePlaceholder.vue'
+import { useI18n } from 'vue-i18n'
+
+import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
+
+const { t } = useI18n()
 </script>
 
 <template>
-  <PagePlaceholder title-key="nav.settings" />
+  <div class="mx-auto max-w-3xl space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.settings') }}</h1>
+      <p class="mt-1 text-sm text-slate-500">{{ t('settings.accountDescription') }}</p>
+    </div>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div class="mb-5 border-b border-slate-100 pb-4">
+        <h2 class="text-lg font-semibold text-slate-900">{{ t('auth.passwordDialogTitle') }}</h2>
+        <p class="mt-1 text-sm text-slate-500">{{ t('settings.passwordDescription') }}</p>
+      </div>
+      <ChangePasswordForm />
+    </section>
+  </div>
 </template>

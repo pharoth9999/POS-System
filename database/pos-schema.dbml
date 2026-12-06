@@ -1,0 +1,481 @@
+<pasted_content id="fe58">
+// E Seyha System: POS database schema (proposed)
+// Paste into https://dbdiagram.io
+// Source: "POS database analysis and proposed schema" doc. Engine: PostgreSQL.
+// Money: decimal(12,2) in USD unless a currency column says otherwise.
+
+Project e_seyha_pos {
+  database_type: 'PostgreSQL'
+  Note: 'POS for shop Chea Ny: Warehouse A -> Warehouse B -> Shop C, members, credit, USD/KHR, Telegram.'
+}
+
+// ---------- Enums ----------
+
+Enum user_role {
+  ADMIN
+  CASHIER
+}
+
+Enum location_type {
+  WAREHOUSE
+  SHOP
+  TRANSIT [note: 'Virtual In Transit location']
+}
+
+Enum movement_type {
+  STOCK_IN
+  STOCK_OUT
+  SALE
+  TRANSFER_OUT
+  TRANSFER_IN
+  TRANSFER_LOSS
+  TRANSFER_RETURN
+  ADJUSTMENT
+  RETURN
+  VOID
+}
+
+Enum transfer_status {
+  REQUESTED [note: 'Asked for by the receiver; quantities held at the sender until sent or cancelled (migration TransferRequests, 2026-12-04)']
+  IN_TRANSIT
+  RECEIVED
+  RECEIVED_SHORT
+  CANCELLED [note: 'Only from REQUESTED: the requester cancelled before it was sent']
+}
+
+Enum shortage_reason {
+  DAMAGED
+  MISSING
+  MISCOUNT
+  OTHER
+}
+
+Enum shortage_resolution {
+  PENDING
+  LOSS
+  RETURNED
+}
+
+Enum sale_status {
+  COMPLETED
+  VOIDED
+}
+
+Enum currency_code {
+  USD
+  KHR
+}
+
+Enum payment_method {
+  CASH
+  KHQR
+  BANK
+}
+
+Enum stock_out_reason {
+  DAMAGED
+  LOST
+  OTHER
+}
+
+Enum payment_direction {
+  IN
+  CHANGE
+}
+
+Enum rate_source {
+  MANUAL
+  NBC
+}
+
+Enum outbox_kind {
+  RECEIPT
+  LOW_STOCK
+  STOCK_TRANSFER [note: 'Written when a transfer is requested, sent, received (in full or short) or cancelled']
+}
+
+Enum outbox_status {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ---------- Master data ----------
+
+Table users {
+  id bigserial [pk]
+  username varchar(50) [not null, unique]
+  password_hash varchar(255) [not null, note: 'bcrypt. NOT NULL since login (migration AddUserLoginTimestamps)']
+  full_name varchar(100) [not null]
+  role user_role [not null]
+  is_active boolean [not null, default: true]
+  deactivated_at timestamptz [note: 'Set when the account is deactivated; deletion allowed after 10 days']
+  deleted_at timestamptz [note: 'Soft delete timestamp; retains user references in sales and audit history']
+  last_login_at timestamptz [note: 'Added with login (AddUserLoginTimestamps)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`, note: 'Added with login (AddUserLoginTimestamps)']
+  Note: 'Keep even while login is off, so every sale and stock change records who did it.'
+}
+
+Table categories {
+  id bigserial [pk]
+  name_km varchar(100) [not null, unique]
+  name_en varchar(100) [unique]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table units {
+  id bigserial [pk]
+  name_km varchar(50) [not null, unique]
+  name_en varchar(50) [unique]
+  abbreviation varchar(16)
+  is_active boolean [not null, default: true]
+}
+
+Table products {
+  id bigserial [pk]
+  code varchar(50) [not null, unique, note: 'Code or barcode']
+  name_km varchar(200) [not null]
+  name_en varchar(200)
+  category_id bigint [not null, ref: > categories.id]
+  unit_id bigint [not null, ref: > units.id]
+  buy_price decimal(12,2) [not null, note: 'USD']
+  sell_price decimal(12,2) [not null, note: 'USD']
+  is_active boolean [not null, default: true]
+  image_key varchar(255) [note: 'S3 key products/{id}/{uuid}.webp; thumbnail = same key ending -thumb.webp. Null = no image (migration ProductImageKey)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    category_id
+    is_active
+    name_km [note: 'Use a pg_trgm GIN index in the real migration']
+    name_en [note: 'Use a pg_trgm GIN index in the real migration']
+  }
+  Note: 'Deactivate, never delete.'
+}
+
+Table product_price_history {
+  id bigserial [pk]
+  product_id bigint [not null, ref: > products.id]
+  buy_price decimal(12,2) [not null]
+  sell_price decimal(12,2) [not null]
+  changed_by bigint [ref: > users.id]
+  changed_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (product_id, changed_at)
+  }
+}
+
+Table locations {
+  id bigserial [pk]
+  code varchar(20) [not null, unique, note: 'WH_A, WH_B, SHOP_C, IN_TRANSIT']
+  name varchar(100) [not null]
+  type location_type [not null]
+  can_sell boolean [not null, default: false, note: 'True only for Shop C']
+  is_active boolean [not null, default: true, note: 'Inactive locations take no stock in or out (migration StockInOut)']
+}
+
+Table settings {
+  key varchar(100) [pk, note: 'low_stock_threshold, shop_name, shop_address, telegram_chat_id, khr_rounding_step']
+  value text [not null]
+  updated_by bigint [ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+// ---------- Currency ----------
+
+Table exchange_rates {
+  id bigserial [pk]
+  from_currency currency_code [not null, default: 'USD']
+  to_currency currency_code [not null, default: 'KHR']
+  rate decimal(12,4) [not null, note: 'e.g. 4100 riel per dollar. CHECK (rate > 0)']
+  source rate_source [not null, default: 'MANUAL']
+  source_rate decimal(12,4) [note: 'Raw NBC rate before rounding']
+  effective_from timestamptz [not null]
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (from_currency, to_currency, effective_from) [unique]
+  }
+  Note: 'Append-only: never UPDATE or DELETE. Current rate = newest row with effective_from <= now().'
+}
+
+// ---------- Stock ----------
+
+Table stock_levels {
+  location_id bigint [not null, ref: > locations.id]
+  product_id bigint [not null, ref: > products.id]
+  quantity decimal(12,3) [not null, default: 0, note: 'CHECK (quantity >= 0)']
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (location_id, product_id) [pk]
+  }
+  Note: 'Cached balance = SUM(stock_movements.qty_change). Updated in the same transaction.'
+}
+
+Table stock_movements {
+  id bigserial [pk]
+  product_id bigint [not null, ref: > products.id]
+  location_id bigint [not null, ref: > locations.id]
+  qty_change decimal(12,3) [not null, note: 'Signed: + in, - out']
+  type movement_type [not null]
+  ref_type varchar(30) [note: 'sale, transfer, purchase, adjustment (no FK: polymorphic)']
+  ref_id bigint
+  unit_cost decimal(12,2) [note: 'USD']
+  user_id bigint [ref: > users.id]
+  reason stock_out_reason [note: 'Set only for STOCK_OUT. CHECK ((type = STOCK_OUT) = (reason IS NOT NULL)) (migration StockInOut)']
+  note text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (product_id, location_id, created_at)
+    (ref_type, ref_id)
+  }
+  Note: 'Append-only ledger.'
+}
+
+Table transfers {
+  id bigserial [pk]
+  from_location_id bigint [not null, ref: > locations.id]
+  to_location_id bigint [not null, ref: > locations.id, note: 'CHECK (from_location_id <> to_location_id)']
+  status transfer_status [not null, default: 'IN_TRANSIT', note: 'Starts at REQUESTED (request) or IN_TRANSIT (direct send)']
+  created_by bigint [not null, ref: > users.id, note: 'The requester, or the sender of a direct send']
+  created_at timestamptz [not null, default: `now()`, note: 'migration TransferRequests, 2026-12-04']
+  sent_by bigint [ref: > users.id, note: 'Null until sent (migration TransferRequests, 2026-12-04)']
+  received_by bigint [ref: > users.id]
+  sent_at timestamptz [note: 'Null until sent. Was NOT NULL DEFAULT now() (migration TransferRequests, 2026-12-04)']
+  received_at timestamptz
+  cancelled_by bigint [ref: > users.id, note: 'migration TransferRequests, 2026-12-04']
+  cancelled_at timestamptz [note: 'migration TransferRequests, 2026-12-04']
+  note text
+
+  indexes {
+    (status, to_location_id)
+    (status, from_location_id) [note: 'Held stock: open REQUESTED transfers per sender (migration TransferRequests, 2026-12-04)']
+  }
+  Note: '''Routes: only WH_A -> WH_B and WH_B -> SHOP_C (service rule: it depends on location codes).
+CHECK (sent_at IS NULL) = (status IN ('REQUESTED', 'CANCELLED')).
+CHECK (cancelled_at IS NOT NULL) = (status = 'CANCELLED').
+Both CHECKs: migration TransferRequests (2026-12-04). Spec: backend/docs/features/transfers.md.'''
+}
+
+Table transfer_lines {
+  id bigserial [pk]
+  transfer_id bigint [not null, ref: > transfers.id]
+  product_id bigint [not null, ref: > products.id]
+  qty_requested decimal(12,3) [note: 'Null for a direct send. CHECK (qty_requested > 0) (migration TransferRequests, 2026-12-04)']
+  qty_sent decimal(12,3) [note: 'Null until sent; then equals qty_requested when there was a request. CHECK (qty_sent > 0). CHECK (qty_requested IS NULL OR qty_sent IS NULL OR qty_sent = qty_requested). Was NOT NULL (migration TransferRequests, 2026-12-04)']
+  qty_received decimal(12,3) [note: 'Null until confirmed. CHECK (qty_received >= 0)']
+  qty_short decimal(12,3) [note: 'GENERATED ALWAYS AS (qty_sent - qty_received) STORED']
+  reason shortage_reason [note: 'Required when qty_short > 0']
+  receive_note text [note: 'Receiver explains the shortage, e.g. "box crushed in transport". Required when reason is DAMAGED or OTHER: CHECK (reason NOT IN (DAMAGED, OTHER) OR length(trim(receive_note)) > 0) (migration TransferRequests, 2026-12-04)']
+  resolution shortage_resolution [note: 'PENDING until an admin decides']
+  resolved_by bigint [ref: > users.id]
+  resolved_at timestamptz
+
+  indexes {
+    (transfer_id, product_id) [unique]
+    resolution [note: 'Partial index WHERE resolution = PENDING']
+  }
+}
+
+Table suppliers {
+  id bigserial [pk]
+  name varchar(200) [not null, unique]
+  contact_name varchar(150) [note: 'Contact person']
+  phone varchar(30)
+  telegram varchar(100) [note: 'Telegram username or number']
+  email varchar(150)
+  address text
+  note text
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    phone
+  }
+  Note: 'Deactivate, never delete.'
+}
+
+Table purchases {
+  id bigserial [pk]
+  location_id bigint [not null, ref: > locations.id]
+  supplier_id bigint [ref: > suppliers.id]
+  currency currency_code [not null]
+  total decimal(14,2) [not null, note: 'In the purchase currency']
+  exchange_rate_id bigint [not null, ref: > exchange_rates.id]
+  rate decimal(12,4) [not null, note: 'Copy of the rate used']
+  total_usd decimal(12,2) [not null]
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Stock in from a supplier. Matching STOCK_IN movements point here.'
+}
+
+Table purchase_lines {
+  id bigserial [pk]
+  purchase_id bigint [not null, ref: > purchases.id]
+  product_id bigint [not null, ref: > products.id]
+  quantity decimal(12,3) [not null]
+  unit_cost_usd decimal(12,2) [not null]
+}
+
+// ---------- Members ----------
+
+Table member_levels {
+  // Levels are labels only: no member discount.
+  id bigserial [pk]
+  name varchar(50) [not null, unique, note: 'Silver, Gold, Diamond']
+  min_total_spend decimal(12,2) [not null, note: 'Threshold set by the admin']
+  sort_order int [not null]
+}
+
+Table members {
+  id bigserial [pk]
+  code varchar(30) [not null, unique]
+  name varchar(150) [not null]
+  phone varchar(30) [unique]
+  level_id bigint [ref: > member_levels.id]
+  visit_count int [not null, default: 0]
+  total_spend decimal(12,2) [not null, default: 0, note: 'USD. Sum of completed sale totals; recomputed on void. Can be checked against SUM(sales.total)']
+  debt_balance decimal(12,2) [not null, default: 0]
+  created_by bigint [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    name [note: 'pg_trgm GIN index for search']
+  }
+  Note: 'visit_count, total_spend, debt_balance are cached and updated in the sale transaction.'
+}
+
+// ---------- Sales ----------
+
+Table sales {
+  id bigserial [pk]
+  receipt_no varchar(30) [not null, unique, note: 'From a DB sequence']
+  location_id bigint [not null, ref: > locations.id, note: 'Must have can_sell = true']
+  cashier_id bigint [not null, ref: > users.id]
+  member_id bigint [ref: > members.id, note: 'Null for walk-in (non-member) customers']
+  customer_name varchar(150) [note: 'Optional, for non-members']
+  customer_phone varchar(30) [note: 'Optional, for non-members']
+  total decimal(12,2) [not null, note: 'USD. SUM(sale_items.line_total); no discounts']
+  paid_amount decimal(12,2) [not null, default: 0, note: 'USD']
+  credit_amount decimal(12,2) [not null, default: 0, note: 'CHECK (credit_amount = 0 OR member_id IS NOT NULL)']
+  exchange_rate_id bigint [not null, ref: > exchange_rates.id]
+  rate decimal(12,4) [not null, note: 'Copy of the rate used']
+  total_khr decimal(14,0) [not null, note: 'total x rate, rounded to the KHR step']
+  rounding_usd decimal(12,2) [not null, default: 0]
+  status sale_status [not null, default: 'COMPLETED']
+  voided_by bigint [ref: > users.id]
+  voided_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    created_at
+    member_id
+    cashier_id
+  }
+}
+
+Table sale_items {
+  id bigserial [pk]
+  sale_id bigint [not null, ref: > sales.id]
+  product_id bigint [not null, ref: > products.id]
+  product_name varchar(200) [not null, note: 'Snapshot']
+  quantity decimal(12,3) [not null]
+  unit_price decimal(12,2) [not null, note: 'Snapshot of sell_price']
+  unit_cost decimal(12,2) [not null, note: 'Snapshot of buy_price, for profit']
+  line_total decimal(12,2) [not null, note: 'quantity x unit_price']
+
+  indexes {
+    sale_id
+    product_id
+  }
+}
+
+Table sale_payments {
+  id bigserial [pk]
+  sale_id bigint [not null, ref: > sales.id]
+  method payment_method [not null]
+  direction payment_direction [not null, default: 'IN']
+  currency currency_code [not null]
+  amount decimal(14,2) [not null, note: 'In the payment currency']
+  exchange_rate_id bigint [not null, ref: > exchange_rates.id]
+  rate decimal(12,4) [not null]
+  amount_usd decimal(12,2) [not null]
+
+  indexes {
+    sale_id
+    (currency, direction)
+  }
+}
+
+Table debt_payments {
+  id bigserial [pk]
+  member_id bigint [not null, ref: > members.id]
+  method payment_method [not null]
+  currency currency_code [not null]
+  amount decimal(14,2) [not null]
+  exchange_rate_id bigint [not null, ref: > exchange_rates.id]
+  rate decimal(12,4) [not null]
+  amount_usd decimal(12,2) [not null]
+  received_by bigint [not null, ref: > users.id]
+  note text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (member_id, created_at)
+  }
+}
+
+// ---------- Messaging and audit ----------
+
+Table telegram_outbox {
+  id bigserial [pk]
+  kind outbox_kind [not null]
+  payload jsonb [not null, note: 'STOCK_TRANSFER: transfer_id, event (REQUESTED/CANCELLED/SENT/RECEIVED/RECEIVED_SHORT), from/to location, lines (product, qty_sent, qty_received, qty_short), user, time']
+  status outbox_status [not null, default: 'PENDING']
+  attempts int [not null, default: 0]
+  next_attempt_at timestamptz [not null, default: `now()`]
+  last_error text
+  sent_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (status, next_attempt_at)
+  }
+  Note: 'A sale writes here and never waits for Telegram. A job sends and retries.'
+}
+
+Table low_stock_alerts {
+  location_id bigint [not null, ref: > locations.id]
+  product_id bigint [not null, ref: > products.id]
+  alerted_at timestamptz [not null]
+  cleared_at timestamptz
+
+  indexes {
+    (location_id, product_id) [pk]
+  }
+  Note: 'Stops repeat alerts for the same product and location.'
+}
+
+Table audit_log {
+  id bigserial [pk]
+  user_id bigint [ref: > users.id]
+  action varchar(50) [not null]
+  entity varchar(50) [not null]
+  entity_id bigint
+  before jsonb
+  after jsonb
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (entity, entity_id)
+    created_at
+  }
+}
