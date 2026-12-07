@@ -47,6 +47,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`). `<TransferStatusBadge>`.
 - Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`.
+- Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
 - Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.

@@ -13,6 +13,8 @@ const route = useRoute()
 
 const NAV = [
   'dashboard',
+  'categories',
+  'units',
   'stock',
   'transfers',
   'members',
@@ -23,6 +25,8 @@ const NAV = [
 
 const NAV_ICONS: Record<(typeof NAV)[number], IconName> = {
   dashboard: 'dashboard',
+  categories: 'stock',
+  units: 'stock',
   stock: 'stock',
   transfers: 'transfer',
   members: 'member',

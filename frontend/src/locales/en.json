@@ -34,6 +34,8 @@
     "logoutFailed": "Could not contact the server. Your session was cleared from this browser."
   },
   "nav": {
+    "categories": "Categories",
+    "units": "Units",
     "dashboard": "Dashboard",
     "products": "Products",
     "stock": "Stock",
@@ -110,6 +112,38 @@
     "label": "Language",
     "km": "ខ្មែរ",
     "en": "English"
+  },
+  "catalog": {
+    "nameKm": "Khmer name",
+    "nameEn": "English name",
+    "abbreviation": "Abbreviation",
+    "status": "Status",
+    "actions": "Actions",
+    "search": "Search by Khmer or English name",
+    "active": "Active",
+    "inactive": "Inactive",
+    "edit": "Edit",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "confirmActivate": "Activate {name}?",
+    "confirmDeactivate": "Deactivate {name}?",
+    "created": "Added successfully.",
+    "updated": "Changes saved.",
+    "activated": "Activated successfully.",
+    "deactivated": "Deactivated successfully.",
+    "duplicate": "That name is already in use.",
+    "invalid": "Check the required fields and length limits.",
+    "notFound": "This entry could not be found.",
+    "keepEnglishName": "Leave blank to keep the existing English name.",
+    "keepAbbreviation": "Leave blank to keep the existing abbreviation.",
+    "categories": {
+      "add": "Add category",
+      "edit": "Edit category"
+    },
+    "units": {
+      "add": "Add unit",
+      "edit": "Edit unit"
+    }
   },
   "common": {
     "loading": "Loading…",
