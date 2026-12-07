@@ -261,4 +261,14 @@ describe('CatalogManagement', () => {
     expect(wrapper.text()).toContain('Used by 1 product')
     expect(wrapper.text()).not.toContain('Used by 1 products')
   })
+
+  it('scrolls the rows inside the card, keeping the header, toolbar and pager in view', async () => {
+    await open('categories')
+    const scroller = wrapper.get('table').element.parentElement!
+    // At least 18rem, otherwise the screen height minus the page chrome (the browser may drop
+    // the inner calc() when it normalises the value).
+    expect(scroller.style.maxHeight).toMatch(/^max\(18rem, (calc\()?100dvh - 21rem\)?\)$/)
+    expect(scroller.className).toContain('overflow-auto')
+    expect(wrapper.get('thead').classes()).toContain('sticky')
+  })
 })

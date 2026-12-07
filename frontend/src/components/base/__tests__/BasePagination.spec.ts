@@ -13,10 +13,18 @@ describe('BasePagination', () => {
   it('shows the range, numbered pages with gaps, and marks the current page', () => {
     const wrapper = mountPager({ page: 1, totalPages: 42, total: 248, limit: 6 })
     expect(wrapper.text()).toContain('Showing 1–6 of 248')
-    const pages = wrapper.findAll('nav button').map((b) => b.text())
-    expect(pages).toEqual(['‹ Previous', '1', '2', '3', '42', 'Next ›'])
+    // Previous / next are arrow icons, named for screen readers and in a tooltip.
+    const pages = wrapper.findAll('nav button').map((b) => b.attributes('aria-label'))
+    expect(pages).toEqual(['Previous', 'Page 1', 'Page 2', 'Page 3', 'Page 42', 'Next'])
+    expect(wrapper.find('nav button[aria-label="Previous"] svg').exists()).toBe(true)
+    expect(wrapper.get('nav button[aria-label="Next"]').attributes('title')).toBe('Next')
     expect(wrapper.text()).toContain('…')
     expect(wrapper.get('[aria-current="page"]').text()).toBe('1')
+    // Borderless buttons; the current page is a light blue box.
+    expect(wrapper.get('[aria-current="page"]').classes()).toEqual(
+      expect.arrayContaining(['bg-brand-50', 'text-brand-700', 'ring-brand-500/40']),
+    )
+    expect(wrapper.get('[aria-label="Page 2"]').classes()).not.toContain('border')
     expect(wrapper.get('nav button').attributes('disabled')).toBeDefined()
   })
 
@@ -31,11 +39,11 @@ describe('BasePagination', () => {
 
   it('emits page and page-size changes', async () => {
     const wrapper = mountPager({ page: 2, totalPages: 5, total: 100, limit: 20 })
-    await wrapper.get('[aria-label="Page 4"]').trigger('click')
+    await wrapper.get('[aria-label="Page 5"]').trigger('click')
     await wrapper.findAll('nav button').at(-1)!.trigger('click')
     await wrapper.get('[role="combobox"]').trigger('click')
     await wrapper.get('[role="option"][data-value="50"]').trigger('click')
-    expect(wrapper.emitted('update:page')).toEqual([[4], [3]])
+    expect(wrapper.emitted('update:page')).toEqual([[5], [3]])
     expect(wrapper.emitted('update:limit')).toEqual([[50]])
   })
 

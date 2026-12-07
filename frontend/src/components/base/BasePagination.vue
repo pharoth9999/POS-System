@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import { pageItems } from '@/utils/pagination'
 
@@ -35,8 +36,10 @@ const options = computed(() =>
     : [...props.limitOptions, props.limit].sort((a, b) => a - b),
 )
 
+/** Borderless page buttons; the current page sits in a light grey box. */
 const button =
-  'grid min-h-9 min-w-9 place-items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50'
+  'grid size-9 place-items-center rounded-lg text-sm text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:text-slate-300 disabled:hover:bg-transparent'
+const current = 'bg-slate-100 font-medium text-slate-900 ring-1 ring-inset ring-slate-200'
 </script>
 
 <template>
@@ -65,17 +68,24 @@ const button =
         <button
           type="button"
           :class="button"
+          :aria-label="t('common.previous')"
+          :title="t('common.previous')"
           :disabled="disabled || page <= 1"
           @click="emit('update:page', page - 1)"
         >
-          ‹ {{ t('common.previous') }}
+          <BaseIcon name="chevron-left" class="size-5" />
         </button>
         <template v-for="(item, index) in items" :key="`${item}-${index}`">
-          <span v-if="item === 'gap'" class="px-1" aria-hidden="true">…</span>
+          <span
+            v-if="item === 'gap'"
+            class="grid size-9 place-items-center text-sm text-slate-500"
+            aria-hidden="true"
+            >…</span
+          >
           <button
             v-else
             type="button"
-            :class="[button, item === page && '!border-brand-600 !bg-brand-600 !text-white']"
+            :class="[button, item === page && current]"
             :aria-current="item === page ? 'page' : undefined"
             :aria-label="t('common.goToPage', { page: item })"
             :disabled="disabled"
@@ -87,10 +97,12 @@ const button =
         <button
           type="button"
           :class="button"
+          :aria-label="t('common.next')"
+          :title="t('common.next')"
           :disabled="disabled || page >= totalPages"
           @click="emit('update:page', page + 1)"
         >
-          {{ t('common.next') }} ›
+          <BaseIcon name="chevron-right" class="size-5" />
         </button>
       </nav>
     </div>

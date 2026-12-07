@@ -33,8 +33,8 @@ The view uses `toApiError` for invalid input (400), missing entries (404), dupli
 ## Table design (2026-12-07)
 Both pages follow the product-table mockup: one white card holding everything.
 - **Toolbar:** a pill with the count ("ប្រភេទ • 12 មុខ"), a search box with an icon (`BaseSearchInput`), and a status filter ("ស្ថានភាពទាំងអស់" / active / inactive). The status filter is sent to the API as `isActive`, so paging and the count stay correct.
-- **Table:** `BaseTable flush`, so there's no second border inside the card. Khmer names are in bold. Status is a pill: green for active, red for inactive. Edit and Deactivate / Activate are text buttons.
-- **Footer** (`BasePagination`): "បង្ហាញ 1–10 នៃ 45", a page-size `BaseSelect` that opens upwards (`placement="top"`, "ក្នុងមួយទំព័រ": 10 / 20 / 50 / 100; 10 per page by default; changing it goes back to page 1), and numbered pages with "…" (`utils/pagination.ts` `pageItems`: first, last, and three around the current page).
+- **Table:** `BaseTable flush`, so there's no second border inside the card. Rows scroll inside the card (`max-height="max(18rem, calc(100dvh - 21rem))"`) with a sticky header, so the toolbar and pager stay on screen. Khmer names are in bold. Status is a pill: green for active, red for inactive. Edit and Deactivate / Activate are text buttons.
+- **Footer** (`BasePagination`): "បង្ហាញ 1–10 នៃ 45", a page-size `BaseSelect` that opens upwards (`placement="top"`, "ក្នុងមួយទំព័រ": 10 / 20 / 50 / 100; 10 per page by default; changing it goes back to page 1), and numbered pages with "…" (`utils/pagination.ts` `pageItems`: three pages around the current one, the first and last page, and "…" for anything hidden: 1 2 3 … 5).
 
 ## Row actions (2026-12-07)
 Each row's actions sit behind a ⋮ button (`BaseActionMenu`): Edit, Deactivate (red) or Activate (green), and Delete (red). The menu opens below the button, or above it near the bottom of the screen, and works with the keyboard (↑ ↓, Esc).
