@@ -1,0 +1,266 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { i18n } from '@/locales'
+import { transferService } from '@/services/transferService'
+import { useAuthStore } from '@/stores/authStore'
+import type { Location, Transfer, TransferLine } from '@/types'
+import TransfersView from '@/views/TransfersView.vue'
+
+const locations: Location[] = [
+  { id: '1', code: 'WH_A', name: 'Warehouse A', type: 'WAREHOUSE', canSell: false, isActive: true },
+  { id: '2', code: 'WH_B', name: 'Warehouse B', type: 'WAREHOUSE', canSell: false, isActive: true },
+  { id: '3', code: 'SHOP_C', name: 'Shop C', type: 'SHOP', canSell: true, isActive: true },
+]
+vi.mock('@/services/locationService', () => ({
+  locationService: { list: vi.fn<() => Promise<Location[]>>(async () => locations) },
+}))
+vi.mock('@/services/transferService', () => ({
+  transferService: {
+    list: vi.fn<typeof transferService.list>(),
+    shortages: vi.fn<typeof transferService.shortages>(),
+    send: vi.fn<typeof transferService.send>(),
+    cancel: vi.fn<typeof transferService.cancel>(),
+    receive: vi.fn<typeof transferService.receive>(),
+    resolve: vi.fn<typeof transferService.resolve>(),
+  },
+}))
+
+const line = (overrides: Partial<TransferLine>): TransferLine => ({
+  id: '1',
+  transferId: '1',
+  productId: '10',
+  product: { id: '10', code: 'P10', nameKm: 'ស្រាបៀរ', nameEn: null },
+  qtyRequested: null,
+  qtySent: null,
+  qtyReceived: null,
+  qtyShort: null,
+  reason: null,
+  receiveNote: null,
+  resolution: null,
+  resolvedBy: null,
+  resolvedAt: null,
+  ...overrides,
+})
+const transfer = (
+  id: string,
+  from: Location,
+  to: Location,
+  status: Transfer['status'],
+  lines: TransferLine[],
+) =>
+  ({
+    id,
+    fromLocationId: from.id,
+    toLocationId: to.id,
+    fromLocation: from,
+    toLocation: to,
+    status,
+    note: null,
+    createdBy: '1',
+    createdAt: '2026-11-27T02:45:00.000Z',
+    createdByUser: { id: '1', username: 'admin', fullName: 'Admin' },
+    sentBy: null,
+    sentAt: null,
+    sentByUser: null,
+    receivedBy: null,
+    receivedAt: null,
+    receivedByUser: null,
+    cancelledBy: null,
+    cancelledAt: null,
+    cancelledByUser: null,
+    lines,
+  }) as Transfer
+
+const [whA, whB, shopC] = locations as [Location, Location, Location]
+const requested = transfer('1', whA, whB, 'REQUESTED', [
+  line({ qtyRequested: '120.000' }),
+  line({ id: '2', productId: '11', qtyRequested: '0.500' }),
+])
+const short = transfer('3', whB, shopC, 'RECEIVED_SHORT', [
+  line({
+    id: '30',
+    qtyRequested: '100.000',
+    qtySent: '100.000',
+    qtyReceived: '98.000',
+    qtyShort: '2.000',
+    reason: 'DAMAGED',
+    receiveNote: 'Box crushed',
+    resolution: 'PENDING',
+  }),
+])
+
+async function mountPage(role: 'ADMIN' | 'CASHIER' = 'ADMIN', path = '/transfers') {
+  setActivePinia(createPinia())
+  useAuthStore().user = { id: '1', username: 'u', full_name: 'U', role }
+  i18n.global.locale.value = 'en'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/transfers', name: 'transfers', component: TransfersView },
+      { path: '/transfers/new', name: 'transferNew', component: { template: '<div />' } },
+    ],
+  })
+  await router.push(path)
+  const wrapper = mount(TransfersView, {
+    global: { plugins: [i18n, router], stubs: { teleport: true } },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+async function choose(
+  wrapper: Awaited<ReturnType<typeof mountPage>>,
+  label: string,
+  value: string,
+) {
+  const select = wrapper
+    .findAll('button[role="combobox"]')
+    .find((b) => wrapper.get(`label[for="${b.attributes('id')}"]`).text() === label)!
+  await select.trigger('click')
+  await wrapper.get(`[role="option"][data-value="${value}"]`).trigger('click')
+  await flushPromises()
+}
+
+describe('TransfersView', () => {
+  beforeEach(() => {
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [requested, short],
+      meta: { page: 1, limit: 10, total: 2, totalPages: 1 },
+    })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('shows each transfer as a row: code, route, totals, received and status', async () => {
+    const wrapper = await mountPage()
+    expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10 })
+    expect(wrapper.text()).toContain('2 transfers')
+
+    const [first, second] = wrapper.findAll('tbody tr')
+    const cells = (row: typeof first) => row!.findAll('td').map((td) => td.text())
+    expect(cells(first).slice(0, 6)).toEqual([
+      'TRF-0001',
+      'Warehouse A → Warehouse B',
+      expect.stringMatching(/2026/),
+      '2',
+      '120.5',
+      '—',
+    ])
+    expect(cells(first)[6]).toBe('Requested')
+    expect(first!.find('td:nth-child(2) span').classes()).toContain('bg-brand-50')
+
+    expect(cells(second)[1]).toBe('Warehouse B → Shop C')
+    expect(second!.find('td:nth-child(2) span').classes()).toContain('bg-slate-100')
+    const received = second!.get('td:nth-child(6) span')
+    expect(received.text()).toBe('98 (−2)')
+    expect(received.classes()).toContain('text-orange-600')
+  })
+
+  it('sends the status, route and search filters to the API', async () => {
+    const wrapper = await mountPage()
+    await choose(wrapper, 'Status', 'IN_TRANSIT')
+    expect(transferService.list).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 10,
+      status: 'IN_TRANSIT',
+    })
+
+    await choose(wrapper, 'Route', 'WH_B>SHOP_C')
+    expect(transferService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fromLocationId: '2', toLocationId: '3' }),
+    )
+
+    vi.useFakeTimers()
+    await wrapper.get('input[type="search"]').setValue(' TRF-0003 ')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(transferService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'TRF-0003' }),
+    )
+  })
+
+  it('opens filtered from ?status=, as after a new request', async () => {
+    await mountPage('ADMIN', '/transfers?status=REQUESTED')
+    expect(transferService.list).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 10,
+      status: 'REQUESTED',
+    })
+  })
+
+  it('opens the details from › with the actions this user may take', async () => {
+    const wrapper = await mountPage()
+    await wrapper.get('button[aria-label="Open transfer TRF-0001"]').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.findAll('button').map((b) => b.text())).toEqual(
+      expect.arrayContaining(['Cancel request', 'Send']),
+    )
+  })
+
+  it('limits the cashier to Shop C: B → C route only, no Send', async () => {
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [transfer('5', whB, shopC, 'REQUESTED', [line({ qtyRequested: '1.000' })])],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    })
+    const wrapper = await mountPage('CASHIER')
+    expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10, toLocationId: '3' })
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false) // no Shortages view
+
+    await wrapper.get('button[aria-label="Open transfer TRF-0005"]').trigger('click')
+    const buttons = wrapper
+      .get('[role="dialog"]')
+      .findAll('button')
+      .map((b) => b.text())
+    expect(buttons).toContain('Cancel request')
+    expect(buttons).not.toContain('Send')
+  })
+
+  it('lets the admin resolve a short line from the details (no separate Shortages view)', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('Box crushed')
+    const writeOff = dialog.findAll('button').find((b) => b.text() === 'Write off')!
+    expect(dialog.findAll('button').map((b) => b.text())).toContain('Return to sender')
+
+    vi.mocked(transferService.resolve).mockResolvedValue(short)
+    await writeOff.trigger('click')
+    const confirm = wrapper.get('[role="dialog"]')
+    expect(confirm.text()).toContain('2 × ស្រាបៀរ')
+    await confirm
+      .findAll('button')
+      .find((b) => b.text() === 'Write off')!
+      .trigger('click')
+    await flushPromises()
+    expect(transferService.resolve).toHaveBeenCalledWith('30', { resolution: 'LOSS' })
+  })
+
+  it('shows the cashier short lines without the resolve buttons', async () => {
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [short],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    })
+    const wrapper = await mountPage('CASHIER')
+    await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
+    const buttons = wrapper
+      .get('[role="dialog"]')
+      .findAll('button')
+      .map((b) => b.text())
+    expect(buttons).not.toContain('Write off')
+    expect(buttons).not.toContain('Return to sender')
+  })
+
+  it('fills the screen: the card stretches and only the rows scroll', async () => {
+    const wrapper = await mountPage()
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+    expect(wrapper.get('thead').classes()).toContain('sticky')
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'lg:h-[calc(100dvh-8.25rem-1px)]']),
+    )
+  })
+})

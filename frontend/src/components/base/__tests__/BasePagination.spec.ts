@@ -20,10 +20,11 @@ describe('BasePagination', () => {
     expect(wrapper.get('nav button[aria-label="Next"]').attributes('title')).toBe('Next')
     expect(wrapper.text()).toContain('…')
     expect(wrapper.get('[aria-current="page"]').text()).toBe('1')
-    // Borderless buttons; the current page is a light blue box.
+    // Borderless buttons; the current page is solid brand blue with white text.
     expect(wrapper.get('[aria-current="page"]').classes()).toEqual(
-      expect.arrayContaining(['bg-brand-50', 'text-brand-700', 'ring-brand-500/40']),
+      expect.arrayContaining(['bg-brand-600', 'text-white']),
     )
+    expect(wrapper.get('[aria-current="page"]').classes()).not.toContain('text-slate-700')
     expect(wrapper.get('[aria-label="Page 2"]').classes()).not.toContain('border')
     expect(wrapper.get('nav button').attributes('disabled')).toBeDefined()
   })

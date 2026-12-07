@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Decimal } from 'decimal.js';
-import type { DataSource, EntityManager } from 'typeorm';
+import { Brackets, type DataSource, type EntityManager } from 'typeorm';
 import { paginate } from '../../common/dto/pagination.dto.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -73,6 +73,24 @@ export class TransfersService {
       qb.andWhere('t.fromLocationId = :from', { from: query.fromLocationId });
     if (query.toLocationId)
       qb.andWhere('t.toLocationId = :to', { to: query.toLocationId });
+
+    // search: the transfer's code ("TRF-0012", "12") or any line's product code / name.
+    // EXISTS keeps every line of a matching transfer in the result, not only the matching one.
+    const search = query.search?.trim();
+    if (search) {
+      const id = /^(?:TRF-?)?0*(\d{1,18})$/i.exec(search)?.[1];
+      qb.andWhere(
+        new Brackets((where) => {
+          if (id) where.orWhere('t.id = :searchId', { searchId: id });
+          where.orWhere(
+            `EXISTS (SELECT 1 FROM "transfer_lines" sl JOIN "products" sp ON sp."id" = sl."product_id"
+              WHERE sl."transfer_id" = "t"."id"
+              AND (sp."code" ILIKE :term OR sp."name_km" ILIKE :term OR sp."name_en" ILIKE :term))`,
+            { term: `%${search.replace(/[\\%_]/g, '\\$&')}%` },
+          );
+        }),
+      );
+    }
     return paginate(await qb.getManyAndCount(), query);
   }
 

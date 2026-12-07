@@ -15,22 +15,34 @@ The rules are in `backend/docs/features/transfers.md`.
 ## How it works
 - **Request page** `views/TransferCreateView.vue`: **Request stock** opens it at `/transfers/new` (admin) or `/pos/transfers/new` (cashier). **Send without request** opens it with `?mode=send` (admin only).
   - **Left:**
-    - one tab per sending location (admin: Warehouse A and B; cashier: Warehouse B; Shop C never sends);
+    - a line naming the sender ("ផលិតផលនៅ **ឃ្លាំងពូជា** · ស្តុកបង្ហាញគឺចំនួនដែលអាចផ្ទេរបាន"), which follows the route dropdown;
     - a search box, and category chips with counts;
     - a grid of product cards with photo, name, **available** stock and price.
     Out-of-stock cards are disabled. Tapping a card adds 1, or one more if it's already chosen.
   - **Right:**
-    - From → To (the route follows from the sender: A → B, B → C);
+    - the route at the top: for the admin a dropdown ("ពី: ឃ្លាំងពូជា → ទៅ: ផ្ទះ" / "ពី: ផ្ទះ → ទៅ: ផ្សារ"; changing it reloads the product grid for that sender and clears the chosen lines); for the cashier, who has only B → C, plain text. Shop C never sends. (The sender tabs on the left were removed 2026-12-07.)
     - the chosen products with − / + steppers and a typed quantity. + stops at the available amount, and more shows "Warehouse A has only 85 available." and blocks the submit;
     - remove, Clear all, a note, the total ("2 items • 35 units"), and the submit button.
+  - **Confirmation:** Send request / Send now first checks the form, then opens a confirmation with the route, each product × quantity, the totals, the note, and what will happen (held at the sender, or leaving now). Only confirming calls the API; Back returns to the form.
   - After a 409 (someone took the stock first) the page reloads the stock and keeps the chosen lines. After success it returns to the list on the right tab (`?tab=open` or `inTransit`).
   - Stock comes from `stockService.allLevels(locationId)`, every page of `GET /stock` at once, so search, chips and counts work in the browser instantly.
-- `views/TransfersView.vue` has four tabs:
-  - **Open requests** (`REQUESTED`): Send (admin), Cancel.
-  - **In transit** (`IN_TRANSIT`): Receive.
-  - **Shortages** (admin only): short lines with their reason and note, each with **Return to sender** or **Write off**.
-  - **History**: every status.
-  - The cashier's lists are filtered to transfers going to Shop C (`toLocationId`).
+- `views/TransfersView.vue` uses the shared table design (2026-12-07):
+  - **Toolbar:** "សរុប N ការផ្ទេរ", a route filter (all / A → B / B → C; the cashier only has B → C), a status filter, and search by transfer code (`TRF-0012`) or product. All filters go to the API (`fromLocationId` + `toLocationId`, `status`, `search`).
+  - **Columns:**
+    - code;
+    - route pill (blue for A → B, grey for B → C);
+    - date and time;
+    - number of items;
+    - sent (the requested amount before sending);
+    - received (green when complete, orange `98 (−2)` when short, "—" before receipt);
+    - status pill (amber requested, blue in transit, green received, orange short, grey cancelled);
+    - a › button.
+  - **›** opens `TransferDetailModal`. Its footer holds the actions this user may take now (`canDo`): Send, Receive, Cancel request.
+  - The page fills the screen below the top bar: the card stretches to the bottom, only the rows scroll (`BaseTable fill`, sticky header), and `BasePagination` (10 per page) stays at the bottom. On screens shorter than about 36rem the page scrolls instead.
+  - **Short lines are resolved in the details.** There's no separate Shortages view (removed 2026-12-07). Filter by "Received short", open the transfer with ›, and each line still `PENDING` shows **Return to sender** / **Write off** (admin only, `canResolve`) with the usual confirmation. The details stay in step after the list reloads. `GET /transfers/shortages` still exists in the API, unused by the screen.
+  - The cashier's list is limited to transfers to Shop C.
+  - `?status=REQUESTED` preselects the status filter; the request page returns there after a new request.
+  - `transferCode()` and `transferTotals()` (`utils/transferRules.ts`) build the code and the totals, with decimal.js, never `Number()`.
 - `components/transfers/`:
   - **`ReceiveTransferModal`:** every line starts at the sent amount. Typing less marks the line short:
     - a reason is then required;
@@ -62,6 +74,7 @@ The rules are in `backend/docs/features/transfers.md`.
   - `utils/__tests__/quantity.spec.ts`;
   - `utils/__tests__/transferRules.spec.ts` (routes, status and role rules);
   - `components/transfers/__tests__/ReceiveTransferModal.spec.ts` (full receipt; reason, then note required for DAMAGED; more than sent refused; the exact request body);
+  - `views/__tests__/TransfersView.spec.ts` (row cells: code, route pill, totals, short "98 (−2)"; status, route and search filters sent to the API; `?status=`; the detail's actions per role; resolving a short line from the details, and no resolve buttons for the cashier; the cashier limited to Shop C).
   - `views/__tests__/TransferCreateView.spec.ts` (available stock, category counts and search; tap, stepper limit and total; over-available blocked; the exact request body and the return to open requests; the cashier gets only Warehouse B → Shop C and no direct send).
 - **By hand:** start the backend and `npm run dev`.
   1. As admin, press **Request stock**, pick products from Warehouse A, send the request, then Send it from **Open requests**.

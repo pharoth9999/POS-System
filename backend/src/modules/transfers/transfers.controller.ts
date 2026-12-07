@@ -44,7 +44,10 @@ export class TransfersController {
   constructor(private readonly transfers: TransfersService) {}
 
   @Get()
-  @ApiPaginatedResponse(Transfer, 'Newest first, with lines and locations')
+  @ApiPaginatedResponse(
+    Transfer,
+    'Newest first, with lines and locations. search matches the code (TRF-0012 or 12) or a product code / name.',
+  )
   @ApiErrorResponses({ 400: 'Invalid query' })
   list(@Query() query: TransferListQueryDto) {
     return this.transfers.findAll(query);

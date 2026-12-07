@@ -24,7 +24,7 @@ Only two routes exist: **WH_A → WH_B** and **WH_B → SHOP_C**. Every other pa
 | Send directly without a request | `POST /api/transfers` | Admin | Admin |
 | Confirm receipt | `POST /api/transfers/:id/receive` | Admin | Cashier (or admin) |
 | Resolve a shortage | `POST /api/transfers/lines/:lineId/resolve` | Admin | Admin |
-| List (`?status=&fromLocationId=&toLocationId=&page=&limit=`), one transfer | `GET /api/transfers`, `GET /api/transfers/:id` | anyone logged in | anyone logged in |
+| List (`?status=&fromLocationId=&toLocationId=&search=&page=&limit=`; `search` = transfer code `TRF-0012` / `12`, or a product code / name on any line), one transfer | `GET /api/transfers`, `GET /api/transfers/:id` | anyone logged in | anyone logged in |
 | Short lines waiting for a decision | `GET /api/transfers/shortages` | Admin | Admin |
 
 - Users have no location. The admin acts for Warehouses A and B, and the cashier acts for Shop C.
@@ -180,6 +180,11 @@ sequenceDiagram
   A->>T: POST /transfers/lines/12/resolve LOSS
   T->>S: move −3 IN_TRANSIT (TRANSFER_LOSS)
 ```
+
+### List search (2026-12-07)
+`search` matches the transfer id (written `TRF-0012`, `trf12` or `12`) or, through `EXISTS (SELECT 1 FROM transfer_lines … JOIN products …)`, a product code, Khmer name or English name on any of its lines.
+`EXISTS` keeps every line of a matching transfer in the result; a join filter would drop the non-matching lines.
+`%` and `_` are escaped. Covered by "searches by product code or name and by transfer code" in `test/transfers.e2e-spec.ts`.
 
 ## Why this way
 - **One row per transfer, not a requests table:** request, shipment and receipt are one story. Each line keeps `qty_requested`, `qty_sent` and `qty_received` side by side, which makes "requested vs. sent vs. received" reports easy.

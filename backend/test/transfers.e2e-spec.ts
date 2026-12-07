@@ -530,6 +530,38 @@ describe('Transfers (e2e)', () => {
       expect(Number(row!.left)).toBe(0);
     });
 
+    it('searches by product code or name and by transfer code', async () => {
+      const list = async (search: string) =>
+        (
+          (await http()
+            .get('/api/transfers')
+            .query({ search, limit: 100 })
+            .set('Cookie', admin)
+            .expect(200)) as { body: { items: TransferBody[] } }
+        ).body.items;
+
+      const byProduct = await list(`TRF-${run}-two`);
+      expect(byProduct.length).toBeGreaterThan(0);
+      for (const transfer of byProduct)
+        expect(transfer.lines.map((l) => l.productId)).toContain(p2);
+      // A matching transfer comes back with all its lines, not only the matching one.
+      expect(
+        byProduct.some((t) => t.lines.some((l) => l.productId === p1)),
+      ).toBe(true);
+      // Names aren't unique across test runs, so earlier runs' transfers may match too.
+      expect((await list('ផ្ទេរ two')).map((t) => t.id)).toEqual(
+        expect.arrayContaining(byProduct.map((t) => t.id)),
+      );
+
+      const id = byProduct[0]!.id;
+      expect(
+        (await list(`TRF-${id.padStart(4, '0')}`)).map((t) => t.id),
+      ).toContain(id);
+      expect((await list(`trf${id}`)).map((t) => t.id)).toContain(id);
+      expect((await list(id)).map((t) => t.id)).toContain(id);
+      expect(await list(`no-such-product-${run}`)).toEqual([]);
+    });
+
     it('lists by status and location', async () => {
       const { body } = (await http()
         .get('/api/transfers')
