@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseButton from '@/components/base/BaseButton.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import TransferStatusBadge from '@/components/transfers/TransferStatusBadge.vue'
@@ -12,7 +13,12 @@ import { formatQuantity } from '@/utils/quantity'
 
 /** Read-only view of one transfer: who did each step, and requested / sent / received per line. */
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ transfer: Transfer | null }>()
+const props = defineProps<{
+  transfer: Transfer | null
+  /** Admin only: show Return to sender / Write off on short lines still waiting for a decision. */
+  canResolve?: boolean
+}>()
+const emit = defineEmits<{ resolve: [line: TransferLine, resolution: 'LOSS' | 'RETURNED'] }>()
 
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -54,9 +60,11 @@ const steps = computed(() => {
     :title="t('transfers.detail.title', { id: transfer?.id ?? '' })"
     size="lg"
   >
+    <template v-if="transfer" #title-extra>
+      <TransferStatusBadge :status="transfer.status" />
+    </template>
     <div v-if="transfer" class="space-y-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <TransferStatusBadge :status="transfer.status" />
+      <div>
         <span class="font-medium text-slate-800">
           {{
             t('transfers.routeLabel', {
@@ -94,10 +102,24 @@ const steps = computed(() => {
             <p v-if="row.resolution" class="text-xs font-medium text-slate-700">
               {{ t(`transfers.resolutions.${row.resolution}`) }}
             </p>
+            <div
+              v-if="canResolve && row.resolution === 'PENDING'"
+              class="mt-2 flex flex-wrap gap-2"
+            >
+              <BaseButton size="sm" variant="secondary" @click="emit('resolve', row, 'RETURNED')">
+                {{ t('transfers.actions.returned') }}
+              </BaseButton>
+              <BaseButton size="sm" variant="danger" @click="emit('resolve', row, 'LOSS')">
+                {{ t('transfers.actions.loss') }}
+              </BaseButton>
+            </div>
           </template>
           <template v-else>–</template>
         </template>
       </BaseTable>
     </div>
+    <template v-if="$slots.actions" #footer>
+      <slot name="actions" />
+    </template>
   </BaseModal>
 </template>

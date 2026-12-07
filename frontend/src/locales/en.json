@@ -233,12 +233,6 @@
     "description": "Request stock from the warehouse before it moves, send it, and confirm what arrived.",
     "requestStock": "Request stock",
     "sendDirect": "Send without request",
-    "tabs": {
-      "open": "Open requests",
-      "inTransit": "In transit",
-      "shortages": "Shortages",
-      "history": "History"
-    },
     "columns": {
       "id": "No.",
       "route": "Route",
@@ -255,7 +249,9 @@
       "note": "Note",
       "resolution": "Decision",
       "available": "Available",
-      "quantity": "Quantity"
+      "quantity": "Quantity",
+      "code": "Code",
+      "date": "Date"
     },
     "status": {
       "REQUESTED": "Requested",
@@ -332,9 +328,6 @@
       "invalid": "Some details are not valid. Check the form."
     },
     "empty": {
-      "open": "No open requests.",
-      "inTransit": "Nothing in transit.",
-      "shortages": "No shortages waiting.",
       "history": "No transfers yet."
     },
     "create": {
@@ -364,7 +357,24 @@
       "overAvailable": "{location} has only {available} available.",
       "noLines": "Add at least one product.",
       "submitRequest": "Send request",
-      "submitSend": "Send now"
+      "submitSend": "Send now",
+      "route": "Route",
+      "routeOption": "From: {from} → To: {to}",
+      "productsAt": "Products at {location}",
+      "availableHint": "stock shown is what can still be transferred",
+      "confirmRequestTitle": "Send this request?",
+      "confirmSendTitle": "Send this stock now?",
+      "confirmRequestBody": "These amounts will be held at {from} until they are sent or you cancel the request.",
+      "confirmSendBody": "The stock leaves {from} now and stays in transit until {to} confirms what arrived."
+    },
+    "list": {
+      "total": "{count} transfer | {count} transfers",
+      "allRoutes": "All routes",
+      "allStatuses": "All statuses",
+      "search": "Search transfers",
+      "searchPlaceholder": "Search by transfer code or product…",
+      "emptyFiltered": "No transfers match these filters.",
+      "open": "Open transfer {code}"
     }
   }
 }

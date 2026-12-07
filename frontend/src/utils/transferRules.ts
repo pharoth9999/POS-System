@@ -1,4 +1,5 @@
-import type { LocationCode, Role, Transfer, TransferStatus } from '@/types'
+import type { LocationCode, QuantityString, Role, Transfer, TransferStatus } from '@/types'
+import { sumQuantities } from '@/utils/quantity'
 
 /**
  * Transfer rules shared by the screens. The backend checks the same rules (400 / 403 / 409);
@@ -42,4 +43,33 @@ export function canDo(role: Role, action: TransferAction, transfer: Transfer): b
     transfer.fromLocation.code === CASHIER_ROUTE.from &&
     transfer.toLocation.code === CASHIER_ROUTE.to
   )
+}
+
+/**
+ * The code shown for a transfer: its id, zero-padded ("TRF-0012"). Transfers have no code
+ * column; the list search accepts this, "TRF12" or the bare id.
+ */
+export function transferCode(id: string): string {
+  return `TRF-${id.padStart(4, '0')}`
+}
+
+/** Line totals for the list: sent (or requested, before sending), received and short. */
+export function transferTotals(transfer: Pick<Transfer, 'lines'>): {
+  sent: QuantityString
+  received: QuantityString | null
+  short: QuantityString
+} {
+  const lines = transfer.lines
+  const received = lines.every((line) => line.qtyReceived !== null)
+  return {
+    sent: sumQuantities(lines.map((line) => line.qtySent ?? line.qtyRequested ?? '0')),
+    received:
+      received && lines.length ? sumQuantities(lines.map((line) => line.qtyReceived!)) : null,
+    short: sumQuantities(lines.map((line) => line.qtyShort ?? '0')),
+  }
+}
+
+/** A → B and B → C get different route pill colours. */
+export function isWarehouseRoute(transfer: Transfer): boolean {
+  return transfer.toLocation.code === 'WH_B'
 }

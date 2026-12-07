@@ -76,7 +76,9 @@ describe('ReceiveTransferModal', () => {
     expect(wrapper.text()).toContain('Choose why it is short.')
     expect(transferService.receive).not.toHaveBeenCalled()
 
-    await wrapper.get('select').setValue('DAMAGED')
+    // The reason is the shared BaseSelect dropdown.
+    await wrapper.get('button[role="combobox"]').trigger('click')
+    await wrapper.get('[role="option"][data-value="DAMAGED"]').trigger('click')
     await submit(wrapper)
     expect(wrapper.text()).toContain('Say what happened for this reason.')
     expect(transferService.receive).not.toHaveBeenCalled()

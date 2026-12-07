@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseModal from '@/components/base/BaseModal.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -65,6 +67,11 @@ const formError = ref('')
 let loadSequence = 0
 
 const routes = computed(() => routesFor(role.value, mode.value))
+/** BaseSelect works with strings; the route is its index in `routes`. */
+const routeValue = computed({
+  get: () => String(routeIndex.value),
+  set: (value: string) => (routeIndex.value = Number(value)),
+})
 const byCode = computed(() => new Map(locations.value.map((l) => [l.code, l])))
 const from = computed(() => byCode.value.get(routes.value[routeIndex.value]?.from ?? 'WH_A'))
 const to = computed(() => byCode.value.get(routes.value[routeIndex.value]?.to ?? 'WH_B'))
@@ -188,7 +195,10 @@ function remove(productId: string) {
   lines.value = lines.value.filter((line) => line.level.productId !== productId)
 }
 
-async function submit() {
+const confirmOpen = ref(false)
+
+/** Checks the form, then asks for confirmation; nothing is sent until the user confirms. */
+function submit() {
   showErrors.value = true
   formError.value = ''
   if (!from.value || !to.value) return
@@ -197,7 +207,11 @@ async function submit() {
     return
   }
   if (lines.value.some((line) => lineError(line))) return
+  confirmOpen.value = true
+}
 
+async function send() {
+  if (!from.value || !to.value || saving.value) return
   saving.value = true
   try {
     const body = {
@@ -216,7 +230,7 @@ async function submit() {
     )
     await router.push({
       ...listRoute.value,
-      query: { tab: mode.value === 'request' ? 'open' : 'inTransit' },
+      query: { status: mode.value === 'request' ? 'REQUESTED' : 'IN_TRANSIT' },
     })
   } catch (error: unknown) {
     const apiError = toApiError(error)
@@ -228,6 +242,7 @@ async function submit() {
     else formError.value = t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
   } finally {
     saving.value = false
+    confirmOpen.value = false
   }
 }
 </script>
@@ -250,25 +265,18 @@ async function submit() {
         </h1>
       </div>
 
+      <!-- Where the products below come from; follows the route chosen on the right. -->
+      <p v-if="from" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+        <BaseIcon name="stock" class="size-4 text-slate-400" />
+        <i18n-t keypath="transfers.create.productsAt" tag="span">
+          <template #location>
+            <strong class="font-semibold text-slate-900">{{ from.name }}</strong>
+          </template>
+        </i18n-t>
+        <span class="text-slate-400">· {{ t('transfers.create.availableHint') }}</span>
+      </p>
+
       <div class="flex flex-wrap items-center gap-3">
-        <div class="flex flex-wrap gap-2" role="tablist" :aria-label="t('transfers.create.from')">
-          <button
-            v-for="(option, index) in routes"
-            :key="option.from"
-            type="button"
-            role="tab"
-            :aria-selected="routeIndex === index"
-            class="min-h-11 min-w-36 rounded-lg border px-4 text-left text-sm font-medium transition-colors"
-            :class="
-              routeIndex === index
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            "
-            @click="routeIndex = index"
-          >
-            {{ byCode.get(option.from)?.name ?? option.from }}
-          </button>
-        </div>
         <label class="relative block min-w-56 flex-1">
           <span class="sr-only">{{ t('transfers.create.searchPlaceholder') }}</span>
           <span
@@ -382,7 +390,26 @@ async function submit() {
     <aside
       class="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
     >
-      <div class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm">
+      <!-- The route: a dropdown when there's a choice (admin), plain text otherwise (cashier). -->
+      <BaseSelect
+        v-if="routes.length > 1"
+        v-model="routeValue"
+        :label="t('transfers.create.route')"
+        hide-label
+      >
+        <option v-for="(option, index) in routes" :key="option.from" :value="String(index)">
+          {{
+            t('transfers.create.routeOption', {
+              from: byCode.get(option.from)?.name ?? option.from,
+              to: byCode.get(option.to)?.name ?? option.to,
+            })
+          }}
+        </option>
+      </BaseSelect>
+      <div
+        v-else
+        class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm"
+      >
         <span class="text-slate-500">{{ t('transfers.create.from') }}</span>
         <span class="font-medium text-slate-900">{{ from?.name }}</span>
         <span class="text-slate-400" aria-hidden="true">→</span>
@@ -405,7 +432,8 @@ async function submit() {
           class="!text-red-600"
           @click="lines = []"
         >
-          × {{ t('transfers.create.clearAll') }}
+          <BaseIcon name="x-mark" class="size-4" />
+          {{ t('transfers.create.clearAll') }}
         </BaseButton>
       </div>
 
@@ -480,11 +508,11 @@ async function submit() {
           </div>
           <button
             type="button"
-            class="grid size-11 shrink-0 place-items-center rounded-lg text-xl text-red-600 hover:bg-red-50"
+            class="grid size-11 shrink-0 place-items-center rounded-lg text-red-600 hover:bg-red-50"
             :aria-label="t('transfers.create.remove', { name: line.level.product.nameKm })"
             @click="remove(line.level.productId)"
           >
-            ×
+            <BaseIcon name="x-mark" class="size-5" />
           </button>
         </li>
       </ul>
@@ -523,5 +551,71 @@ async function submit() {
         </BaseButton>
       </div>
     </aside>
+
+    <BaseModal
+      v-model:open="confirmOpen"
+      :title="
+        t(
+          mode === 'request'
+            ? 'transfers.create.confirmRequestTitle'
+            : 'transfers.create.confirmSendTitle',
+        )
+      "
+      :close-on-backdrop="!saving"
+    >
+      <div class="space-y-4">
+        <p class="font-semibold text-slate-900">
+          {{ t('transfers.routeLabel', { from: from?.name ?? '', to: to?.name ?? '' }) }}
+        </p>
+        <ul class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+          <li
+            v-for="line in lines"
+            :key="line.level.productId"
+            class="flex items-center justify-between gap-3 px-4 py-2.5"
+          >
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-slate-800">{{
+                line.level.product.nameKm
+              }}</span>
+              <span class="text-xs text-slate-500">{{ line.level.product.code }}</span>
+            </span>
+            <span class="shrink-0 font-semibold tabular-nums text-slate-900"
+              >× {{ formatQuantity(line.quantity.trim()) }}</span
+            >
+          </li>
+        </ul>
+        <p class="text-sm text-slate-700">
+          {{
+            t('transfers.create.summary', {
+              lines: lines.length,
+              units: formatQuantity(totalUnits),
+            })
+          }}
+        </p>
+        <p v-if="note.trim()" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          {{ note.trim() }}
+        </p>
+        <p class="text-sm leading-relaxed text-slate-600">
+          {{
+            t(
+              mode === 'request'
+                ? 'transfers.create.confirmRequestBody'
+                : 'transfers.create.confirmSendBody',
+              { from: from?.name ?? '', to: to?.name ?? '' },
+            )
+          }}
+        </p>
+      </div>
+      <template #footer>
+        <BaseButton variant="secondary" :disabled="saving" @click="confirmOpen = false">
+          {{ t('transfers.confirm.back') }}
+        </BaseButton>
+        <BaseButton :loading="saving" @click="send">
+          {{
+            t(mode === 'request' ? 'transfers.create.submitRequest' : 'transfers.create.submitSend')
+          }}
+        </BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
