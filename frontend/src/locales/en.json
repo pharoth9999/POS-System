@@ -145,6 +145,33 @@
       "edit": "Edit unit"
     }
   },
+  "products": {
+    "add": "Add product",
+    "edit": "Edit product",
+    "sku": "SKU",
+    "name": "Name",
+    "category": "Category",
+    "unit": "Unit",
+    "cost": "Cost",
+    "sellPrice": "Sell price",
+    "costUsd": "Cost (USD)",
+    "sellPriceUsd": "Sell price (USD)",
+    "search": "Search by SKU or name",
+    "categoryFilter": "Filter by category",
+    "allCategories": "All categories",
+    "chooseCategory": "Select a category",
+    "chooseUnit": "Select a unit",
+    "inactiveOption": "{name} (inactive)",
+    "empty": "No products found.",
+    "catalogRequired": "An active category and unit are required to add a product.",
+    "catalogLoadError": "Could not load categories and units.",
+    "created": "Product added.",
+    "updated": "Product updated.",
+    "deactivated": "Product deactivated.",
+    "invalid": "Check the product details and make sure any new category or unit is active.",
+    "notFound": "This product could not be found.",
+    "duplicateSku": "This SKU is already in use."
+  },
   "common": {
     "loading": "Loading…",
     "noData": "No data",

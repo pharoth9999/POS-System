@@ -38,7 +38,7 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays), `PagePlaceholder`, `ReceiptPrint`.
+- UI: `BaseButton`, `BaseInput`, `BaseSelect`, `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays), `PagePlaceholder`, `ReceiptPrint`.
   Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
   add new icons to `components/base/icons.ts`). Don't use `<img>` for icons.
   Don't style a raw `<button>` or `<table>` when a Base component exists.
