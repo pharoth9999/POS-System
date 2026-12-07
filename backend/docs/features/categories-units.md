@@ -8,11 +8,12 @@ An administrator can add new categories and units at any time. Both administrato
 
 | Method | Path under `/api` | Body or query | Success |
 | --- | --- | --- | --- |
-| GET | `/categories`, `/units` | Optional `page`, `limit`, `search` across both names | 200 with `items` and `meta` |
+| GET | `/categories`, `/units` | Optional `page`, `limit`, `search` across both names, `isActive` (`true` / `false`, left out = both; anything else 400) | 200 with `items` (each with `productCount`) and `meta` |
 | POST | `/categories` | Required `nameKm`, optional `nameEn` | 201 with created category |
 | POST | `/units` | Required `nameKm` and `abbreviation`, optional `nameEn` | 201 with created unit |
 | PATCH | `/categories/:id`, `/units/:id` | One or more editable fields from the corresponding POST body | 200 with updated entry |
 | PATCH | `/categories/:id/active`, `/units/:id/active` | `{"isActive": false}` to deactivate or `true` to reactivate | 200 with updated entry |
+| DELETE | `/categories/:id`, `/units/:id` | ADMIN. Only an entry no product uses | 204; 409 `This unit is used by 12 products. Deactivate it instead.`; 404 unknown |
 
 Khmer and English names each have their own unique constraint per table. Names are trimmed on input and compared using PostgreSQL’s case-sensitive equality. Deactivated names stay reserved. Lists include active and inactive entries, sorted by Khmer name, so an administrator can find and reactivate an entry. Existing product references continue to point to the same ID.
 
@@ -55,3 +56,29 @@ The seed includes the supplied Khmer entries for rice cookers, fans, locks and e
 2. Import [the collection](./categories-units.postman_collection.json). Set local values for `adminUsername` and `adminPassword`.
 3. Run the collection in order with Postman's cookie jar enabled. Each run creates and deactivates one test entry per table. Use a development database.
 4. To check permissions manually, sign in as a cashier, list either collection and try creating an entry. Expect 200 for the list and 403 for the write. Automated tests cover all six write routes in `test/app.e2e-spec.ts`.
+
+## Status filter (2026-12-07)
+`CatalogQueryDto` (`common/dto/catalog-query.dto.ts`) adds `isActive` to the list query, and `CatalogService.findAll` adds it to every `where` branch (both name searches), so paging and totals count only matching rows.
+The value goes through `@BooleanQuery()` (`common/decorators/boolean-query.decorator.ts`). Query values are strings, and implicit conversion would read `"false"` as `true`, so the decorator maps `"true"` / `"false"` itself and rejects anything else.
+The product list's `isActive` uses the same decorator. Covered by the catalog cases in `test/app.e2e-spec.ts`.
+
+## Delete (2026-12-07)
+**What counts as "in use":** in this schema only `products` references categories (`category_id`) and units (`unit_id`). There are no child categories, variants or unit conversions. Deactivated products count too, because old sales still point at them.
+
+**Check on the backend,** in `CatalogService.remove(id)`, in one transaction:
+```sql
+SELECT ... FROM "units" WHERE "id" = $1 FOR UPDATE                     -- 404 if missing
+SELECT "unit_id"::text AS id, count(*)::int FROM "products" WHERE "unit_id" = ANY($1) GROUP BY 1
+DELETE FROM "units" WHERE "id" = $1                                     -- only when the count is 0
+```
+- **In use:** 409 `This unit is used by 12 products. Deactivate it instead.` ("1 product" in the singular, "category" for categories).
+- **The lock:** a product being added with this unit must take a key lock on the same row, so the count can't go stale before the delete. The foreign key stays as a last safety net and gives the same 409 without a count.
+- **Configuration:** each subclass passes its label and column: `{ label: 'unit', productColumn: 'unit_id' }`.
+
+**In the list:** every row has `productCount` (one grouped `count(*)` query for the page; `CategoryListItemDto` / `UnitListItemDto` in Swagger), so the client knows up front whether Delete is possible.
+
+**Tests,** in `test/app.e2e-spec.ts`, for both catalogs:
+- cashier 403;
+- in use: 409 with "used by 1 product", and still listed with `productCount` 1;
+- unused: `productCount` 0, delete 204, again 404;
+- bad id 400.

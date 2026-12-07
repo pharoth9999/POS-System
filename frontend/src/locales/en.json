@@ -143,7 +143,19 @@
     "units": {
       "add": "Add unit",
       "edit": "Edit unit"
-    }
+    },
+    "count": "{count} item | {count} items",
+    "statusAll": "All statuses",
+    "searchPlaceholder": "Search by name…",
+    "emptyFiltered": "Nothing matches these filters.",
+    "delete": "Delete",
+    "confirmDelete": "Delete {name}? This can't be undone.",
+    "deleted": "Deleted successfully.",
+    "inUse": "{name} is used by products, so it can't be deleted. Deactivate it instead: it stays on existing products but can't be chosen for new ones.",
+    "deactivateInstead": "Deactivate instead",
+    "actionsFor": "Actions for {name}",
+    "usedBy": "Used by {count} product | Used by {count} products",
+    "deleteBlocked": "Used by {count} product. Deactivate it instead. | Used by {count} products. Deactivate it instead."
   },
   "products": {
     "add": "Add product",
@@ -183,7 +195,11 @@
     "retry": "Retry",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {page} of {total}"
+    "pageOf": "Page {page} of {total}",
+    "showing": "Showing {from}–{to} of {total}",
+    "perPage": "Per page",
+    "pagination": "Pagination",
+    "goToPage": "Page {page}"
   },
   "validation": {
     "required": "This field is required.",

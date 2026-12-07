@@ -11,8 +11,10 @@ withDefaults(
     loading?: boolean
     emptyText?: string
     maxHeight?: string
+    /** No border or rounding: the table fills a card that already has them. */
+    flush?: boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined },
+  { loading: false, emptyText: '', maxHeight: undefined, flush: false },
 )
 
 defineSlots<
@@ -32,20 +34,29 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
 
 <template>
   <div
-    class="rounded-xl border border-slate-200 bg-white"
-    :class="maxHeight ? 'overflow-auto overscroll-contain' : 'overflow-x-auto'"
+    class="bg-white"
+    :class="[
+      flush ? '' : 'rounded-xl border border-slate-200',
+      maxHeight ? 'overflow-auto overscroll-contain' : 'overflow-x-auto',
+    ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
     <table class="w-full text-sm" :aria-busy="loading">
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
-      <thead class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]">
+      <thead
+        class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"
+      >
         <tr>
           <th
             v-for="column in columns"
             :key="column.key"
             scope="col"
             class="px-4 py-3 font-medium"
-            :class="[ALIGN[column.headerAlign ?? column.align ?? 'left'], column.headerClass, column.class]"
+            :class="[
+              ALIGN[column.headerAlign ?? column.align ?? 'left'],
+              column.headerClass,
+              column.class,
+            ]"
           >
             <slot :name="`header-${column.key}`">{{ column.label }}</slot>
           </th>

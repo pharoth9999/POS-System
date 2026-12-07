@@ -38,6 +38,12 @@ export interface Paginated<T> {
   meta: PaginationMeta
 }
 
+/** backend: common/dto/catalog-query.dto.ts (CatalogQueryDto), for categories and units */
+export interface CatalogQuery extends PaginationQuery {
+  /** true = active only, false = inactive only, left out = both. */
+  isActive?: boolean
+}
+
 /** backend: common/filters/all-exceptions.filter.ts (ErrorBody) */
 export interface ApiErrorBody {
   statusCode: number

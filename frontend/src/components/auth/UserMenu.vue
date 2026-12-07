@@ -51,10 +51,13 @@ function requestLogout() {
     </RouterLink>
     <button
       type="button"
-      class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium cursor-pointer hover:bg-red-50"
+      class="group flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:bg-red-50 focus-visible:text-red-600"
       @click="requestLogout"
     >
-      <BaseIcon name="logout" class="size-5 text-ink" />
+      <BaseIcon
+        name="logout"
+        class="size-5 text-ink transition-colors group-hover:text-red-600 group-focus-visible:text-red-600"
+      />
       {{ t('auth.logout') }}
     </button>
   </div>

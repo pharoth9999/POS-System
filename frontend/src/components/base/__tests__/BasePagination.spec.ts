@@ -1,0 +1,66 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import BasePagination from '@/components/base/BasePagination.vue'
+import { i18n } from '@/locales'
+
+function mountPager(props: { page: number; totalPages: number; total: number; limit: number }) {
+  i18n.global.locale.value = 'en'
+  return mount(BasePagination, { props, global: { plugins: [i18n], stubs: { teleport: true } } })
+}
+
+describe('BasePagination', () => {
+  it('shows the range, numbered pages with gaps, and marks the current page', () => {
+    const wrapper = mountPager({ page: 1, totalPages: 42, total: 248, limit: 6 })
+    expect(wrapper.text()).toContain('Showing 1–6 of 248')
+    const pages = wrapper.findAll('nav button').map((b) => b.text())
+    expect(pages).toEqual(['‹ Previous', '1', '2', '3', '42', 'Next ›'])
+    expect(wrapper.text()).toContain('…')
+    expect(wrapper.get('[aria-current="page"]').text()).toBe('1')
+    expect(wrapper.get('nav button').attributes('disabled')).toBeDefined()
+  })
+
+  it('shows the last partial page and an empty list correctly', () => {
+    expect(mountPager({ page: 3, totalPages: 3, total: 45, limit: 20 }).text()).toContain(
+      'Showing 41–45 of 45',
+    )
+    expect(mountPager({ page: 1, totalPages: 1, total: 0, limit: 20 }).text()).toContain(
+      'Showing 0–0 of 0',
+    )
+  })
+
+  it('emits page and page-size changes', async () => {
+    const wrapper = mountPager({ page: 2, totalPages: 5, total: 100, limit: 20 })
+    await wrapper.get('[aria-label="Page 4"]').trigger('click')
+    await wrapper.findAll('nav button').at(-1)!.trigger('click')
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.get('[role="option"][data-value="50"]').trigger('click')
+    expect(wrapper.emitted('update:page')).toEqual([[4], [3]])
+    expect(wrapper.emitted('update:limit')).toEqual([[50]])
+  })
+
+  it('uses the BaseSelect dropdown for the page size, opening upwards', async () => {
+    const wrapper = mountPager({ page: 1, totalPages: 3, total: 50, limit: 20 })
+    const trigger = wrapper.get('[role="combobox"]')
+    expect(trigger.text()).toBe('20')
+    expect(
+      trigger.attributes('aria-label') ??
+        wrapper.get(`label[for="${trigger.attributes('id')}"]`).text(),
+    ).toBe('Per page')
+    await trigger.trigger('click')
+    expect(wrapper.findAll('[role="option"]').map((o) => o.text())).toEqual([
+      '10',
+      '20',
+      '50',
+      '100',
+    ])
+    const style = wrapper.get('[role="listbox"]').attributes('style') ?? ''
+    expect(style).toContain('bottom:')
+    expect(style).not.toContain('top:')
+    // Compact rows, and exactly as wide as the box (no minimum width).
+    expect(wrapper.get('[role="option"]').classes()).toEqual(
+      expect.arrayContaining(['min-h-9', 'text-sm']),
+    )
+    expect(wrapper.get('[role="listbox"]').classes()).not.toContain('min-w-44')
+  })
+})

@@ -2,10 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BasePagination from '@/components/base/BasePagination.vue'
+import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
@@ -17,18 +21,25 @@ import type { Category, TableColumn, Unit } from '@/types'
 const props = defineProps<{ kind: 'categories' | 'units' }>()
 
 type Entry = Category | Unit
-type Row = Entry & { abbreviation?: string | null; actions?: never }
-type Dialog = { mode: 'create' } | { mode: 'edit' | 'status'; target: Row }
+/** productCount comes with every list row; Delete is only possible at 0. */
+type Row = Entry & { abbreviation?: string | null; productCount?: number; actions?: never }
+type Dialog = { mode: 'create' } | { mode: 'edit' | 'status' | 'delete'; target: Row }
 
 const { t } = useI18n()
 const toast = useToast()
-const pager = usePagination()
+const pager = usePagination({ limit: 10 })
 const isUnit = computed(() => props.kind === 'units')
 const service = computed(() => (isUnit.value ? unitService : categoryService))
 const nameLimit = computed(() => (isUnit.value ? 50 : 100))
 
 const rows = ref<Row[]>([])
 const search = ref('')
+/** '' = all statuses. Filtered by the backend (isActive), so paging stays correct. */
+const status = ref<'' | 'active' | 'inactive'>('')
+const query = computed(() => ({
+  ...pager.query.value,
+  ...(status.value ? { isActive: status.value === 'active' } : {}),
+}))
 const loading = ref(false)
 const saving = ref(false)
 const listError = ref('')
@@ -47,6 +58,9 @@ const columns = computed<TableColumn<Row>[]>(() => [
 
 const formOpen = computed(() => dialog.value?.mode === 'create' || dialog.value?.mode === 'edit')
 const statusTarget = computed(() => (dialog.value?.mode === 'status' ? dialog.value.target : null))
+const deleteTarget = computed(() => (dialog.value?.mode === 'delete' ? dialog.value.target : null))
+/** Set when the API refused the delete because products use the entry (409). */
+const deleteBlocked = ref(false)
 const editTarget = computed(() => (dialog.value?.mode === 'edit' ? dialog.value.target : null))
 
 function errorKey(error: unknown) {
@@ -62,7 +76,7 @@ async function load() {
   loading.value = true
   listError.value = ''
   try {
-    const result = await service.value.list(pager.query.value)
+    const result = await service.value.list(query.value)
     if (current !== request) return
     pager.setMeta(result.meta)
     if (pager.page.value > pager.totalPages.value) {
@@ -87,7 +101,8 @@ watch(search, (value, _, onCleanup) => {
   }, 250)
   onCleanup(() => clearTimeout(timer))
 })
-watch(pager.query, () => void load(), { immediate: true })
+watch(status, pager.resetToFirstPage, { flush: 'sync' })
+watch(query, () => void load(), { immediate: true })
 
 function openForm(target?: Row) {
   form.value = {
@@ -150,6 +165,61 @@ async function save() {
   )
 }
 
+function actionItems(row: Row): ActionMenuItem[] {
+  return [
+    { key: 'edit', label: t('catalog.edit') },
+    row.isActive
+      ? { key: 'status', label: t('catalog.deactivate'), tone: 'danger' }
+      : { key: 'status', label: t('catalog.activate'), tone: 'success' },
+    deleteItem(row),
+  ]
+}
+
+/** Delete is offered only for an entry no product uses; otherwise it's disabled and says why. */
+function deleteItem(row: Row): ActionMenuItem {
+  const count = row.productCount ?? 0
+  if (count === 0) return { key: 'delete', label: t('catalog.delete'), tone: 'danger' }
+  return {
+    key: 'delete',
+    label: t('catalog.delete'),
+    disabled: true,
+    hint: t('catalog.usedBy', { count }, count),
+    title: t('catalog.deleteBlocked', { count }, count),
+  }
+}
+
+function onAction(row: Row, key: string) {
+  if (key === 'edit') openForm(row)
+  else if (key === 'status') dialog.value = { mode: 'status', target: row }
+  else if (key === 'delete') askDelete(row)
+}
+
+function askDelete(target: Row) {
+  deleteBlocked.value = false
+  dialog.value = { mode: 'delete', target }
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target || saving.value) return
+  saving.value = true
+  try {
+    await service.value.remove(target.id)
+    dialog.value = null
+    toast.success(t('catalog.deleted'))
+    await load()
+  } catch (error: unknown) {
+    // Put in use since the list loaded: explain, offer to deactivate instead, and reload
+    // so the menu shows the current count.
+    if (toApiError(error).status === 409) {
+      deleteBlocked.value = true
+      void load()
+    } else toast.error(t(errorKey(error)))
+  } finally {
+    saving.value = false
+  }
+}
+
 async function confirmStatus() {
   const target = statusTarget.value
   if (!target) return
@@ -162,7 +232,7 @@ async function confirmStatus() {
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold text-slate-900">{{ t(`nav.${kind}`) }}</h1>
       <BaseButton :disabled="saving" @click="openForm()">
         <BaseIcon name="add" class="size-4" />
@@ -170,64 +240,82 @@ async function confirmStatus() {
       </BaseButton>
     </div>
 
-    <BaseInput
-      v-model="search"
-      type="search"
-      maxlength="100"
-      :label="t('catalog.search')"
-      class="max-w-sm"
-    />
-
     <div v-if="listError" role="alert" class="flex flex-wrap items-center gap-3 text-red-700">
       {{ t(listError) }}
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id">
-      <template #cell-nameEn="{ row }">{{ row.nameEn ?? '—' }}</template>
-      <template #cell-abbreviation="{ row }">{{ row.abbreviation ?? '—' }}</template>
-      <template #cell-isActive="{ row }">
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <span
-          class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
-          :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'"
+          class="inline-flex min-h-8 items-center rounded-full bg-brand-50 px-4 text-sm font-medium text-brand-700"
         >
-          {{ t(row.isActive ? 'catalog.active' : 'catalog.inactive') }}
+          {{ t(`nav.${kind}`) }} • {{ t('catalog.count', pager.total.value) }}
         </span>
-      </template>
-      <template #cell-actions="{ row }">
-        <div class="flex flex-wrap justify-end gap-1">
-          <BaseButton variant="ghost" :disabled="saving" @click="openForm(row)">
-            {{ t('catalog.edit') }}
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            :disabled="saving"
-            @click="dialog = { mode: 'status', target: row }"
-          >
-            {{ t(row.isActive ? 'catalog.deactivate' : 'catalog.activate') }}
-          </BaseButton>
-        </div>
-      </template>
-    </BaseTable>
+        <div class="hidden flex-1 sm:block" />
+        <BaseSearchInput
+          v-model="search"
+          :label="t('catalog.search')"
+          :placeholder="t('catalog.searchPlaceholder')"
+          class="w-full sm:w-80"
+        />
+        <BaseSelect
+          v-model="status"
+          :label="t('catalog.status')"
+          hide-label
+          class="!text-sm sm:!w-48"
+        >
+          <option value="">{{ t('catalog.statusAll') }}</option>
+          <option value="active">{{ t('catalog.active') }}</option>
+          <option value="inactive">{{ t('catalog.inactive') }}</option>
+        </BaseSelect>
+      </div>
 
-    <div v-if="pager.totalPages.value > 1" class="flex flex-wrap items-center justify-end gap-2">
-      <span class="text-sm text-slate-600">
-        {{ t('common.pageOf', { page: pager.page.value, total: pager.totalPages.value }) }}
-      </span>
-      <BaseButton
-        variant="secondary"
-        :disabled="loading || !pager.hasPrev.value"
-        @click="pager.prev"
+      <BaseTable
+        :columns="columns"
+        :rows="rows"
+        :loading="loading"
+        row-key="id"
+        flush
+        :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
-        {{ t('common.previous') }}
-      </BaseButton>
-      <BaseButton
-        variant="secondary"
-        :disabled="loading || !pager.hasNext.value"
-        @click="pager.next"
-      >
-        {{ t('common.next') }}
-      </BaseButton>
+        <template #cell-nameKm="{ row }">
+          <span class="font-semibold text-slate-900">{{ row.nameKm }}</span>
+        </template>
+        <template #cell-nameEn="{ row }">
+          <span class="text-slate-600">{{ row.nameEn ?? '—' }}</span>
+        </template>
+        <template #cell-abbreviation="{ row }">
+          <span class="text-slate-500">{{ row.abbreviation ?? '—' }}</span>
+        </template>
+        <template #cell-isActive="{ row }">
+          <span
+            class="inline-flex min-h-7 min-w-24 items-center justify-center rounded-full px-3 text-xs font-medium"
+            :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+          >
+            {{ t(row.isActive ? 'catalog.active' : 'catalog.inactive') }}
+          </span>
+        </template>
+        <template #cell-actions="{ row }">
+          <BaseActionMenu
+            :label="t('catalog.actionsFor', { name: row.nameKm })"
+            :items="actionItems(row)"
+            :disabled="saving"
+            @select="(key) => onAction(row, key)"
+          />
+        </template>
+      </BaseTable>
+
+      <BasePagination
+        class="border-t border-slate-100"
+        :page="pager.page.value"
+        :total-pages="pager.totalPages.value"
+        :total="pager.total.value"
+        :limit="pager.limit.value"
+        :disabled="loading"
+        @update:page="pager.goTo"
+        @update:limit="pager.setLimit"
+      />
     </div>
 
     <BaseModal
@@ -294,6 +382,42 @@ async function confirmStatus() {
           @click="confirmStatus"
         >
           {{ t(statusTarget?.isActive ? 'catalog.deactivate' : 'catalog.activate') }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <BaseModal
+      :open="!!deleteTarget"
+      :title="t('catalog.delete')"
+      :close-on-backdrop="false"
+      size="sm"
+      @update:open="closeDialog"
+    >
+      <p v-if="deleteBlocked" role="alert" class="leading-relaxed text-slate-700">
+        {{ t('catalog.inUse', { name: deleteTarget?.nameKm }) }}
+      </p>
+      <p v-else class="leading-relaxed">
+        {{ t('catalog.confirmDelete', { name: deleteTarget?.nameKm }) }}
+      </p>
+      <template #footer>
+        <BaseButton variant="secondary" :disabled="saving" @click="closeDialog()">{{
+          t('common.cancel')
+        }}</BaseButton>
+        <BaseButton
+          v-if="deleteBlocked && deleteTarget?.isActive"
+          variant="danger"
+          :disabled="saving"
+          @click="dialog = { mode: 'status', target: deleteTarget }"
+        >
+          {{ t('catalog.deactivateInstead') }}
+        </BaseButton>
+        <BaseButton
+          v-else-if="!deleteBlocked"
+          variant="danger"
+          :loading="saving"
+          @click="confirmDelete"
+        >
+          {{ t('catalog.delete') }}
         </BaseButton>
       </template>
     </BaseModal>
