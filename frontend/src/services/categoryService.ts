@@ -1,8 +1,9 @@
 import type {
   Category,
+  CategoryListItem,
   CreateCategoryRequest,
   Paginated,
-  PaginationQuery,
+  CatalogQuery,
   SetActiveRequest,
   UpdateCategoryRequest,
 } from '@/types'
@@ -11,8 +12,8 @@ import { api } from './api'
 
 /** backend: modules/categories/categories.controller.ts (reading: any logged-in user) */
 export const categoryService = {
-  async list(query: PaginationQuery = {}): Promise<Paginated<Category>> {
-    const { data } = await api.get<Paginated<Category>>('/categories', { params: query })
+  async list(query: CatalogQuery = {}): Promise<Paginated<CategoryListItem>> {
+    const { data } = await api.get<Paginated<CategoryListItem>>('/categories', { params: query })
     return data
   },
   async create(body: CreateCategoryRequest): Promise<Category> {
@@ -26,5 +27,9 @@ export const categoryService = {
   async setActive(id: string, body: SetActiveRequest): Promise<Category> {
     const { data } = await api.patch<Category>(`/categories/${id}/active`, body)
     return data
+  },
+  /** Unused entries only: 409 when a product uses it (deactivate it instead). */
+  async remove(id: string): Promise<void> {
+    await api.delete(`/categories/${id}`)
   },
 }

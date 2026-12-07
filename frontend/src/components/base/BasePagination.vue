@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import BaseSelect from '@/components/base/BaseSelect.vue'
+import { pageItems } from '@/utils/pagination'
+
+/**
+ * Table footer: "Showing 1–20 of 248", a page-size select, and numbered pages with "…".
+ * Works with usePagination():
+ *   <BasePagination :page="pager.page.value" :total-pages="pager.totalPages.value"
+ *     :total="pager.total.value" :limit="pager.limit.value"
+ *     @update:page="pager.goTo" @update:limit="pager.setLimit" />
+ */
+const props = withDefaults(
+  defineProps<{
+    page: number
+    totalPages: number
+    total: number
+    limit: number
+    limitOptions?: number[]
+    disabled?: boolean
+  }>(),
+  { limitOptions: () => [10, 20, 50, 100], disabled: false },
+)
+const emit = defineEmits<{ 'update:page': [page: number]; 'update:limit': [limit: number] }>()
+
+const { t } = useI18n()
+const from = computed(() => (props.total ? (props.page - 1) * props.limit + 1 : 0))
+const to = computed(() => Math.min(props.page * props.limit, props.total))
+const items = computed(() => pageItems(props.page, props.totalPages))
+const options = computed(() =>
+  props.limitOptions.includes(props.limit)
+    ? props.limitOptions
+    : [...props.limitOptions, props.limit].sort((a, b) => a - b),
+)
+
+const button =
+  'grid min-h-9 min-w-9 place-items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50'
+</script>
+
+<template>
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-500">
+    <p aria-live="polite">{{ t('common.showing', { from, to, total }) }}</p>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2">
+        <span aria-hidden="true">{{ t('common.perPage') }}</span>
+        <!-- Same dropdown as every BaseSelect; it opens upwards from the table footer. -->
+        <BaseSelect
+          :model-value="String(limit)"
+          :label="t('common.perPage')"
+          hide-label
+          placement="top"
+          size="sm"
+          :disabled="disabled"
+          class="!w-20"
+          @update:model-value="emit('update:limit', Number($event))"
+        >
+          <option v-for="option in options" :key="option" :value="String(option)">
+            {{ option }}
+          </option>
+        </BaseSelect>
+      </div>
+      <nav class="flex items-center gap-1" :aria-label="t('common.pagination')">
+        <button
+          type="button"
+          :class="button"
+          :disabled="disabled || page <= 1"
+          @click="emit('update:page', page - 1)"
+        >
+          ‹ {{ t('common.previous') }}
+        </button>
+        <template v-for="(item, index) in items" :key="`${item}-${index}`">
+          <span v-if="item === 'gap'" class="px-1" aria-hidden="true">…</span>
+          <button
+            v-else
+            type="button"
+            :class="[button, item === page && '!border-brand-600 !bg-brand-600 !text-white']"
+            :aria-current="item === page ? 'page' : undefined"
+            :aria-label="t('common.goToPage', { page: item })"
+            :disabled="disabled"
+            @click="item !== page && emit('update:page', item)"
+          >
+            {{ item }}
+          </button>
+        </template>
+        <button
+          type="button"
+          :class="button"
+          :disabled="disabled || page >= totalPages"
+          @click="emit('update:page', page + 1)"
+        >
+          {{ t('common.next') }} ›
+        </button>
+      </nav>
+    </div>
+  </div>
+</template>

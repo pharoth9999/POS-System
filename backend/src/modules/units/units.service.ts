@@ -7,6 +7,6 @@ import { Unit } from './entities/unit.entity.js';
 @Injectable()
 export class UnitsService extends CatalogService<CreateUnitDto> {
   constructor(db: DataSource) {
-    super(db, Unit);
+    super(db, Unit, { label: 'unit', productColumn: 'unit_id' });
   }
 }

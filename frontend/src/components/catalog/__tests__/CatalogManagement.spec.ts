@@ -14,6 +14,7 @@ vi.mock('@/services/categoryService', () => ({
     create: vi.fn<typeof categoryService.create>(),
     update: vi.fn<typeof categoryService.update>(),
     setActive: vi.fn<typeof categoryService.setActive>(),
+    remove: vi.fn<typeof categoryService.remove>(),
   },
 }))
 vi.mock('@/services/unitService', () => ({
@@ -22,6 +23,7 @@ vi.mock('@/services/unitService', () => ({
     create: vi.fn<typeof unitService.create>(),
     update: vi.fn<typeof unitService.update>(),
     setActive: vi.fn<typeof unitService.setActive>(),
+    remove: vi.fn<typeof unitService.remove>(),
   },
 }))
 
@@ -32,6 +34,7 @@ const category = {
   isActive: true,
   createdAt: '2026-12-07T00:00:00Z',
   updatedAt: '2026-12-07T00:00:00Z',
+  productCount: 0,
 }
 const unit = {
   id: '2',
@@ -39,10 +42,11 @@ const unit = {
   nameEn: 'Box',
   abbreviation: null,
   isActive: false,
+  productCount: 0,
 }
 const page = <T>(...items: T[]) => ({
   items,
-  meta: { page: 1, limit: 20, total: items.length, totalPages: 1 },
+  meta: { page: 1, limit: 10, total: items.length, totalPages: 1 },
 })
 
 describe('CatalogManagement', () => {
@@ -64,6 +68,16 @@ describe('CatalogManagement', () => {
     return match
   }
 
+  /** Opens the row's ⋮ menu and clicks an item in it. */
+  async function rowAction(label: string) {
+    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+    const item = wrapper
+      .findAll('[role="menuitem"]')
+      .find((candidate) => candidate.text() === label)
+    if (!item) throw new Error(`Missing menu item: ${label}`)
+    await item.trigger('click')
+  }
+
   beforeEach(() => {
     vi.resetAllMocks()
     i18n.global.locale.value = 'en'
@@ -81,9 +95,10 @@ describe('CatalogManagement', () => {
     vi.useFakeTimers()
     await open('categories')
     expect(wrapper.text()).toContain('Drinks')
+    expect(categoryService.list).toHaveBeenCalledWith({ page: 1, limit: 10 })
     await wrapper.get('input[type="search"]').setValue('  Drink  ')
     await vi.advanceTimersByTimeAsync(250)
-    expect(categoryService.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, search: 'Drink' })
+    expect(categoryService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10, search: 'Drink' })
 
     vi.mocked(categoryService.create).mockResolvedValue(category)
     await button('Add category').trigger('click')
@@ -98,7 +113,7 @@ describe('CatalogManagement', () => {
   it('edits a legacy unit and requires confirmation for each status change', async () => {
     await open('units')
     expect(wrapper.text()).toContain('Inactive')
-    await button('Edit').trigger('click')
+    await rowAction('Edit')
     await wrapper.get('input[maxlength="16"]').setValue('box')
     const updated = { ...unit, abbreviation: 'box' }
     vi.mocked(unitService.update).mockResolvedValue(updated)
@@ -111,18 +126,18 @@ describe('CatalogManagement', () => {
       abbreviation: 'box',
     })
 
-    await button('Activate').trigger('click')
+    await rowAction('Activate')
     expect(unitService.setActive).not.toHaveBeenCalled()
     await button('Cancel', '[role="dialog"]').trigger('click')
     expect(unitService.setActive).not.toHaveBeenCalled()
-    await button('Activate').trigger('click')
+    await rowAction('Activate')
     vi.mocked(unitService.setActive).mockResolvedValue({ ...updated, isActive: true })
     vi.mocked(unitService.list).mockResolvedValue(page({ ...updated, isActive: true }))
     await button('Activate', '[role="dialog"]').trigger('click')
     await flushPromises()
     expect(unitService.setActive).toHaveBeenLastCalledWith('2', { isActive: true })
 
-    await button('Deactivate').trigger('click')
+    await rowAction('Deactivate')
     expect(unitService.setActive).toHaveBeenCalledTimes(1)
     vi.mocked(unitService.setActive).mockResolvedValue(updated)
     vi.mocked(unitService.list).mockResolvedValue(page(updated))
@@ -147,5 +162,103 @@ describe('CatalogManagement', () => {
     await flushPromises()
     expect(wrapper.get('form [role="alert"]').text()).toBe('ឈ្មោះនេះត្រូវបានប្រើរួចហើយ។')
     expect(toast.toasts.value.at(-1)?.type).toBe('error')
+  })
+
+  it('filters by status on the server and shows the count', async () => {
+    vi.mocked(categoryService.list).mockResolvedValue(page(category))
+    i18n.global.locale.value = 'en'
+    await open('categories')
+    expect(wrapper.text()).toContain('1 item')
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.get('[role="option"][data-value="inactive"]').trigger('click')
+    await flushPromises()
+    expect(categoryService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, isActive: false }),
+    )
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.get('[role="option"][data-value=""]').trigger('click')
+    await flushPromises()
+    expect(categoryService.list).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ isActive: expect.anything() }),
+    )
+  })
+
+  it('deletes an unused entry after confirmation', async () => {
+    await open('categories')
+    await rowAction('Delete')
+    expect(wrapper.get('[role="dialog"]').text()).toContain("Delete ភេសជ្ជៈ? This can't be undone.")
+    expect(categoryService.remove).not.toHaveBeenCalled()
+
+    vi.mocked(categoryService.remove).mockResolvedValue(undefined)
+    vi.mocked(categoryService.list).mockResolvedValue(page())
+    await button('Delete', '[role="dialog"]').trigger('click')
+    await flushPromises()
+    expect(categoryService.remove).toHaveBeenCalledWith('1')
+    expect(toast.toasts.value.at(-1)).toMatchObject({
+      type: 'success',
+      message: 'Deleted successfully.',
+    })
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('explains an entry in use and offers to deactivate it instead', async () => {
+    await open('categories')
+    await rowAction('Delete')
+    vi.mocked(categoryService.remove).mockRejectedValue(
+      new AxiosError('In use', undefined, undefined, undefined, {
+        status: 409,
+        headers: {},
+      } as AxiosResponse),
+    )
+    await button('Delete', '[role="dialog"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain("ភេសជ្ជៈ is used by products, so it can't be deleted.")
+    expect(dialog.findAll('button').map((b) => b.text())).not.toContain('Delete')
+
+    // The list reloads, so the menu shows the new count.
+    expect(categoryService.list).toHaveBeenCalledTimes(2)
+
+    await button('Deactivate instead', '[role="dialog"]').trigger('click')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('Deactivate ភេសជ្ជៈ?')
+    vi.mocked(categoryService.setActive).mockResolvedValue({ ...category, isActive: false })
+    await button('Deactivate', '[role="dialog"]').trigger('click')
+    await flushPromises()
+    expect(categoryService.setActive).toHaveBeenCalledWith('1', { isActive: false })
+  })
+
+  it('puts the row actions in a ⋮ menu', async () => {
+    await open('categories')
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    const trigger = wrapper.get('button[aria-label="Actions for ភេសជ្ជៈ"]')
+    await trigger.trigger('click')
+    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+      'Edit',
+      'Deactivate',
+      'Delete',
+    ])
+  })
+
+  it('disables Delete for an entry in use and says why', async () => {
+    vi.mocked(unitService.list).mockResolvedValue(page({ ...unit, productCount: 12 }))
+    await open('units')
+    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+    const item = wrapper.findAll('[role="menuitem"]').find((b) => b.text().startsWith('Delete'))!
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('Used by 12 products')
+    expect(item.attributes('title')).toBe('Used by 12 products. Deactivate it instead.')
+
+    await item.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(unitService.remove).not.toHaveBeenCalled()
+  })
+
+  it('says "1 product" in the singular', async () => {
+    vi.mocked(categoryService.list).mockResolvedValue(page({ ...category, productCount: 1 }))
+    await open('categories')
+    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+    expect(wrapper.text()).toContain('Used by 1 product')
+    expect(wrapper.text()).not.toContain('Used by 1 products')
   })
 })

@@ -18,3 +18,9 @@ export interface CreateCategoryRequest {
 
 /** backend: modules/categories/dto/category.dto.ts (UpdateCategoryDto) */
 export type UpdateCategoryRequest = Partial<CreateCategoryRequest>
+
+/** backend: modules/categories/dto/category.dto.ts (CategoryListItemDto), a row of GET /categories */
+export interface CategoryListItem extends Category {
+  /** Products (active or not) using it. Delete is only allowed at 0. */
+  productCount: number
+}

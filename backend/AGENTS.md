@@ -39,7 +39,8 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Already in `src/common/`: `@MoneyColumn()` (`{ precision: 14 }` for payment-currency amounts),
   `@QuantityColumn()` / `@RateColumn()` / `@DecimalColumn(p, s)` (`columns/`), `ParseIdPipe` (bigint route ids),
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
-  `PaginationQueryDto` + `paginate()`, filters.
+  `PaginationQueryDto` + `paginate()`, `CatalogQueryDto` (adds `isActive`), filters.
+  `@BooleanQuery()` (`decorators/`) for a `true`/`false` query param (implicit conversion would read "false" as true).
   DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
   They take decimals as strings and reject JSON numbers.
   Swagger (`decorators/api-docs.decorator.ts`): `@ApiCookieSession()` on a controller behind login,

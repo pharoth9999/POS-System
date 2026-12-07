@@ -38,11 +38,14 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseSelect`, `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays), `PagePlaceholder`, `ReceiptPrint`.
+- UI: `BaseButton`, `BaseInput`, `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder; `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays;
+  `flush`: no border, for a table inside a card), `BaseSearchInput` (search box with icon), `BaseActionMenu` (the ⋮ row-actions menu: `items` with `key`, `label`, `tone`, `disabled`; emits `select`), `PagePlaceholder`, `ReceiptPrint`.
+  Table pages follow the card layout in `CatalogManagement.vue`: toolbar (count pill, `BaseSearchInput`, filters) → `BaseTable flush` →
+  `<BasePagination>` footer (range text, page size, numbered pages; wire it to `usePagination()` `goTo` / `setLimit`).
   Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
   add new icons to `components/base/icons.ts`). Don't use `<img>` for icons.
   Don't style a raw `<button>` or `<table>` when a Base component exists.
-- Logic: `useMoney`, `usePagination`, `useToast`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
+- Logic: `useMoney`, `usePagination` (`setLimit()` resets to page 1), `useToast`, `utils/pagination.ts` `pageItems()`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`). `<TransferStatusBadge>`.
@@ -73,6 +76,8 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 **Styling**
 - Tailwind utility classes. Theme tokens (`--color-brand-*`, font) live in `@theme` in `assets/main.css`.
 - Touch targets are at least 44px (`min-h-11`): POS screens are touchscreens.
+- Clickable elements get the hand cursor from one rule in `main.css` (buttons, links, tabs, `role="option"` / `"menuitem"`, checkboxes…;
+  disabled ones get `not-allowed`). Don't add `cursor-pointer` by hand; use a semantic element or role instead of a clickable `<div>`.
 - Khmer needs room: `line-height` 1.5 or more, and never fixed heights on text containers.
 - Dates: always `formatDate()`, which shows Asia/Phnom_Penh time on any device.
 

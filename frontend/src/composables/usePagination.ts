@@ -39,6 +39,12 @@ export function usePagination(initial: { limit?: number } = {}) {
   const next = () => goTo(page.value + 1)
   const prev = () => goTo(page.value - 1)
 
+  /** A new page size: back to the first page, since the old page number means other rows. */
+  function setLimit(next: number) {
+    limit.value = next
+    page.value = 1
+  }
+
   /** Call when the search text changes. */
   function resetToFirstPage() {
     page.value = 1
@@ -59,5 +65,6 @@ export function usePagination(initial: { limit?: number } = {}) {
     next,
     prev,
     resetToFirstPage,
+    setLimit,
   }
 }

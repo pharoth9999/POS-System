@@ -16,3 +16,9 @@ export interface CreateUnitRequest {
 
 /** backend: modules/units/dto/unit.dto.ts (UpdateUnitDto) */
 export type UpdateUnitRequest = Partial<CreateUnitRequest>
+
+/** backend: modules/units/dto/unit.dto.ts (UnitListItemDto), a row of GET /units */
+export interface UnitListItem extends Unit {
+  /** Products (active or not) using it. Delete is only allowed at 0. */
+  productCount: number
+}

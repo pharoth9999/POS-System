@@ -30,4 +30,12 @@ describe('usePagination', () => {
     expect(pager.totalPages.value).toBe(1)
     expect(pager.hasNext.value).toBe(false)
   })
+
+  it('goes back to the first page when the page size changes', () => {
+    const pager = usePagination({ limit: 10 })
+    pager.setMeta({ page: 3, limit: 10, total: 100, totalPages: 10 })
+    pager.setLimit(50)
+    expect(pager.page.value).toBe(1)
+    expect(pager.query.value).toMatchObject({ page: 1, limit: 50 })
+  })
 })

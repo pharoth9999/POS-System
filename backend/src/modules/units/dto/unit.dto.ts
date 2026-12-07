@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Unit } from '../entities/unit.entity.js';
 import { CatalogText } from '../../../common/decorators/catalog-text.decorator.js';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
 
@@ -32,4 +33,14 @@ export class UpdateUnitDto {
   @Optional()
   @CatalogText(16)
   abbreviation?: string;
+}
+
+/** A row of GET /units: the unit plus how many products use it. */
+export class UnitListItemDto extends Unit {
+  @ApiProperty({
+    example: 12,
+    description:
+      'Products (active or not) using it. Delete is only allowed at 0.',
+  })
+  productCount: number;
 }

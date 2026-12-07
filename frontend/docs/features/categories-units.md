@@ -30,6 +30,21 @@ sequenceDiagram
 
 The view uses `toApiError` for invalid input (400), missing entries (404), duplicate names (409), and connection failures. It keeps the modal open when saving fails.
 
+## Table design (2026-12-07)
+Both pages follow the product-table mockup: one white card holding everything.
+- **Toolbar:** a pill with the count ("ប្រភេទ • 12 មុខ"), a search box with an icon (`BaseSearchInput`), and a status filter ("ស្ថានភាពទាំងអស់" / active / inactive). The status filter is sent to the API as `isActive`, so paging and the count stay correct.
+- **Table:** `BaseTable flush`, so there's no second border inside the card. Khmer names are in bold. Status is a pill: green for active, red for inactive. Edit and Deactivate / Activate are text buttons.
+- **Footer** (`BasePagination`): "បង្ហាញ 1–10 នៃ 45", a page-size `BaseSelect` that opens upwards (`placement="top"`, "ក្នុងមួយទំព័រ": 10 / 20 / 50 / 100; 10 per page by default; changing it goes back to page 1), and numbered pages with "…" (`utils/pagination.ts` `pageItems`: first, last, and three around the current page).
+
+## Row actions (2026-12-07)
+Each row's actions sit behind a ⋮ button (`BaseActionMenu`): Edit, Deactivate (red) or Activate (green), and Delete (red). The menu opens below the button, or above it near the bottom of the screen, and works with the keyboard (↑ ↓, Esc).
+
+## Delete (2026-12-07)
+Each list row carries `productCount` from the API, and the ⋮ menu's **Delete** depends on it:
+- **0 products:** Delete (red) asks "Delete {name}? This can't be undone." and then calls `DELETE /categories/:id` (or `/units/:id`).
+- **1 or more:** Delete is disabled, with "Used by 12 products" written under it and "Used by 12 products. Deactivate it instead." as the tooltip. It's written in the menu too, because tooltips don't show on disabled buttons in every browser. Deactivate stays as it was.
+- **Race:** if a product was added after the list loaded, the API answers 409. The dialog then explains and offers **Deactivate instead**, and the list reloads so the menu shows the new count.
+
 ## Why this way
 
 Both lists use the same table, form and confirmation behavior. The units form adds an abbreviation field and uses the unit DTO limits. This uses the live endpoints because the catalog API landed on main via PRs #16 and #23.
@@ -44,4 +59,4 @@ An existing English name or abbreviation cannot be cleared through the current A
 
 ## How to test
 
-Run `npm run check:lint`, `npm run type-check`, `npm test` and `npm run build-only` in `frontend`. Sign in as an admin and open Categories and Units from the sidebar. Search using Khmer and English names, add an entry, edit it, cancel a status change, and then confirm deactivation and reactivation. Switch the interface language and check the labels and toasts. `CatalogManagement.spec.ts` exercises these workflows with service mocks.
+Run `npm run check:lint`, `npm run type-check`, `npm test` and `npm run build-only` in `frontend`. Sign in as an admin and open Categories and Units from the sidebar. Search using Khmer and English names, add an entry, edit it, cancel a status change, and then confirm deactivation and reactivation. Switch the interface language and check the labels and toasts. `CatalogManagement.spec.ts` exercises these workflows with service mocks, including the status filter. `BasePagination.spec.ts` and `utils/__tests__/pagination.spec.ts` cover the footer.
