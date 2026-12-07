@@ -28,7 +28,7 @@ describe('ProductForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Enter a valid amount.')
+    expect(wrapper.text()).toContain('Enter an amount like 12.50.')
     expect(wrapper.emitted('save')).toBeUndefined()
   })
 
