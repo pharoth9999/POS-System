@@ -36,10 +36,11 @@ const options = computed(() =>
     : [...props.limitOptions, props.limit].sort((a, b) => a - b),
 )
 
-/** Borderless page buttons; the current page sits in a light grey box. */
+/** Borderless page buttons; the current page sits in a light blue box. */
 const button =
   'grid size-9 place-items-center rounded-lg text-sm text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:text-slate-300 disabled:hover:bg-transparent'
-const current = 'bg-slate-100 font-medium text-slate-900 ring-1 ring-inset ring-slate-200'
+const current =
+  'bg-brand-50 font-semibold text-brand-700 ring-1 ring-inset ring-brand-500/40 hover:bg-brand-100'
 </script>
 
 <template>
