@@ -277,6 +277,7 @@ async function confirmStatus() {
         :loading="loading"
         row-key="id"
         flush
+        max-height="max(18rem, calc(100dvh - 21rem))"
         :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
         <template #cell-nameKm="{ row }">
