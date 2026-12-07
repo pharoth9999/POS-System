@@ -65,6 +65,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.products' },
       },
       {
+        path: 'categories',
+        name: 'categories',
+        component: () => import('@/views/CategoriesView.vue'),
+        meta: { title: 'nav.categories' },
+      },
+      {
+        path: 'units',
+        name: 'units',
+        component: () => import('@/views/UnitsView.vue'),
+        meta: { title: 'nav.units' },
+      },
+      {
         path: 'stock',
         name: 'stock',
         component: () => import('@/views/StockView.vue'),

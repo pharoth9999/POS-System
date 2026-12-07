@@ -9,3 +9,12 @@ export interface Category {
   createdAt: IsoDateString
   updatedAt: IsoDateString
 }
+
+/** backend: modules/categories/dto/category.dto.ts (CreateCategoryDto) */
+export interface CreateCategoryRequest {
+  nameKm: string
+  nameEn?: string
+}
+
+/** backend: modules/categories/dto/category.dto.ts (UpdateCategoryDto) */
+export type UpdateCategoryRequest = Partial<CreateCategoryRequest>

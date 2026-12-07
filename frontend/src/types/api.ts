@@ -19,6 +19,11 @@ export interface PaginationQuery {
   search?: string
 }
 
+/** backend: common/dto/set-active.dto.ts */
+export interface SetActiveRequest {
+  isActive: boolean
+}
+
 /** backend: common/dto/pagination.dto.ts (PaginationMeta) */
 export interface PaginationMeta {
   page: number
