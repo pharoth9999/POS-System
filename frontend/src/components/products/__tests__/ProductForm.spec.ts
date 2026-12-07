@@ -1,10 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
 import ProductForm from '@/components/products/ProductForm.vue'
 
 describe('ProductForm', () => {
+  beforeEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
   it('shows required and money validation errors and does not submit invalid values', async () => {
     const wrapper = mount(ProductForm, {
       props: { product: null, categories: [], units: [], saving: false, error: '' },
