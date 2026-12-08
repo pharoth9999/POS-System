@@ -249,6 +249,13 @@ describe('App (e2e)', () => {
       expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
     });
 
+    it('lets the browser read a download file name', async () => {
+      const res = await http()
+        .get('/api/health')
+        .set('Origin', 'http://localhost:5173');
+      expect(res.headers['access-control-expose-headers']).toBe('Content-Disposition');
+    });
+
     it('does not allow other origins', async () => {
       const res = await http()
         .options('/api/users')

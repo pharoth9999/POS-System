@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -21,7 +21,7 @@ const mountHost = (props = {}) =>
   mount(Host, { props, global: { stubs: { teleport: true } }, attachTo: document.body })
 
 describe('BaseSelect', () => {
-  it('shows the placeholder, opens a styled list, and picks an option', async () => {
+  it('shows the placeholder in the box only, opens a styled list, and picks an option', async () => {
     const wrapper = mountHost()
     const trigger = wrapper.get('button[role="combobox"]')
     expect(trigger.text()).toBe('Choose a fruit')
@@ -32,12 +32,10 @@ describe('BaseSelect', () => {
     await trigger.trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('true')
     const options = wrapper.findAll('[role="option"]')
-    expect(options.map((o) => o.text())).toEqual(['Choose a fruit', 'Apple', 'Banana', 'Cherry'])
-    expect(options[0]!.attributes('aria-disabled')).toBe('true')
+    // The placeholder can't be chosen, so the list leaves it out.
+    expect(options.map((o) => o.text())).toEqual(['Apple', 'Banana', 'Cherry'])
 
-    await options[0]!.trigger('click') // the placeholder can't be chosen
-    expect(wrapper.get('#value').text()).toBe('')
-    await options[2]!.trigger('click')
+    await options[1]!.trigger('click')
     expect(wrapper.get('#value').text()).toBe('banana')
     expect(trigger.text()).toBe('Banana')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
@@ -49,8 +47,8 @@ describe('BaseSelect', () => {
     const trigger = wrapper.get('button[role="combobox"]')
     await trigger.trigger('keydown', { key: 'ArrowDown' })
     expect(wrapper.find('[role="listbox"]').exists()).toBe(true)
-    // Opens on the first choosable option (the placeholder is skipped).
-    expect(trigger.attributes('aria-activedescendant')).toMatch(/-option-1$/)
+    // Opens on the first option.
+    expect(trigger.attributes('aria-activedescendant')).toMatch(/-option-0$/)
     await trigger.trigger('keydown', { key: 'ArrowDown' })
     await trigger.trigger('keydown', { key: 'Enter' })
     expect(wrapper.get('#value').text()).toBe('banana')
@@ -79,5 +77,28 @@ describe('BaseSelect', () => {
     await disabled.get('button[role="combobox"]').trigger('click')
     expect(disabled.find('[role="listbox"]').exists()).toBe(false)
     disabled.unmount()
+  })
+
+  it('puts an "add" row first that emits add instead of choosing', async () => {
+    const onAdd = vi.fn<() => void>()
+    const wrapper = mount(BaseSelect, {
+      props: { label: 'Category', modelValue: '', addLabel: 'Add category', onAdd },
+      slots: {
+        default: '<option value="" disabled>Select</option><option value="c1">Food</option>',
+      },
+      global: { stubs: { teleport: true } },
+      attachTo: document.body,
+    })
+    await wrapper.get('[role="combobox"]').trigger('click')
+    const rows = wrapper.findAll('[role="option"]')
+    expect(rows.map((row) => row.text())).toEqual(['Add category', 'Food'])
+    // The list opens on the first real option, not on the add row.
+    expect(rows[1]!.classes()).toContain('bg-slate-100')
+
+    await wrapper.get('[role="option"][data-add]').trigger('click')
+    expect(onAdd).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -1,4 +1,4 @@
-import type { BaseEntity, MoneyString, PaginationQuery } from './api'
+import type { BaseEntity, MoneyString, PaginationQuery, QuantityString } from './api'
 import type { Category } from './category'
 import type { Unit } from './unit'
 
@@ -37,3 +37,43 @@ export interface CreateProductRequest {
 
 /** backend: modules/products/dto/product.dto.ts (UpdateProductDto) */
 export type UpdateProductRequest = Partial<CreateProductRequest>
+
+/** backend: modules/products/dto/product.dto.ts (EXPORT_FORMATS) */
+export type ProductExportFormat = 'csv' | 'xlsx'
+
+/** backend: modules/stock/stock-status.ts. OUT at 0, LOW at or below the global threshold. */
+export const StockStatus = {
+  IN_STOCK: 'IN_STOCK',
+  LOW: 'LOW',
+  OUT: 'OUT',
+} as const
+export type StockStatus = (typeof StockStatus)[keyof typeof StockStatus]
+
+/** backend: modules/stock/dto/stock-response.dto.ts (ProductStockDto) */
+export interface ProductStock extends Product {
+  /** On hand at the location; "0.000" when it never had any. */
+  quantity: QuantityString
+  /** Held for open transfer requests from the location. */
+  held: QuantityString
+  available: QuantityString
+  stockStatus: StockStatus
+  /** What uses it; DELETE /products/:id works only when every count is 0. */
+  usage: ProductUsage
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (ProductUsageDto) */
+export interface ProductUsage {
+  /** Sales, purchases and transfers that include it (documents, not lines). */
+  sales: number
+  purchases: number
+  transfers: number
+  /** Stock ledger rows (adjustments included) and balance rows. */
+  stockMovements: number
+  stockLevels: number
+}
+
+/** backend: modules/stock/dto/stock-query.dto.ts (ProductStockQueryDto) */
+export interface ProductStockQuery extends ProductQuery {
+  locationId: string
+  stockStatus?: StockStatus
+}

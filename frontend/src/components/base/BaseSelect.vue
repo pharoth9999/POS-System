@@ -18,7 +18,7 @@ import BaseIcon from '@/components/base/BaseIcon.vue'
  * A select with a styled dropdown (a native <select> can't style its open list).
  * Use it like a select: <BaseSelect v-model="x" label="…"><option value="a">A</option></BaseSelect>.
  * The <option> children are read for their value, text and `disabled`; an option with
- * value "" that is disabled works as the placeholder. Keyboard: ↑ ↓ Home End to move,
+ * value "" that is disabled works as the placeholder (shown in the empty box, not in the list). Keyboard: ↑ ↓ Home End to move,
  * Enter / Space to choose, Esc to close, or type a letter to jump.
  */
 defineOptions({ inheritAttrs: false })
@@ -35,13 +35,19 @@ const props = defineProps<{
   placement?: 'auto' | 'top' | 'bottom'
   /** sm: a compact box and list (36 px rows, small text), e.g. the page size in a table footer. */
   size?: 'md' | 'sm'
+  /** Adds a "+ {addLabel}" row at the top of the list that emits `add` instead of choosing a value,
+   * e.g. "Add category" to create one without leaving the form. Already translated. */
+  addLabel?: string
 }>()
+const emit = defineEmits<{ add: [] }>()
 const slots = useSlots()
 
 interface Option {
   value: string
   label: string
   disabled: boolean
+  /** The "+ Add …" row. */
+  add?: boolean
 }
 
 const id = useId()
@@ -78,6 +84,15 @@ function collect(nodes: VNode[]): Option[] {
 
 /** Re-read on every render, so v-for options and translated labels stay current. */
 const options = computed(() => collect(slots.default?.() ?? []))
+/** The placeholder (disabled, value "") only shows in the empty box, never in the list. */
+const isPlaceholderOption = (option: Option) => option.disabled && option.value === ''
+/** What the list shows: the "+ Add …" row (if any), then the options without the placeholder. */
+const items = computed<Option[]>(() => {
+  const choices = options.value.filter((option) => !isPlaceholderOption(option))
+  return props.addLabel
+    ? [{ value: '', label: props.addLabel, disabled: false, add: true }, ...choices]
+    : choices
+})
 const selected = computed(() => options.value.find((option) => option.value === model.value))
 const isPlaceholder = computed(() => !selected.value || selected.value.disabled)
 
@@ -115,11 +130,13 @@ function show() {
   if (props.disabled || open.value) return
   place()
   open.value = true
-  // Start on the chosen option, or the first one that can be chosen (never the placeholder).
-  const current = options.value.findIndex(
-    (option) => option.value === model.value && !option.disabled,
+  // Start on the chosen option, or the first one that can be chosen (never the placeholder
+  // or the "+ Add …" row).
+  const current = items.value.findIndex(
+    (option) => option.value === model.value && !option.disabled && !option.add,
   )
-  active.value = current >= 0 ? current : options.value.findIndex((option) => !option.disabled)
+  active.value =
+    current >= 0 ? current : items.value.findIndex((option) => !option.disabled && !option.add)
   void nextTick(scrollToActive)
 }
 
@@ -145,6 +162,11 @@ onBeforeUnmount(() => listen(false))
 
 function choose(option: Option) {
   if (option.disabled) return
+  if (option.add) {
+    close(false)
+    emit('add')
+    return
+  }
   model.value = option.value
   close()
 }
@@ -156,10 +178,10 @@ function scrollToActive() {
 }
 
 function move(step: 1 | -1, from = active.value) {
-  const count = options.value.length
+  const count = items.value.length
   for (let i = 1; i <= count; i++) {
     const next = (from + step * i + count) % count
-    if (!options.value[next]?.disabled) {
+    if (!items.value[next]?.disabled) {
       active.value = next
       void nextTick(scrollToActive)
       return
@@ -187,16 +209,17 @@ function onKeydown(event: KeyboardEvent) {
     move(key === 'Home' ? 1 : -1, key === 'Home' ? -1 : 0)
   } else if (key === 'Enter' || key === ' ') {
     event.preventDefault()
-    const option = options.value[active.value]
+    const option = items.value[active.value]
     if (option) choose(option)
   } else if (key.length === 1) {
     const start = active.value + 1
-    const order = [...options.value.slice(start), ...options.value.slice(0, start)]
+    const order = [...items.value.slice(start), ...items.value.slice(0, start)]
     const match = order.find(
-      (option) => !option.disabled && option.label.toLowerCase().startsWith(key.toLowerCase()),
+      (option) =>
+        !option.disabled && !option.add && option.label.toLowerCase().startsWith(key.toLowerCase()),
     )
     if (match) {
-      active.value = options.value.indexOf(match)
+      active.value = items.value.indexOf(match)
       void nextTick(scrollToActive)
     }
   }
@@ -256,26 +279,33 @@ function onKeydown(event: KeyboardEvent) {
         :style="position"
       >
         <li
-          v-for="(option, index) in options"
+          v-for="(option, index) in items"
           :id="`${id}-option-${index}`"
-          :key="`${option.value}-${index}`"
+          :key="`${option.add ? 'add' : option.value}-${index}`"
           role="option"
           :data-index="index"
-          :data-value="option.value"
-          :aria-selected="option.value === model"
+          :data-value="option.add ? undefined : option.value"
+          :data-add="option.add || undefined"
+          :aria-selected="!option.add && option.value === model"
           :aria-disabled="option.disabled || undefined"
-          class="flex items-center leading-relaxed"
+          class="flex items-center gap-2 leading-relaxed"
           :class="[
             sizing.option,
-            option.disabled
-              ? 'cursor-default text-slate-400'
-              : 'cursor-pointer text-slate-600 hover:bg-slate-50',
-            index === active && !option.disabled && 'bg-slate-100',
-            option.value === model && !option.disabled && 'font-semibold text-brand-700',
+            option.add
+              ? 'cursor-pointer border-b border-slate-100 font-medium text-brand-700 hover:bg-brand-50'
+              : option.disabled
+                ? 'cursor-default text-slate-400'
+                : 'cursor-pointer text-slate-600 hover:bg-slate-50',
+            index === active && !option.disabled && (option.add ? 'bg-brand-50' : 'bg-slate-100'),
+            !option.add &&
+              option.value === model &&
+              !option.disabled &&
+              'font-semibold text-brand-700',
           ]"
           @mouseenter="!option.disabled && (active = index)"
           @click="choose(option)"
         >
+          <BaseIcon v-if="option.add" name="add" class="size-3.5 shrink-0" />
           {{ option.label }}
         </li>
       </ul>

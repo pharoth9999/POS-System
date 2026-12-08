@@ -6,7 +6,7 @@ The admin keeps the product catalog: code or barcode, Khmer and English names, c
 The admin can also upload one photo per product.
 Anyone logged in, including the cashier at the POS, can list, search and open products.
 - **Search:** Khmer name, English name or code, with an exact barcode match listed first.
-- **Deactivate, never delete:** a deactivated product disappears from the POS, but old sales, stock history and reports still point at it.
+- **Deactivate, or delete only if unused:** a deactivated product disappears from the POS, but old sales, stock history and reports still point at it. A product nothing uses (e.g. added by mistake) can be deleted for good (2026-12-08, see below).
 - **History:** every price change is kept in `product_price_history`, and every write is in `audit_log`.
 - **Import:** the client's existing list can be loaded from a CSV file, optionally with photos.
 - **Export:** the admin can download the (filtered) list as CSV or Excel. The columns match the import.
@@ -33,9 +33,10 @@ Every route returns the same product shape (`ProductResponseDto`): the columns, 
 - `buyPrice`, `sellPrice`: USD as strings, `>= 0`, at most 2 decimals and 10 digits before the point (`@IsMoneyAmount()`). JSON numbers are rejected.
   This follows the project money rule: no floats anywhere.
 - There's no stock or low-stock field on a product. Stock lives in `stock_levels` per location, and the low-stock threshold is one global setting (see `decisions.md`).
+  The products page lists products with their stock at one location through `GET /stock/products` (see `stock.md`), which reuses `ProductsService.listQuery()`.
 
 **Files**
-- `products.controller.ts`, `products.service.ts`: the routes above. `ProductsService` also exports `findForStockChange()` and `withImageUrls()` for other modules.
+- `products.controller.ts`, `products.service.ts`: the routes above. `ProductsService` also exports `findForStockChange()`, `withImageUrls()` and `listQuery()` (the list filters and order) for other modules.
 - `dto/product.dto.ts`: `CreateProductDto`, `UpdateProductDto`, `ProductListQueryDto`. `dto/product-response.dto.ts`: `ProductResponseDto`.
 - `product-image.ts`: image checks and the sharp conversion. `modules/storage/`: the S3 client.
 - `common/catalog.service.ts`: `assertActive()`, used to check the category and unit.
@@ -59,6 +60,23 @@ A duplicate code becomes 409 `Product code X already exists`.
    - Nothing changed: nothing is written, and the product is returned as it is.
 
 **Deactivate or reactivate:** lock, update `is_active`, audit `DEACTIVATE` / `ACTIVATE`. Sending the current status writes nothing.
+
+**Delete (`DELETE /products/:id`, ADMIN, 204):** for a product nothing uses. In one transaction:
+1. `SELECT … FROM products WHERE id = $1 FOR UPDATE` (404 if unknown). FOR UPDATE, not FOR NO KEY UPDATE: a sale, purchase, transfer or stock change that references the product takes a `KEY SHARE` lock for its foreign-key check, which conflicts with FOR UPDATE. So such a write waits for us and then fails on the missing row, instead of slipping in between our count and our delete.
+2. `productUsage()` (`product-usage.ts`) counts, for the product:
+   - sales (`COUNT(DISTINCT sale_id)` over `sale_items`);
+   - purchases (`purchase_lines`);
+   - transfers (`transfer_lines`);
+   - stock movements (adjustments included);
+   - `stock_levels` rows.
+
+   Any count above 0 → 409 `This product has 37 sales and stock history. Mark it inactive instead.` (`inUseMessage()`).
+3. Delete its own rows: `low_stock_alerts`, `product_price_history`, then the product. Audit `DELETE` with the product's fields in `before`.
+4. After the commit, delete the image and thumbnail from storage (best effort, like replacing an image: a failure is logged and leaves an orphan file).
+
+If a table added later references products and isn't counted, the delete fails with Postgres 23503 and becomes the same 409 ("still in use"), never a 500.
+The products page gets the same counts per row (`usage` on `GET /stock/products`), so it can disable Delete and say why before anyone clicks.
+The DBML has no variant, barcode or unit-conversion tables (a product has one `code`), so there's nothing else to delete.
 
 **Images:** a JPEG, PNG or WebP up to 2 MB becomes two WebP files: a main image fitted inside 1024 px (quality 80) and a thumbnail inside 256 px (quality 70), stored under `products/{id}/{uuid}.webp` and `…-thumb.webp`.
 1. 404 if the product doesn't exist.
@@ -170,6 +188,8 @@ sequenceDiagram
 - **Public bucket vs. signed read URLs:** product photos aren't secret, and public URLs can be cached by the CDN and the browser.
 
 ## Limits
+- **Usage counts scan `purchase_lines`, `transfer_lines` and `stock_levels`:** no index there starts with `product_id`. It's fine at this shop's size; an index would need a DBML change.
+- **The audit log keeps a deleted product's id and fields;** `audit_log` has no foreign key, so it isn't blocked.
 - `code` has no pg_trgm index, so a search that also matches codes scans the table. That's about 1.5 ms at 2,000 products.
   Past ~50,000 products, add a trigram index on `code` (a schema change: update the DBML first).
 - No relevance ranking: an exact code match comes first, everything else is by Khmer name.
@@ -189,10 +209,12 @@ sequenceDiagram
       - Duplicate code: 409 on create and edit.
       - History and audit: the first price-history row; `CHANGE_PRICE` vs `UPDATE`; no rows for unchanged values.
       - Deactivate and reactivate, with the `isActive` filter.
+      - Delete: an unused product goes with its price history, low-stock alerts and an audit row (then 404); one with stock history (an adjustment) or a sale gets 409 with the message and nothing changes; cashier 403.
+    - `src/modules/products/product-usage.spec.ts`: the 409 message for each kind of use.
       - Search: Khmer, English case-insensitive, exact code first, `%` and `_` as literal characters.
       - Paging, relations and image URLs in the list.
       - Export: ADMIN only, `format` required, filters applied, CSV header, BOM and formula guard, xlsx content type and zip signature.
-    - `test/product-image.e2e-spec.ts` (real MinIO): wrong type (415), over 2 MB (413), missing file, upload returns working URLs, replace deletes old files, URLs in `GET /stock`, delete.
+    - `test/product-image.e2e-spec.ts` (real MinIO): wrong type (415), over 2 MB (413), missing file, upload returns working URLs, replace deletes old files, URLs in `GET /stock`, delete, and deleting the product removes both files.
   - CI runs both against Postgres and MinIO (`.github/workflows/ci.yml`).
 - **Import:** `npm run import:products -- db/products.sample.csv --dry-run` checks the sample. Without `--dry-run`, it creates the 5 sample products.
 - **Export by hand:** log in to Swagger, `GET /api/products/export` → `format=xlsx` → **Download file**, and open it in Excel, Numbers or LibreOffice.

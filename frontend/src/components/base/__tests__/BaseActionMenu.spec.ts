@@ -62,4 +62,16 @@ describe('BaseActionMenu', () => {
     expect(disabled.find('[role="menu"]').exists()).toBe(false)
     disabled.unmount()
   })
+
+  it('shows a text button instead of ⋮ when given text', async () => {
+    const wrapper = mountMenu({ text: 'Export', icon: 'arrow-down-tray' })
+    const trigger = wrapper.get('button[aria-haspopup="menu"]')
+    expect(trigger.text()).toBe('Export')
+    expect(trigger.attributes('aria-label')).toBeUndefined()
+    expect(trigger.findAll('svg')).toHaveLength(2)
+
+    await trigger.trigger('click')
+    expect(wrapper.findAll('[role="menuitem"]')).toHaveLength(3)
+    wrapper.unmount()
+  })
 })

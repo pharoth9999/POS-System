@@ -33,6 +33,11 @@ import { type ProductExportFile, toProductExport } from './product-export.js';
 import { ProductPriceHistory } from './entities/product-price-history.entity.js';
 import { Product } from './entities/product.entity.js';
 import {
+  inUseMessage,
+  type ProductUsage,
+  productUsage,
+} from './product-usage.js';
+import {
   thumbnailKey,
   toProductImages,
   type UploadedImage,
@@ -40,6 +45,7 @@ import {
 
 const WEBP = 'image/webp';
 const PG_UNIQUE_VIOLATION = '23505';
+const PG_FOREIGN_KEY_VIOLATION = '23503';
 
 /** Fields PATCH /products/:id can change, split by the audit action they produce. */
 const PRICE_FIELDS = ['buyPrice', 'sellPrice'] as const;
@@ -91,8 +97,11 @@ export class ProductsService {
     return toProductExport(products, query.format, new Date());
   }
 
-  /** The list query: filters and order shared by GET /products and the export. */
-  private listQuery(filters: ProductFilters) {
+  /**
+   * The list query: filters and order shared by GET /products, the export and
+   * GET /stock/products (which joins the stock at one location onto it). Alias `p`.
+   */
+  listQuery(filters: ProductFilters) {
     const qb = this.dataSource.manager
       .createQueryBuilder(Product, 'p')
       .innerJoinAndSelect('p.category', 'category')
@@ -268,6 +277,67 @@ export class ProductsService {
       return this.loadForResponse(manager, id);
     });
     return this.withImageUrls(product);
+  }
+
+  /** Sales, purchases, transfers and stock rows per product (see product-usage.ts). */
+  usage(
+    manager: EntityManager,
+    ids: string[],
+  ): Promise<Map<string, ProductUsage>> {
+    return productUsage(manager, ids);
+  }
+
+  /**
+   * Deletes a product nothing uses, with its own rows (price history, low-stock alerts) and,
+   * after the commit, its image files. 409 with the counts if anything uses it: mark it inactive
+   * instead. The product row is locked FOR UPDATE first, so a sale or stock change for it waits
+   * (its foreign-key check needs a KEY SHARE lock) and then fails, instead of slipping in
+   * between the check and the delete.
+   */
+  async remove(id: string, actorId: string): Promise<void> {
+    let imageKey: string | null = null;
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const product = await this.lockById(manager, id);
+        const usage = (await productUsage(manager, [id])).get(id);
+        const message = usage && inUseMessage(usage);
+        if (message) throw new ConflictException(message);
+
+        imageKey = product.imageKey;
+        await manager.query(`DELETE FROM "low_stock_alerts" WHERE "product_id" = $1`, [id]);
+        await manager.delete(ProductPriceHistory, { productId: id });
+        await manager.delete(Product, { id });
+        await this.audit.record(manager, {
+          userId: actorId,
+          action: 'DELETE',
+          entity: 'product',
+          entityId: id,
+          before: {
+            code: product.code,
+            nameKm: product.nameKm,
+            nameEn: product.nameEn,
+            categoryId: product.categoryId,
+            unitId: product.unitId,
+            buyPrice: product.buyPrice,
+            sellPrice: product.sellPrice,
+            isActive: product.isActive,
+            imageKey: product.imageKey,
+          },
+          after: null,
+        });
+      });
+    } catch (error) {
+      // A table added later that points at products, not counted above.
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === PG_FOREIGN_KEY_VIOLATION
+      )
+        throw new ConflictException(
+          'This product is still in use. Mark it inactive instead.',
+        );
+      throw error;
+    }
+    await this.deleteImageFiles(imageKey);
   }
 
   /**

@@ -5,12 +5,14 @@ import { useI18n } from 'vue-i18n'
 import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
-import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import CatalogEntryForm, {
+  type CatalogEntryValues,
+} from '@/components/catalog/CatalogEntryForm.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -30,7 +32,6 @@ const toast = useToast()
 const pager = usePagination({ limit: 10 })
 const isUnit = computed(() => props.kind === 'units')
 const service = computed(() => (isUnit.value ? unitService : categoryService))
-const nameLimit = computed(() => (isUnit.value ? 50 : 100))
 
 const rows = ref<Row[]>([])
 const search = ref('')
@@ -45,7 +46,6 @@ const saving = ref(false)
 const listError = ref('')
 const formError = ref('')
 const dialog = ref<Dialog | null>(null)
-const form = ref({ nameKm: '', nameEn: '', abbreviation: '' })
 let request = 0
 
 const columns = computed<TableColumn<Row>[]>(() => [
@@ -105,11 +105,6 @@ watch(status, pager.resetToFirstPage, { flush: 'sync' })
 watch(query, () => void load(), { immediate: true })
 
 function openForm(target?: Row) {
-  form.value = {
-    nameKm: target?.nameKm ?? '',
-    nameEn: target?.nameEn ?? '',
-    abbreviation: target?.abbreviation ?? '',
-  }
   formError.value = ''
   dialog.value = target ? { mode: 'edit', target } : { mode: 'create' }
 }
@@ -135,31 +130,18 @@ async function mutate(action: () => Promise<Entry>, successKey: string, showForm
   }
 }
 
-async function save() {
+async function save(values: CatalogEntryValues) {
   const target = editTarget.value
-  const nameKm = form.value.nameKm.trim()
-  const nameEn = form.value.nameEn.trim()
-  const abbreviation = form.value.abbreviation.trim()
   formError.value = ''
-  if (
-    !nameKm ||
-    nameKm.length > nameLimit.value ||
-    nameEn.length > nameLimit.value ||
-    (isUnit.value && ((!abbreviation && !target) || abbreviation.length > 16))
-  ) {
-    formError.value = 'catalog.invalid'
-    return
-  }
-
-  const names = { nameKm, ...(nameEn ? { nameEn } : {}) }
   if (target) {
-    const changes = { ...names, ...(abbreviation ? { abbreviation } : {}) }
-    await mutate(() => service.value.update(target.id, changes), 'catalog.updated', true)
+    await mutate(() => service.value.update(target.id, values), 'catalog.updated', true)
     return
   }
   await mutate(
     () =>
-      isUnit.value ? unitService.create({ ...names, abbreviation }) : categoryService.create(names),
+      isUnit.value
+        ? unitService.create({ ...values, abbreviation: values.abbreviation ?? '' })
+        : categoryService.create(values),
     'catalog.created',
     true,
   )
@@ -248,7 +230,7 @@ async function confirmStatus() {
     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <span
-          class="inline-flex min-h-8 items-center rounded-full bg-brand-50 px-4 text-sm font-medium text-brand-700"
+          class="text-sm text-slate-500"
         >
           {{ t(`nav.${kind}`) }} • {{ t('catalog.count', pager.total.value) }}
         </span>
@@ -325,38 +307,15 @@ async function confirmStatus() {
       :close-on-backdrop="false"
       @update:open="closeDialog"
     >
-      <form class="space-y-4" @submit.prevent="save">
-        <BaseInput
-          v-model="form.nameKm"
-          :label="t('catalog.nameKm')"
-          :maxlength="nameLimit"
-          :disabled="saving"
-          required
-        />
-        <BaseInput
-          v-model="form.nameEn"
-          :label="t('catalog.nameEn')"
-          :hint="editTarget?.nameEn ? t('catalog.keepEnglishName') : undefined"
-          :maxlength="nameLimit"
-          :disabled="saving"
-        />
-        <BaseInput
-          v-if="isUnit"
-          v-model="form.abbreviation"
-          :label="t('catalog.abbreviation')"
-          :hint="editTarget?.abbreviation ? t('catalog.keepAbbreviation') : undefined"
-          maxlength="16"
-          :required="!editTarget"
-          :disabled="saving"
-        />
-        <p v-if="formError" role="alert" class="text-sm text-red-700">{{ t(formError) }}</p>
-        <div class="flex justify-end gap-2">
-          <BaseButton variant="secondary" :disabled="saving" @click="closeDialog()">{{
-            t('common.cancel')
-          }}</BaseButton>
-          <BaseButton type="submit" :loading="saving">{{ t('common.save') }}</BaseButton>
-        </div>
-      </form>
+      <CatalogEntryForm
+        v-if="formOpen"
+        :kind="kind"
+        :entry="editTarget"
+        :saving="saving"
+        :error="formError"
+        @save="save"
+        @cancel="closeDialog()"
+      />
     </BaseModal>
 
     <BaseModal
