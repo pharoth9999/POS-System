@@ -50,6 +50,17 @@
     "backOffice": "Back office",
     "menu": "Menu"
   },
+  "stock": {
+    "title": "Inventory",
+    "subtitle": "Track stock balances across your locations.",
+    "location1": "Warehouse A", "location2": "Warehouse B", "location3": "Shop C",
+    "search": "Search stock", "searchPlaceholder": "Search product name or SKU...", "allCategories": "All categories",
+    "product": "Product", "sku": "SKU", "category": "Category", "buyPrice": "Buy price", "sellPrice": "Sell price", "quantity": "Quantity", "updated": "Updated", "status": "Status", "actions": "Actions",
+    "outOfStock": "Out of stock", "lowStock": "Low stock", "inStock": "In stock", "showing": "Showing {count} of {total} products", "lowStockRule": "Low stock is highlighted at each product's minimum level.",
+    "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.",
+    "categories": { "drinks": "Drinks", "grocery": "Grocery" },
+    "units": { "piece": "pcs", "bottle": "btl" }
+  },
   "settings": {
     "accountDescription": "Manage your account and security settings.",
     "passwordDescription": "Use your current password to choose a new password for this account."

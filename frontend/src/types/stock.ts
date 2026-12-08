@@ -34,3 +34,50 @@ export interface StockLevel {
   product: StockLevelProduct
   location: Location
 }
+
+/** Static inventory rows used by the frontend stock demo. */
+export interface DemoStockLocation {
+  id: string
+  code: string
+  name: string
+  nameKm: string
+  description: string
+  descriptionKm: string
+  icon: 'warehouse' | 'shop'
+}
+
+export interface DemoStockItem {
+  id: string
+  code: string
+  nameEn: string
+  nameKm: string
+  categoryEn: string
+  categoryKm: string
+  unitEn: string
+  unitKm: string
+  buyPrice: MoneyString
+  sellPrice: MoneyString
+  quantity: QuantityString
+  lowStockAt: QuantityString
+  updatedAt: IsoDateString
+  icon: string
+}
+
+export interface DemoStockInLine {
+  productId: string
+  quantity: QuantityString
+  unitCost: MoneyString
+}
+
+export interface DemoStockInRequest {
+  locationId: string
+  type: 'purchase' | 'adjustment'
+  lines: DemoStockInLine[]
+}
+
+export interface DemoStockOutRequest {
+  locationId: string
+  productId: string
+  quantity: QuantityString
+  reason: string
+}
