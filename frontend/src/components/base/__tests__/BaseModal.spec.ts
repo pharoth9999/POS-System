@@ -29,4 +29,29 @@ describe('BaseModal', () => {
     const heading = wrapper.get('h2')
     expect(heading.element.nextElementSibling?.textContent).toBe('Received')
   })
+
+  it('with a modal on top of another, Escape closes only the top one', async () => {
+    const mountModal = (title: string) =>
+      mount(BaseModal, {
+        props: { open: false, title },
+        global: { plugins: [i18n], stubs: { teleport: true } },
+      })
+    const drawer = mountModal('Add product')
+    const top = mountModal('Add category')
+    await drawer.setProps({ open: true })
+    await top.setProps({ open: true })
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(top.emitted('update:open')).toEqual([[false]])
+    expect(drawer.emitted('update:open')).toBeUndefined()
+
+    await top.setProps({ open: false })
+    expect(document.body.style.overflow).toBe('hidden') // the drawer is still open
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(drawer.emitted('update:open')).toEqual([[false]])
+    await drawer.setProps({ open: false })
+    expect(document.body.style.overflow).toBe('')
+    drawer.unmount()
+    top.unmount()
+  })
 })

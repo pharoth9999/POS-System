@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
 import ProductForm from '@/components/products/ProductForm.vue'
+import type { Product } from '@/types'
 
 /** Opens a BaseSelect by its name and clicks the option with this value. */
 async function choose(wrapper: ReturnType<typeof mount>, name: string, value: string) {
@@ -75,6 +76,68 @@ describe('ProductForm', () => {
       unitId: 'u1',
       buyPrice: '1.00',
       sellPrice: '1.50',
+    }, undefined)
+  })
+
+  const file = (type: string, size = 10) =>
+    new File([new Uint8Array(size)], `photo.${type.split('/')[1]}`, { type })
+
+  async function pick(wrapper: ReturnType<typeof mount>, chosen: File) {
+    const input = wrapper.get<HTMLInputElement>('input[name="image"]')
+    Object.defineProperty(input.element, 'files', { value: [chosen], configurable: true })
+    await input.trigger('change')
+  }
+
+  function mountWith(product: Product | null, onSave = vi.fn<(...args: unknown[]) => void>()) {
+    const wrapper = mount(ProductForm, {
+      props: {
+        product,
+        categories: [{ id: 'c1', label: 'Food' }],
+        units: [{ id: 'u1', label: 'Each' }],
+        saving: false,
+        error: '',
+        onSave,
+      },
+      global: { plugins: [i18n], stubs: { teleport: true } },
     })
+    return { wrapper, onSave }
+  }
+
+  const existing = {
+    id: 'p1', code: 'SKU-1', nameKm: 'Rice', nameEn: null, categoryId: 'c1', unitId: 'u1',
+    buyPrice: '1.00', sellPrice: '1.50', isActive: true,
+    imageUrl: 'http://img/p1.webp', thumbnailUrl: 'http://img/p1-thumb.webp',
+  } as Product
+
+  it('rejects an image of the wrong type or over 2 MB before upload', async () => {
+    const { wrapper, onSave } = mountWith(existing)
+
+    await pick(wrapper, file('image/gif'))
+    expect(wrapper.text()).toContain('Choose a JPEG, PNG or WebP image.')
+    await pick(wrapper, file('image/png', 2 * 1024 * 1024 + 1))
+    expect(wrapper.text()).toContain('The image is larger than 2 MB.')
+
+    await wrapper.get('form').trigger('submit')
+    expect(onSave.mock.calls[0]?.[1]).toBeUndefined()
+  })
+
+  it('sends a chosen image with the save, and null to remove the saved one', async () => {
+    URL.createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn<(url: string) => void>()
+    const chosen = file('image/webp')
+
+    const first = mountWith(existing)
+    expect(first.wrapper.get('img').attributes('src')).toBe('http://img/p1-thumb.webp')
+    await pick(first.wrapper, chosen)
+    expect(first.wrapper.get('img').attributes('src')).toBe('blob:preview')
+    await first.wrapper.get('form').trigger('submit')
+    expect(first.onSave.mock.calls[0]?.[1]).toBe(chosen)
+
+    const second = mountWith(existing)
+    const remove = second.wrapper.findAll('button').find((b) => b.text() === 'Remove image')!
+    await remove.trigger('click')
+    expect(second.wrapper.find('img').exists()).toBe(false)
+    await second.wrapper.get('form').trigger('submit')
+    expect(second.onSave.mock.calls[0]?.[1]).toBeNull()
   })
 })
