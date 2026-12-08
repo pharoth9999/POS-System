@@ -1,10 +1,80 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { type EntityManager, LessThanOrEqual } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import {
+  type DataSource,
+  type EntityManager,
+  LessThanOrEqual,
+  QueryFailedError,
+} from 'typeorm';
 import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
+import { InjectDataSource } from '@nestjs/typeorm';
+import {
+  paginate,
+  type PaginationQueryDto,
+} from '../../common/dto/pagination.dto.js';
+import type { CreateExchangeRateDto } from './dto/exchange-rate.dto.js';
+import { Setting } from './entities/setting.entity.js';
 import { ExchangeRate } from './entities/exchange-rate.entity.js';
 
 @Injectable()
 export class SettingsService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  async listRates(query: PaginationQueryDto) {
+    return paginate(
+      await this.db.manager.findAndCount(ExchangeRate, {
+        where: { fromCurrency: CurrencyCode.USD, toCurrency: CurrencyCode.KHR },
+        order: { effectiveFrom: 'DESC' },
+        take: query.limit,
+        skip: query.skip,
+      }),
+      query,
+    );
+  }
+
+  async appendRate(dto: CreateExchangeRateDto, actorId: string) {
+    const effectiveFrom = dto.effectiveFrom
+      ? new Date(dto.effectiveFrom)
+      : new Date();
+    if (Number.isNaN(effectiveFrom.getTime()))
+      throw new BadRequestException('Invalid effective date');
+    try {
+      const repo = this.db.getRepository(ExchangeRate);
+      const rate = await repo.save(
+        repo.create({
+          rate: dto.rate,
+          createdBy: actorId,
+          effectiveFrom,
+        }),
+      );
+      return await repo.findOneByOrFail({ id: rate.id });
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        error.driverError.constraint === 'UQ_exchange_rates_pair_effective_from'
+      )
+        throw new ConflictException(
+          'An exchange rate already exists for this effective time',
+        );
+      throw error;
+    }
+  }
+
+  async getKhrRoundingStep(manager: EntityManager): Promise<string> {
+    const setting = await manager.findOneBy(Setting, {
+      key: 'khr_rounding_step',
+    });
+    if (!setting) return '1';
+    if (!/^[1-9]\d{0,13}$/.test(setting.value))
+      throw new ConflictException(
+        'khr_rounding_step must be a positive whole number of riel',
+      );
+    return setting.value;
+  }
+
   /** Current rate = newest row with effective_from <= now(). */
   async getCurrentRate(
     manager: EntityManager,

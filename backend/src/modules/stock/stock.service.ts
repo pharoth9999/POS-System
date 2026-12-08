@@ -525,7 +525,7 @@ function toQuantityString(value: string): string {
 }
 
 /** Rejects a product listed twice in one request; returns the ids. */
-function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
+export function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
   const ids = lines.map((line) => line.productId);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) {

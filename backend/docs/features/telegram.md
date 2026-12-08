@@ -6,7 +6,7 @@ The POS posts to the shop's Telegram group, which has three forum topics:
 
 | Topic | Messages | Written by |
 | --- | --- | --- |
-| **invoice** | 🧾 every receipt | the sales module (not built yet) |
+| **invoice** | 🧾 every receipt | the sales module at checkout |
 | **stock alert** | 📉 low stock at a location | the low-stock check (not built yet) |
 | **transfer** | 📝 requested, 🚚 sent, ✅ received, ⚠️ received short (with reason and note), ❌ cancelled | `TransfersService` |
 

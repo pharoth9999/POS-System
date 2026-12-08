@@ -30,7 +30,7 @@ export interface TransferPayload {
   }>;
 }
 
-/** For the sales module (not built yet): one row per sale. */
+/** Written in the checkout transaction, once per receipt. */
 export interface ReceiptPayload {
   receiptNo: string;
   location?: string;

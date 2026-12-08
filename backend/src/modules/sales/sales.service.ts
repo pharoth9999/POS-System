@@ -1,4 +1,276 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
+import { paginate } from '../../common/dto/pagination.dto.js';
+import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
+import {
+  lineTotal,
+  money,
+  sumMoney,
+  toMoneyString,
+} from '../../common/money/money.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthUser } from '../auth/auth.service.js';
+import { LocationsService } from '../locations/locations.service.js';
+import { MembersService } from '../members/members.service.js';
+import { ProductsService } from '../products/products.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { MovementType } from '../stock/entities/stock-movement.entity.js';
+import { StockService, uniqueProductIds } from '../stock/stock.service.js';
+import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
+import type { ReceiptPayload } from '../telegram/telegram-messages.js';
+import { TelegramService } from '../telegram/telegram.service.js';
+import { allocateCents, settle } from './checkout.js';
+import type { CreateSaleDto, SalesQueryDto } from './dto/sale.dto.js';
+import { SaleItem } from './entities/sale-item.entity.js';
+import { SalePayment } from './entities/sale-payment.entity.js';
+import {
+  RECEIPT_NO_SEQUENCE,
+  Sale,
+  SaleStatus,
+} from './entities/sale.entity.js';
 
 @Injectable()
-export class SalesService {}
+export class SalesService {
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly locations: LocationsService,
+    private readonly products: ProductsService,
+    private readonly settings: SettingsService,
+    private readonly stock: StockService,
+    private readonly members: MembersService,
+    private readonly telegram: TelegramService,
+    private readonly audit: AuditService,
+  ) {}
+
+  create(dto: CreateSaleDto, cashier: AuthUser) {
+    const ids = uniqueProductIds(dto.lines);
+    const memberId = dto.memberId ?? dto.member_id;
+    const customerName = dto.customerName ?? dto.customer_name;
+    const customerPhone = dto.customerPhone ?? dto.customer_phone;
+    if (
+      (dto.member_id && dto.member_id !== memberId) ||
+      (dto.customer_name && dto.customer_name !== customerName) ||
+      (dto.customer_phone && dto.customer_phone !== customerPhone)
+    )
+      throw new BadRequestException('Conflicting customer fields');
+    if (memberId && (customerName || customerPhone))
+      throw new BadRequestException(
+        'Walk-in customer details may only be supplied without a member',
+      );
+
+    return this.db.transaction(async (manager) => {
+      const location = await this.locations.getForStockChange(
+        manager,
+        dto.locationId,
+      );
+      if (!location.canSell)
+        throw new BadRequestException('This location cannot sell');
+      const products = await this.products.findForStockChange(manager, ids, {
+        activeOnly: true,
+      });
+      const stock = await this.stock.lockAvailable(manager, location.id, ids);
+      for (const line of dto.lines) {
+        if (money(stock.get(line.productId)!.available).lt(line.quantity))
+          throw new ConflictException(
+            `Not enough available stock for ${products.get(line.productId)!.code}`,
+          );
+      }
+
+      const lineAmounts = dto.lines.map((line) =>
+        lineTotal(products.get(line.productId)!.sellPrice, line.quantity),
+      );
+      const total = toMoneyString(sumMoney(lineAmounts));
+      const lineTotals = allocateCents(lineAmounts);
+      const rate = await this.settings.getCurrentRate(manager);
+      const step = await this.settings.getKhrRoundingStep(manager);
+      const { payments, ...totals } = settle(
+        total,
+        dto.payments,
+        rate.rate,
+        step,
+        !!memberId,
+      );
+      const member = memberId
+        ? await this.members.recordSale(
+            manager,
+            memberId,
+            total,
+            totals.creditAmount,
+          )
+        : null;
+      const [receipt] = await manager.query<Array<{ seq: string }>>(
+        `SELECT nextval('${RECEIPT_NO_SEQUENCE}')::text AS seq`,
+      );
+      const rateSnapshot = { exchangeRateId: rate.id, rate: rate.rate };
+      const sale = await manager.save(
+        manager.create(Sale, {
+          receiptNo: `RC-${receipt!.seq.padStart(6, '0')}`,
+          locationId: location.id,
+          cashierId: cashier.id,
+          memberId: member?.id ?? null,
+          customerName: customerName ?? null,
+          customerPhone: customerPhone ?? null,
+          total,
+          ...totals,
+          ...rateSnapshot,
+        }),
+      );
+      const items = dto.lines.map((line, i) => {
+        const product = products.get(line.productId)!;
+        return {
+          saleId: sale.id,
+          productId: line.productId,
+          quantity: line.quantity,
+          productName: product.nameKm,
+          unitCost: product.buyPrice,
+          unitPrice: product.sellPrice,
+          lineTotal: lineTotals[i]!,
+        };
+      });
+      await manager.insert(SaleItem, items);
+      if (payments.length)
+        await manager.insert(
+          SalePayment,
+          payments.map((p) => ({ ...p, ...rateSnapshot, saleId: sale.id })),
+        );
+      for (const item of items) {
+        await this.stock.move(manager, {
+          locationId: location.id,
+          product: products.get(item.productId)!,
+          qtyChange: `-${item.quantity}`,
+          type: MovementType.SALE,
+          refType: 'sale',
+          refId: sale.id,
+          userId: cashier.id,
+        });
+      }
+      await this.telegram.enqueue(manager, OutboxKind.RECEIPT, {
+        receiptNo: sale.receiptNo,
+        cashier: cashier.full_name,
+        location: location.name,
+        member: member?.name,
+        credit: money(sale.creditAmount).gt(0),
+        currency: CurrencyCode.USD,
+        total,
+        lines: items.map((i) => ({
+          name: i.productName,
+          qty: i.quantity,
+          amount: i.lineTotal,
+        })),
+        time: sale.createdAt.toISOString(),
+      } satisfies ReceiptPayload);
+      return this.detail(sale.id, manager);
+    });
+  }
+
+  async list(query: SalesQueryDto) {
+    const qb = this.db.manager.createQueryBuilder(Sale, 'sale');
+    if (query.memberId)
+      qb.andWhere('sale.memberId = :memberId', { memberId: query.memberId });
+    if (query.cashierId)
+      qb.andWhere('sale.cashierId = :cashierId', {
+        cashierId: query.cashierId,
+      });
+    if (query.date) {
+      const start = new Date(`${query.date}T00:00:00+07:00`);
+      const end = new Date(start.getTime() + 86_400_000);
+      qb.andWhere('sale.createdAt >= :start AND sale.createdAt < :end', {
+        start,
+        end,
+      });
+    }
+    if (query.search)
+      qb.andWhere('sale.receiptNo = :receiptNo', {
+        receiptNo: query.search.trim(),
+      });
+    return paginate(
+      await qb
+        .orderBy('sale.createdAt', 'DESC')
+        .addOrderBy('sale.id', 'DESC')
+        .take(query.limit)
+        .skip(query.skip)
+        .getManyAndCount(),
+      query,
+    );
+  }
+
+  async detail(id: string, manager = this.db.manager) {
+    const sale = await manager.findOneBy(Sale, { id });
+    if (!sale) throw new NotFoundException(`Sale ${id} not found`);
+    sale.items = await manager.find(SaleItem, {
+      where: { saleId: id },
+      order: { id: 'ASC' },
+    });
+    sale.payments = await manager.find(SalePayment, {
+      where: { saleId: id },
+      order: { id: 'ASC' },
+    });
+    return sale;
+  }
+
+  void(id: string, actorId: string) {
+    return this.db.transaction(async (manager: EntityManager) => {
+      const sale = await manager.findOne(Sale, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!sale) throw new NotFoundException(`Sale ${id} not found`);
+      if (sale.status === SaleStatus.VOIDED)
+        throw new ConflictException('Sale already voided');
+
+      // Increase balances in the same product lock order used by checkout.
+      const items = await manager.find(SaleItem, {
+        where: { saleId: id },
+        order: { productId: 'ASC' },
+      });
+      const products = await this.products.findForStockChange(
+        manager,
+        items.map((i) => i.productId),
+        { activeOnly: false },
+      );
+      for (const item of items) {
+        await this.stock.move(manager, {
+          locationId: sale.locationId,
+          product: {
+            id: item.productId,
+            code: products.get(item.productId)!.code,
+            buyPrice: item.unitCost,
+          },
+          qtyChange: item.quantity,
+          type: MovementType.VOID,
+          refType: 'sale',
+          refId: id,
+          userId: actorId,
+        });
+      }
+      if (sale.memberId)
+        await this.members.reverseSale(
+          manager,
+          sale.memberId,
+          sale.total,
+          sale.creditAmount,
+        );
+      const reversal = {
+        status: SaleStatus.VOIDED,
+        voidedAt: new Date(),
+        voidedBy: actorId,
+      };
+      await manager.update(Sale, id, reversal);
+      await this.audit.record(manager, {
+        userId: actorId,
+        entity: 'sale',
+        entityId: id,
+        action: 'VOID',
+        before: { status: sale.status },
+        after: reversal,
+      });
+      return this.detail(id, manager);
+    });
+  }
+}

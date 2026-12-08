@@ -11,22 +11,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
-import { IsQuantity } from '../../../common/validators/decimal-string.validator.js';
+import { ProductQuantityDto } from '../../../common/dto/product-quantity.dto.js';
 import { IsId } from '../../../common/validators/is-id.validator.js';
 import { StockOutReason } from '../entities/stock-movement.entity.js';
 
-export class StockOutLineDto {
-  @ApiProperty({ example: '1' })
-  @IsId()
-  productId: string;
-
-  @ApiProperty({
-    example: '2',
-    description: 'Decimal string > 0; cannot exceed the current balance',
-  })
-  @IsQuantity()
-  quantity: string;
-}
+export class StockOutLineDto extends ProductQuantityDto {}
 
 export class StockOutDto {
   @ApiProperty({ example: '1', description: 'Location id (not IN_TRANSIT)' })
