@@ -49,7 +49,8 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
-- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`.
+- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`, `memberService`.
+- Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
 - Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
