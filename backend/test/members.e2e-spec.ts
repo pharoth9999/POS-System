@@ -5,7 +5,9 @@ import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
+import { money, toMoneyString } from '../src/common/money/money.js';
 import { MembersService } from './../src/modules/members/members.service.js';
+import { readMemberTiers } from './member-tiers.js';
 
 const cookieHeader = (setCookie: string | string[] | undefined): string =>
   (Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [])
@@ -248,25 +250,34 @@ describe('Members (e2e)', () => {
       await create({ name: `VIP ${run}`, phone: `017${suffix}07` }).expect(201)
     ).body as MemberBody;
 
+    const { silver, gold, diamond } = await readMemberTiers(db);
     const afterFirst = await db.transaction((manager) =>
-      membersService.recordSale(manager, member.id, '10000.00'),
+      membersService.recordSale(manager, member.id, silver.minTotalSpend),
     );
     expect(afterFirst.visitCount).toBe(1);
-    expect(afterFirst.totalSpend).toBe('10000.00');
+    expect(afterFirst.totalSpend).toBe(silver.minTotalSpend);
     expect(afterFirst.level?.name).toBe('Silver');
 
     const afterSecond = await db.transaction((manager) =>
-      membersService.recordSale(manager, member.id, '40000.00'),
+      membersService.recordSale(
+        manager,
+        member.id,
+        toMoneyString(money(gold.minTotalSpend).minus(silver.minTotalSpend)),
+      ),
     );
     expect(afterSecond.visitCount).toBe(2);
-    expect(afterSecond.totalSpend).toBe('50000.00');
+    expect(afterSecond.totalSpend).toBe(gold.minTotalSpend);
     expect(afterSecond.level?.name).toBe('Gold');
 
     const afterThird = await db.transaction((manager) =>
-      membersService.recordSale(manager, member.id, '50000.00'),
+      membersService.recordSale(
+        manager,
+        member.id,
+        toMoneyString(money(diamond.minTotalSpend).minus(gold.minTotalSpend)),
+      ),
     );
     expect(afterThird.visitCount).toBe(3);
-    expect(afterThird.totalSpend).toBe('100000.00');
+    expect(afterThird.totalSpend).toBe(diamond.minTotalSpend);
     expect(afterThird.level?.name).toBe('Diamond');
   });
 

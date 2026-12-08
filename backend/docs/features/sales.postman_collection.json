@@ -1,0 +1,491 @@
+{
+  "info": {
+    "name": "POS sales",
+    "description": "Run against a local, migrated and seeded test database. The collection creates a product, adds Shop C stock and registers a member. Supply adminUsername and adminPassword as environment variables and enable the cookie jar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "adminUsername",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sign in as admin",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"run\", pm.variables.replaceIn(\"{{$guid}}\").slice(0, 8));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find Shop C",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/locations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"shopId\", pm.response.json().find(row => row.code === \"SHOP_C\").id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find a category",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/categories?isActive=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"categoryId\", pm.response.json().items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find a unit",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/units?isActive=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"unitId\", pm.response.json().items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a test product",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/products",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"SALE-{{run}}\",\n  \"nameKm\": \"Sale test {{run}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"unitId\": \"{{unitId}}\",\n  \"buyPrice\": \"1.00\",\n  \"sellPrice\": \"2.50\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"productId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stock two units at Shop C",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stock/in",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"type\": \"ADJUSTMENT\",\n  \"reason\": \"Postman sale fixture\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"2\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check exchange rate history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/exchange-rates?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"A USD/KHR rate is active\", () => {",
+              "  const rate = pm.response.json().items.find(row => Date.parse(row.effectiveFrom) <= Date.now());",
+              "  pm.expect(rate).to.exist;",
+              "  pm.collectionVariables.set(\"rielTender\", (Number(rate.rate) * 2).toFixed(2));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject walk-in credit",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"1\"\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"CASH\",\n      \"currency\": \"USD\",\n      \"amount\": \"1.00\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register a member",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/members",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman member {{run}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"memberId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Take split USD and KHR tender",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"1\"\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"CASH\",\n      \"currency\": \"USD\",\n      \"amount\": \"2.50\"\n    },\n    {\n      \"method\": \"KHQR\",\n      \"currency\": \"KHR\",\n      \"amount\": \"{{rielTender}}\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const sale = pm.response.json();",
+              "pm.test(\"Catalog total, KHR conversion and outgoing change are recorded\", () => {",
+              "  pm.expect(sale.receiptNo).to.match(/^RC-\\d{6,}$/);",
+              "  pm.expect(sale.total).to.eql(\"2.50\");",
+              "  pm.expect(sale.payments[1].amountUsd).to.eql(\"2.00\");",
+              "  pm.expect(sale.payments[2]).to.include({ direction: \"CHANGE\", amountUsd: \"2.00\" });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sell the last unit on partial member credit",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"1\"\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"CASH\",\n      \"currency\": \"USD\",\n      \"amount\": \"1.00\"\n    }\n  ],\n  \"member_id\": \"{{memberId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const sale = pm.response.json();",
+              "pm.collectionVariables.set(\"saleId\", sale.id);",
+              "pm.collectionVariables.set(\"cashierId\", sale.cashierId);",
+              "pm.test(\"Credit is $1.50\", () => pm.expect(sale.creditAmount).to.eql(\"1.50\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject sale after Shop C runs out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"1\"\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"CASH\",\n      \"currency\": \"USD\",\n      \"amount\": \"2.50\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the credit sale",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sales/{{saleId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Sale is completed\", () => pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter sales by member and cashier",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sales?memberId={{memberId}}&cashierId={{cashierId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Only the member sale matches\", () => pm.expect(pm.response.json().items.map(row => row.id)).to.eql([pm.variables.get(\"saleId\")]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Void the credit sale",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales/{{saleId}}/void"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Sale is voided\", () => pm.expect(pm.response.json().status).to.eql(\"VOIDED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check reversed member totals",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/members/{{memberId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Spend, visits and debt are restored\", () => pm.expect(pm.response.json()).to.include({ visitCount: 0, totalSpend: \"0.00\", debtBalance: \"0.00\" }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Resell the restored unit",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sales",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{shopId}}\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": \"1\"\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"CASH\",\n      \"currency\": \"USD\",\n      \"amount\": \"2.50\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Append a future exchange rate",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/exchange-rates",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rate\": \"4200.0000\",\n  \"effectiveFrom\": \"{{futureEffectiveFrom}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"futureEffectiveFrom\", new Date(Date.now() + 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"A manual rate was appended\", () => pm.expect(pm.response.json()).to.include({ rate: \"4200.0000\", source: \"MANUAL\" }));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

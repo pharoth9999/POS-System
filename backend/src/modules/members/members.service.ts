@@ -232,28 +232,55 @@ export class MembersService {
     manager: EntityManager,
     memberId: string,
     saleTotal: string,
+    creditAmount = '0',
   ): Promise<Member> {
-    const member = await this.lockById(manager, memberId);
+    return this.applySale(manager, memberId, saleTotal, creditAmount, 1);
+  }
 
-    const nextVisitCount = member.visitCount + 1;
-    const nextTotalSpend = toMoneyString(
-      money(member.totalSpend).plus(saleTotal),
+  reverseSale(
+    manager: EntityManager,
+    memberId: string,
+    saleTotal: string,
+    creditAmount: string,
+  ) {
+    return this.applySale(manager, memberId, saleTotal, creditAmount, -1);
+  }
+
+  private async applySale(
+    manager: EntityManager,
+    memberId: string,
+    saleTotal: string,
+    creditAmount: string,
+    visits: 1 | -1,
+  ): Promise<Member> {
+    // A historical sale can still be voided after a debt-free member was archived.
+    const withDeleted = visits === -1;
+    const member = await this.lockById(manager, memberId, withDeleted);
+    const totalSpend = toMoneyString(
+      money(member.totalSpend).plus(money(saleTotal).times(visits)),
     );
-    const levels = await manager.find(MemberLevel, {
-      order: { sortOrder: 'ASC', id: 'ASC' },
+    const debtBalance = toMoneyString(
+      money(member.debtBalance).plus(money(creditAmount).times(visits)),
+    );
+    if (money(totalSpend).gte('1e10') || money(debtBalance).gte('1e10')) {
+      throw new ConflictException('Sale would exceed the supported member balance');
+    }
+    if (money(debtBalance).isNegative()) {
+      throw new ConflictException(
+        'Reversing this credit would make the member debt balance negative',
+      );
+    }
+    const level = resolveMemberLevel(
+      totalSpend,
+      await manager.find(MemberLevel),
+    );
+    await manager.update(Member, memberId, {
+      visitCount: member.visitCount + visits,
+      totalSpend,
+      debtBalance,
+      levelId: level?.id ?? null,
     });
-    const nextLevel = resolveMemberLevel(nextTotalSpend, levels);
-
-    await manager.update(
-      Member,
-      { id: memberId },
-      {
-        visitCount: nextVisitCount,
-        totalSpend: nextTotalSpend,
-        levelId: nextLevel?.id ?? null,
-      },
-    );
-    return this.loadWithLevel(manager, memberId);
+    return this.loadWithLevel(manager, memberId, withDeleted);
   }
 
   private async nextMemberCode(manager: EntityManager): Promise<string> {
@@ -263,17 +290,27 @@ export class MembersService {
     return formatMemberCode(row!.seq);
   }
 
-  private async lockById(manager: EntityManager, id: string): Promise<Member> {
+  private async lockById(
+    manager: EntityManager,
+    id: string,
+    withDeleted = false,
+  ): Promise<Member> {
     const member = await manager.findOne(Member, {
       where: { id },
+      withDeleted,
       lock: { mode: 'pessimistic_write' },
     });
     if (!member) throw new NotFoundException(`Member ${id} not found`);
     return member;
   }
 
-  private loadWithLevel(manager: EntityManager, id: string): Promise<Member> {
+  private loadWithLevel(
+    manager: EntityManager,
+    id: string,
+    withDeleted = false,
+  ): Promise<Member> {
     return manager.findOneOrFail(Member, {
+      withDeleted,
       where: { id },
       relations: { level: true },
     });

@@ -41,6 +41,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
   `PaginationQueryDto` + `paginate()`, `CatalogQueryDto` (adds `isActive`), filters.
   `@BooleanQuery()` (`decorators/`) for a `true`/`false` query param (implicit conversion would read "false" as true).
+  Sale and stock lines use `ProductQuantityDto` (productId and quantity).
   DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
   They take decimals as strings and reject JSON numbers.
   Swagger (`decorators/api-docs.decorator.ts`): `@ApiCookieSession()` on a controller behind login,
@@ -49,7 +50,8 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
   `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `MembersService.getForSale()`,
-  `MembersService.recordSale(manager, memberId, saleTotal)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `MembersService.recordSale(manager, memberId, saleTotal, creditAmount?)`,
+  `MembersService.reverseSale(manager, memberId, saleTotal, creditAmount)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
   `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.

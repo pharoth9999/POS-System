@@ -26,7 +26,7 @@ Staff (both admins and cashiers) can list, search, view, and register loyalty me
 2. **Search (`GET /api/members`):** escapes `%`, `_`, `\` in `search`, matches `name`, `phone`, or `code` with `ILIKE`, and orders exact `code` or `phone` matches first, then newest members.
 3. **Update (`PATCH /api/members/:id`):** locks the row (`FOR UPDATE`), applies changed fields, writes `UPDATE` to `audit_log`.
 4. **Delete (`DELETE /api/members/:id`):** locks the row (`FOR UPDATE`), refuses with `409 Conflict` if `money(debtBalance).gt(0)`, otherwise soft-deletes (`deleted_at = now()`) and writes `DELETE` to `audit_log`.
-5. **Sale completion (`MembersService.recordSale`):** called inside the future Sales transaction — locks the member row, increments `visitCount`, adds `saleTotal` with `decimal.js` (`money()`), and recomputes `levelId` from `member_levels.min_total_spend`.
+5. **Sale completion (`MembersService.recordSale`):** called inside the checkout transaction — locks the member row, increments `visitCount`, adds `saleTotal` with `decimal.js` (`money()`), and recomputes `levelId` from `member_levels.min_total_spend`.
 
 ## Behind the scenes
 - **Guards & pipes:** Global `JwtAuthGuard` verifies the HttpOnly session cookie; `RolesGuard` enforces `@Roles(Role.ADMIN)` on `PATCH` and `DELETE` routes while leaving `GET` and `POST` open to `CASHIER` and `ADMIN`. `ParseIdPipe` validates `:id`, and `ValidationPipe` strips unknown fields and enforces `@CatalogText` + `@Optional()` (rejecting `null`).
@@ -65,10 +65,10 @@ sequenceDiagram
 
 ## Trade-offs
 - Using `@Optional()` + `@CatalogText(30)` on `UpdateMemberDto.phone` prevents `{ "phone": null }` errors, at the cost that an existing phone cannot be cleared back to `null` (only replaced with another number).
-- `findById()` queries the latest 20 `sales` and 20 `debtPayments` directly because the Sales and Debts modules are not built yet; once they land, those tables populate automatically without changing the member detail contract.
+- `findById()` queries the latest 20 `sales` and 20 `debtPayments` for each member.
 
 ## Limits
-- `SalesService` (Card 2) and `DebtsService` are currently stubs, so `recordSale()` is verified via a transaction in `members.e2e-spec.ts` until POS checkout is wired.
+- Checkout and void adjust member debt, spend, visits and level in the sales transaction. Debt repayments are a separate feature.
 - `MembersView` POS-cart picker integration waits on `PosView.vue` (Card 2).
 
 ## How to test
