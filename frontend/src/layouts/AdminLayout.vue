@@ -47,6 +47,7 @@ const currentView = computed(() => {
   const name = navName.value
   return NAV.includes(name as (typeof NAV)[number]) ? t(`nav.${name}`) : ''
 })
+const stickyPage = computed(() => route.meta.stickyPage === true)
 
 const sidebarOpen = ref(false)
 watch(
@@ -56,7 +57,7 @@ watch(
 </script>
 
 <template>
-  <div class="min-h-dvh lg:flex">
+  <div class="min-h-dvh lg:flex" :class="stickyPage && 'h-dvh overflow-hidden'">
     <!-- Mobile backdrop -->
     <div
       v-if="sidebarOpen"
@@ -93,7 +94,7 @@ watch(
       </div>
     </aside>
 
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="flex min-w-0 flex-1 flex-col" :class="stickyPage && 'h-full min-h-0 overflow-hidden'">
       <header
         class="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur"
       >
@@ -120,7 +121,7 @@ watch(
         <UserMenu profile-to-settings />
       </header>
 
-      <main class="flex-1 p-4 sm:p-6 lg:p-8">
+      <main class="flex-1 p-4 sm:p-6 lg:p-8" :class="stickyPage && 'flex min-h-0 flex-col overflow-hidden'">
         <RouterView />
       </main>
     </div>

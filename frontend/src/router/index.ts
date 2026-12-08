@@ -93,7 +93,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'stock',
         name: 'stock',
         component: () => import('@/views/StockView.vue'),
-        meta: { title: 'nav.stock' },
+        meta: { title: 'nav.stock', stickyPage: true },
       },
       {
         path: 'transfers',
