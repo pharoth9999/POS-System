@@ -6,6 +6,11 @@ import { Role } from '../../common/enums/role.enum.js';
 import { Category } from '../../modules/categories/entities/category.entity.js';
 import { Location, LocationType } from '../../modules/locations/entities/location.entity.js';
 import { MemberLevel } from '../../modules/members/entities/member-level.entity.js';
+import {
+  formatMemberCode,
+  MEMBER_CODE_SEQUENCE,
+  Member,
+} from '../../modules/members/entities/member.entity.js';
 import { ExchangeRate, RateSource } from '../../modules/settings/entities/exchange-rate.entity.js';
 import { Unit } from '../../modules/units/entities/unit.entity.js';
 import { User } from '../../modules/users/entities/user.entity.js';
@@ -48,6 +53,22 @@ const CATEGORIES: Array<Pick<Category, 'nameKm' | 'nameEn'>> = [
 
 /** Starting USD -> KHR rate (riel per dollar). */
 const USD_KHR_RATE = '4100.0000';
+
+const SAMPLE_MEMBERS: Array<
+  Pick<Member, 'name' | 'phone'> &
+    Partial<Pick<Member, 'visitCount' | 'totalSpend' | 'debtBalance'>>
+> = [
+  { name: 'សុខ ដារ៉ា', phone: '012345678' },
+  { name: 'ចាន់ សុភា', phone: '015223344' },
+  { name: 'លី វិសាល', phone: '077889900' },
+  {
+    name: 'Test Debt Member',
+    phone: '099887766',
+    visitCount: 2,
+    totalSpend: '120.00',
+    debtBalance: '45.00',
+  },
+];
 
 /** INSERT ... ON CONFLICT DO NOTHING on the table's unique key. Returns how many were new. */
 async function insertMissing<T extends ObjectLiteral>(
@@ -112,6 +133,28 @@ async function seed(): Promise<void> {
         });
         console.log(`USD/KHR exchange rate ${USD_KHR_RATE} created`);
       }
+
+      const members = manager.getRepository(Member);
+      let newMembers = 0;
+      for (const sample of SAMPLE_MEMBERS) {
+        if (sample.phone && (await members.existsBy({ phone: sample.phone }))) {
+          continue;
+        }
+        const [row] = (await manager.query(
+          `SELECT nextval('${MEMBER_CODE_SEQUENCE}')::text AS seq`,
+        )) as Array<{ seq: string }>;
+        await members.insert({
+          code: formatMemberCode(row!.seq),
+          name: sample.name,
+          phone: sample.phone,
+          visitCount: sample.visitCount ?? 0,
+          totalSpend: sample.totalSpend ?? '0.00',
+          debtBalance: sample.debtBalance ?? '0.00',
+          createdBy: admin.id,
+        });
+        newMembers += 1;
+      }
+      console.log(`Members: ${newMembers} new`);
     });
 
     const locations = await AppDataSource.getRepository(Location).find({ order: { id: 'ASC' } });

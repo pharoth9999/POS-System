@@ -48,7 +48,8 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `MembersService.getForSale()`,
+  `MembersService.recordSale(manager, memberId, saleTotal)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
   `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.

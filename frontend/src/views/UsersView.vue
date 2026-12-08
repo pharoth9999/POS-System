@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -15,6 +16,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { Role, type User } from '@/types'
 import type { TableColumn } from '@/types'
+import { deleteActionItem } from '@/utils/deactivation'
 import { formatDate } from '@/utils/formatDate'
 
 type DialogMode = 'create' | 'edit' | 'reset-password'
@@ -42,12 +44,9 @@ const dialogOpen = ref(false)
 const clearConfirmOpen = ref(false)
 const createConfirmOpen = ref(false)
 const createConfirmed = ref(false)
-const deleteConfirmOpen = ref(false)
 const deleteTarget = ref<User | null>(null)
 const dialogMode = ref<DialogMode>('create')
 const selectedUser = ref<User | null>(null)
-const activeMenuId = ref<string | null>(null)
-const menuPosition = ref({ top: '0px', left: '0px' })
 const sortKey = ref<SortKey | null>(null)
 const sortAscending = ref(true)
 const saving = ref(false)
@@ -78,11 +77,11 @@ const rows = computed<UserRow[]>(() => [...users.value]
   })
   .map((user) => ({ ...user, actions: '' })))
 const columns = computed<TableColumn<UserRow>[]>(() => [
-  { key: 'username', label: t('users.userColumn'), align: 'left', headerClass: 'font-bold text-slate-800', class: 'w-[28%]' },
-  { key: 'role', label: t('users.roleColumn'), align: 'center', headerAlign: 'center', headerClass: 'font-bold text-slate-800', class: 'w-[17%]' },
-  { key: 'lastLoginAt', label: t('users.lastLoginColumn'), align: 'center', headerClass: 'font-bold text-slate-800', class: 'w-[23%]' },
-  { key: 'isActive', label: t('users.statusColumn'), align: 'center', headerClass: 'font-bold text-slate-800', class: 'w-[18%]' },
-  { key: 'actions', label: t('users.actionsColumn'), align: 'center', headerClass: 'font-bold text-slate-800', class: 'w-[14%]' },
+  { key: 'username', label: t('users.userColumn'), align: 'left', class: 'w-[28%]' },
+  { key: 'role', label: t('users.roleColumn'), align: 'center', headerAlign: 'center', class: 'w-[17%]' },
+  { key: 'lastLoginAt', label: t('users.lastLoginColumn'), align: 'center', class: 'w-[23%]' },
+  { key: 'isActive', label: t('users.statusColumn'), align: 'center', class: 'w-[18%]' },
+  { key: 'actions', label: t('users.actionsColumn'), align: 'center', class: 'w-[14%]' },
 ])
 
 async function loadUsers() {
@@ -115,53 +114,10 @@ watch(pager.search, () => {
 watch([pager.page, pager.limit], () => void loadUsers())
 onMounted(() => {
   void loadUsers()
-  document.addEventListener('pointerdown', handleOutsideMenuClick)
-  document.addEventListener('keydown', handleMenuKeydown)
-  window.addEventListener('scroll', closeActionMenu, true)
-  window.addEventListener('resize', closeActionMenu)
 })
 onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer)
-  document.removeEventListener('pointerdown', handleOutsideMenuClick)
-  document.removeEventListener('keydown', handleMenuKeydown)
-  window.removeEventListener('scroll', closeActionMenu, true)
-  window.removeEventListener('resize', closeActionMenu)
 })
-
-function closeActionMenu() {
-  activeMenuId.value = null
-}
-
-function handleOutsideMenuClick(event: PointerEvent) {
-  if (!(event.target instanceof Element)) return
-  if (event.target.closest('.users-action-trigger, .users-action-menu')) return
-  closeActionMenu()
-}
-
-function handleMenuKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeActionMenu()
-}
-
-function toggleActionMenu(user: User, event: MouseEvent) {
-  if (activeMenuId.value === user.id) {
-    closeActionMenu()
-    return
-  }
-
-  const trigger = event.currentTarget
-  if (!(trigger instanceof HTMLElement)) return
-  const bounds = trigger.getBoundingClientRect()
-  const menuWidth = 192
-  const menuHeight = 200
-  const margin = 8
-  const left = Math.max(margin, Math.min(window.innerWidth - menuWidth - margin, bounds.right - menuWidth))
-  const top = bounds.bottom + menuHeight + margin <= window.innerHeight
-    ? bounds.bottom + 4
-    : Math.max(margin, bounds.top - menuHeight - 4)
-
-  menuPosition.value = { top: `${top}px`, left: `${left}px` }
-  activeMenuId.value = user.id
-}
 
 function resetForm() {
   form.value = {
@@ -193,7 +149,6 @@ function openEditDialog(user: User) {
   form.value.fullName = user.fullName
   form.value.role = user.role
   dialogMode.value = 'edit'
-  activeMenuId.value = null
   dialogOpen.value = true
 }
 
@@ -201,7 +156,6 @@ function openResetDialog(user: User) {
   resetForm()
   selectedUser.value = user
   dialogMode.value = 'reset-password'
-  activeMenuId.value = null
   dialogOpen.value = true
 }
 
@@ -268,7 +222,6 @@ async function submitDialog() {
     }
 
     dialogOpen.value = false
-    activeMenuId.value = null
     await loadUsers()
   } catch (error: unknown) {
     const apiError = toApiError(error)
@@ -281,7 +234,6 @@ async function submitDialog() {
 }
 
 async function toggleActive(user: User) {
-  activeMenuId.value = null
   try {
     await userService.setActive(user.id, { isActive: !user.isActive })
     toast.success(t(user.isActive ? 'users.deactivated' : 'users.activated'))
@@ -294,28 +246,59 @@ async function toggleActive(user: User) {
   }
 }
 
-function canDeleteUser(user: User): boolean {
-  if (user.isActive || !user.deactivatedAt) return false
-  return Date.now() - new Date(user.deactivatedAt).getTime() >= 10 * 24 * 60 * 60 * 1000
+function requestDeleteUser(user: User) {
+  deleteTarget.value = user
 }
 
-function requestDeleteUser(user: User) {
-  activeMenuId.value = null
-  deleteTarget.value = user
-  deleteConfirmOpen.value = true
+function closeDelete(open = false) {
+  if (!open && !saving.value) deleteTarget.value = null
+}
+
+function actionItems(row: User): ActionMenuItem[] {
+  const isSelfActive = row.id === auth.user?.id && row.isActive
+  const items: ActionMenuItem[] = [
+    { key: 'edit', label: t('users.editUser') },
+    { key: 'reset', label: t('users.resetPassword') },
+    {
+      key: 'status',
+      label: t(row.isActive ? 'users.deactivateUser' : 'users.activateUser'),
+      tone: row.isActive ? 'danger' : 'success',
+      disabled: isSelfActive,
+    },
+  ]
+  if (!row.isActive) {
+    items.push(
+      deleteActionItem(
+        row.deactivatedAt,
+        t('users.deleteUser'),
+        (days) => t('common.deleteDaysLeft', { count: days }, days),
+        t('users.deleteAfterTenDays'),
+      ),
+    )
+  }
+  return items
+}
+
+function onAction(row: User, key: string) {
+  if (key === 'edit') openEditDialog(row)
+  else if (key === 'reset') openResetDialog(row)
+  else if (key === 'status') void toggleActive(row)
+  else if (key === 'delete') requestDeleteUser(row)
 }
 
 async function deleteUser() {
-  if (!deleteTarget.value) return
+  if (!deleteTarget.value || saving.value) return
+  saving.value = true
   try {
     await userService.remove(deleteTarget.value.id)
     toast.success(t('users.deleted'))
-    deleteConfirmOpen.value = false
     deleteTarget.value = null
     await loadUsers()
   } catch (error: unknown) {
     const apiError = toApiError(error)
     toast.error(t(apiError.status === 400 ? 'users.deleteNotEligible' : 'errors.unexpected'))
+  } finally {
+    saving.value = false
   }
 }
 
@@ -385,22 +368,22 @@ function sortIndicator(key: SortKey): string {
         max-height="calc(100dvh - 22rem)"
       >
         <template #header-username>
-          <button type="button" class="font-bold text-slate-800" @click="sortBy('username')">
+          <button type="button" class="font-medium text-slate-600" @click="sortBy('username')">
             {{ t('users.userColumn') }} <span aria-hidden="true">{{ sortIndicator('username') }}</span>
           </button>
         </template>
         <template #header-role>
-          <button type="button" class="font-bold text-slate-800" @click="sortBy('role')">
+          <button type="button" class="font-medium text-slate-600" @click="sortBy('role')">
             {{ t('users.roleColumn') }} <span aria-hidden="true">{{ sortIndicator('role') }}</span>
           </button>
         </template>
         <template #header-lastLoginAt>
-          <button type="button" class="font-bold text-slate-800" @click="sortBy('lastLoginAt')">
+          <button type="button" class="font-medium text-slate-600" @click="sortBy('lastLoginAt')">
             {{ t('users.lastLoginColumn') }} <span aria-hidden="true">{{ sortIndicator('lastLoginAt') }}</span>
           </button>
         </template>
         <template #header-isActive>
-          <button type="button" class="font-bold text-slate-800" @click="sortBy('isActive')">
+          <button type="button" class="font-medium text-slate-600" @click="sortBy('isActive')">
             {{ t('users.statusColumn') }} <span aria-hidden="true">{{ sortIndicator('isActive') }}</span>
           </button>
         </template>
@@ -410,7 +393,7 @@ function sortIndicator(key: SortKey): string {
               <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
             <div class="min-w-0">
-              <p class="truncate font-semibold text-slate-800">{{ row.fullName }}</p>
+              <p class="truncate text-slate-800">{{ row.fullName }}</p>
               <p class="mt-0.5 truncate text-sm text-slate-500">{{ row.username }}</p>
             </div>
           </div>
@@ -437,58 +420,13 @@ function sortIndicator(key: SortKey): string {
           </span>
         </template>
         <template #cell-actions="{ row }">
-          <div class="inline-block text-left">
-            <button
-              type="button"
-              class="users-action-trigger grid size-10 place-items-center rounded-lg text-lg text-slate-500 hover:bg-slate-100"
-              :aria-label="t('users.actionsFor', { name: row.fullName })"
-              :aria-expanded="activeMenuId === row.id"
-              @click.stop="toggleActionMenu(row, $event)"
-            >
-              <BaseIcon name="option" class="size-5 text-ink" />
-            </button>
-            <Teleport to="body">
-              <div
-                v-if="activeMenuId === row.id"
-                class="users-action-menu fixed z-[1000] w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
-                :style="menuPosition"
-                @pointerdown.stop
-              >
-                <button
-                  type="button"
-                  class="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-slate-700 hover:bg-slate-50"
-                  @click="openEditDialog(row)"
-                >
-                  {{ t('users.editUser') }}
-                </button>
-                <button
-                  type="button"
-                  class="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-slate-700 hover:bg-slate-50"
-                  @click="openResetDialog(row)"
-                >
-                  {{ t('users.resetPassword') }}
-                </button>
-                <button
-                  type="button"
-                  class="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:hover:bg-white"
-                  :class="row.id === auth.user?.id && row.isActive ? 'cursor-not-allowed text-slate-400' : row.isActive ? 'text-red-600' : 'text-emerald-700'"
-                  :disabled="row.id === auth.user?.id && row.isActive"
-                  @click="toggleActive(row)"
-                >
-                  {{ t(row.isActive ? 'users.deactivateUser' : 'users.activateUser') }}
-                </button>
-                <button
-                  v-if="!row.isActive"
-                  type="button"
-                  class="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-white"
-                  :disabled="!canDeleteUser(row)"
-                  :title="canDeleteUser(row) ? undefined : t('users.deleteAfterTenDays')"
-                  @click="requestDeleteUser(row)"
-                >
-                  {{ t('users.deleteUser') }}
-                </button>
-              </div>
-            </Teleport>
+          <div class="flex justify-center">
+            <BaseActionMenu
+              :label="t('users.actionsFor', { name: row.fullName })"
+              :items="actionItems(row)"
+              :disabled="saving"
+              @select="(key) => onAction(row, key)"
+            />
           </div>
         </template>
         <template #empty>
@@ -600,13 +538,23 @@ function sortIndicator(key: SortKey): string {
       </template>
     </BaseModal>
 
-    <BaseModal v-model:open="deleteConfirmOpen" :title="t('users.deleteUser')" size="sm">
+    <BaseModal
+      :open="!!deleteTarget"
+      :title="t('users.deleteUser')"
+      :close-on-backdrop="false"
+      size="sm"
+      @update:open="closeDelete"
+    >
       <p class="text-sm text-slate-600">
         {{ t('users.deleteConfirm', { name: deleteTarget?.fullName ?? '' }) }}
       </p>
       <template #footer>
-        <BaseButton variant="secondary" @click="deleteConfirmOpen = false">{{ t('common.no') }}</BaseButton>
-        <BaseButton @click="deleteUser">{{ t('common.yes') }}</BaseButton>
+        <BaseButton variant="secondary" :disabled="saving" @click="closeDelete()">
+          {{ t('common.cancel') }}
+        </BaseButton>
+        <BaseButton variant="danger" :loading="saving" @click="deleteUser">
+          {{ t('users.deleteUser') }}
+        </BaseButton>
       </template>
     </BaseModal>
   </section>

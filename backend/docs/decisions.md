@@ -2,6 +2,11 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-08: Members: `member_code_seq`, debt-checked soft delete, and cashier registration
+**Decision:** Added PostgreSQL sequence `member_code_seq` and `members.deleted_at` in migration `MembersCodeSeqAndSoftDelete` (without `is_active`). Member codes are auto-generated server-side as `MBR-00001` (5+ digits) on creation. Both `ADMIN` and `CASHIER` can list, view, and create members (`GET /members`, `GET /members/:id`, `POST /members`); only `ADMIN` can edit (`PATCH /members/:id`) or soft-delete (`DELETE /members/:id`), and deletion is blocked (`409 Conflict`) if `debt_balance > 0`.
+**Reason:** A DB sequence avoids duplicate code races under concurrent registrations at the counter. Cashiers need to register new customers on the spot at Shop C, while edits and deletion remain admin-controlled. Soft delete preserves `sales` and `debt_payments` foreign keys while protecting unpaid debt balances.
+**Cost:** `database/pos-schema.dbml` carries `deleted_at` beyond the initial schema, and clearing an existing member's optional phone number is not supported via `PATCH` because `@Optional()` rejects `null`.
+
 ## 2026-12-04: Telegram: outbox + @nestjs/schedule worker, one group with three topics
 **Decision:** messages are written to `telegram_outbox` in the change's own transaction and sent by `TelegramOutboxWorker` every 5 s (`FOR UPDATE SKIP LOCKED`, backoff from 30 s to 1 h, `FAILED` after 10 attempts). One group, three forum topics: invoice, stock alert, transfer. The bot token, chat id and topic ids come from `.env` (`TELEGRAM_*`), not from the `settings` table yet. Nothing is sent when `NODE_ENV=test`.
 **Reason:** a sale must never fail or wait because of Telegram, and a message must not be lost if Telegram is down. There's no Settings page yet; when it's built, the chat id and topics can move to `settings`. Tests run against the same local database as development, so the worker must never post test data to the real group.

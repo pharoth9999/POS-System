@@ -17,6 +17,7 @@ const route = useRoute()
 const LINKS = [
   { name: 'pos', label: 'nav.pos' },
   { name: 'posTransfers', label: 'nav.transfers' },
+  { name: 'posMembers', label: 'nav.members' },
 ] as const
 </script>
 

@@ -337,13 +337,14 @@ Table member_levels {
 
 Table members {
   id bigserial [pk]
-  code varchar(30) [not null, unique]
+  code varchar(30) [not null, unique, note: 'Auto-generated from member_code_seq (MBR-00001) (migration MembersCodeSeqAndSoftDelete)']
   name varchar(150) [not null]
   phone varchar(30) [unique]
   level_id bigint [ref: > member_levels.id]
   visit_count int [not null, default: 0]
   total_spend decimal(12,2) [not null, default: 0, note: 'USD. Sum of completed sale totals; recomputed on void. Can be checked against SUM(sales.total)']
   debt_balance decimal(12,2) [not null, default: 0]
+  deleted_at timestamptz [note: 'Soft delete timestamp; allowed only when debt_balance = 0 (migration MembersCodeSeqAndSoftDelete)']
   created_by bigint [ref: > users.id]
   created_at timestamptz [not null, default: `now()`]
 
