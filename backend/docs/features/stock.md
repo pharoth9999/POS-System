@@ -124,6 +124,40 @@ sequenceDiagram
   S-->>A: 201 movements + new balances
 ```
 
+## Products with stock at a location (2026-12-08)
+`GET /stock/products?locationId=&stockStatus=&search=&categoryId=&isActive=&page=&limit=` feeds the admin products page.
+It's the `GET /products` list (same filters, same order) with four fields added to each product:
+`quantity` (on hand at the location, `"0.000"` when it never had any), `held`, `available` and `stockStatus`.
+
+**Stock status** (`stock-status.ts`, one rule for both the TypeScript and the SQL):
+- `OUT`: on hand is 0;
+- `LOW`: on hand > 0 and **at or below** the low-stock threshold;
+- `IN_STOCK`: above the threshold.
+
+The threshold is the one global `settings.low_stock_threshold`, read with `SettingsService.getLowStockThreshold()`. It's `10` while the row isn't set (see `decisions.md`). The status uses **on hand**, not available, because "low stock" means what is physically on the shelf. The low-stock alert task should reuse `stockStatusOf()` so the page and the Telegram alert agree.
+
+**Why in the stock module:** `StockModule` already imports `ProductsModule`, so the products module can't read stock without a circular import. `ProductsService.listQuery()` is public, and `StockService.findProducts()` adds a `LEFT JOIN` on `stock_levels` to it. Search, category and active filters stay in one place.
+
+**The SQL** (`locationId=1&stockStatus=LOW&search=main`, from the pg client):
+```sql
+SELECT … FROM "locations" WHERE "id" = $1 LIMIT 1                       -- 404 / 400 (inactive, IN_TRANSIT)
+SELECT … FROM "settings" WHERE "key" = 'low_stock_threshold' LIMIT 1
+SELECT "p".…, ("p"."code" = $1) AS "exact_code" FROM "products" "p"
+  INNER JOIN "categories" "category" ON "category"."id" = "p"."category_id"
+  INNER JOIN "units" "unit" ON "unit"."id" = "p"."unit_id"
+  LEFT JOIN "stock_levels" "sl" ON "sl"."product_id" = "p"."id" AND "sl"."location_id" = $2
+  WHERE ("p"."name_km" ILIKE $3 OR "p"."name_en" ILIKE $3 OR "p"."code" ILIKE $3)
+    AND COALESCE("sl"."quantity", 0) > 0 AND COALESCE("sl"."quantity", 0) <= $4
+  ORDER BY "exact_code" DESC, "p"."name_km" ASC, "p"."id" ASC LIMIT 10 OFFSET 0
+SELECT COUNT(DISTINCT("p"."id")) … same joins and WHERE …
+SELECT "product_id", "quantity" FROM "stock_levels" WHERE "location_id" = $1 AND "product_id" = ANY($2::bigint[])
+SELECT l."product_id", SUM(l."qty_requested")::text AS "held" … (HELD_SQL, the page's ids only)
+```
+`stock_levels` has one row per (location, product), so the left join never duplicates a product and `LIMIT/OFFSET` is safe.
+The filter runs in SQL, so the total and the pages count only the matching products. No locks: it's a read.
+
+**Errors:** 400 without `locationId`, for an unknown `stockStatus`, or for an inactive or IN_TRANSIT location; 404 for an unknown location.
+
 ## Why this way
 - **The ledger is the truth; `stock_levels` is a cache.** Every change inserts a `stock_movements` row and updates `stock_levels` in the same transaction, so `stock_levels.quantity` always equals `SUM(qty_change)` for that product and location. The DBML specifies this.
 - **One `/stock/in` endpoint with a `type`**, as the task asked. Purchases need a supplier, a currency and a `purchases` row; adjustments need a reason. Conditional validation (`@ValidateIf`) keeps that in one DTO.
@@ -149,7 +183,7 @@ sequenceDiagram
 - **Error messages are English.** The frontend should translate them by status code and show the message only as a detail.
 
 ## How to test
-- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (24 tests). It needs a migrated, seeded database. It covers:
+- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (27 tests). It needs a migrated, seeded database. It covers:
   - opening stock at WH_A,
   - a KHR purchase with exact USD conversion,
   - stock out lowering the balance,
@@ -157,6 +191,7 @@ sequenceDiagram
   - multi-line rollback,
   - movement and audit rows,
   - `GET /stock` filters,
+  - `GET /stock/products`: stock 0 for a product without a row, each status filter with its total, 400/404,
   - 401/403,
   - validation cases.
 

@@ -4,6 +4,8 @@ import type {
   DemoStockLocation,
   DemoStockOutRequest,
   Paginated,
+  ProductStock,
+  ProductStockQuery,
   StockLevel,
   StockQuery,
 } from '@/types'
@@ -39,6 +41,11 @@ export const stockService = {
    * Every stock row at one location (all pages of 100, the API's maximum). For screens that
    * filter and count in the browser, like the transfer request page.
    */
+  /** Products with their stock at one location (GET /stock/products), for the products page. */
+  async products(query: ProductStockQuery): Promise<Paginated<ProductStock>> {
+    const { data } = await api.get<Paginated<ProductStock>>('/stock/products', { params: query })
+    return data
+  },
   async allLevels(locationId: string): Promise<StockLevel[]> {
     const first = await this.levels({ location_id: locationId, page: 1, limit: 100 })
     const rest = await Promise.all(

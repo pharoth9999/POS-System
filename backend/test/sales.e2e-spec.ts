@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AppModule } from '../src/app.module.js';
 import { money, toMoneyString } from '../src/common/money/money.js';
 import { TelegramService } from '../src/modules/telegram/telegram.service.js';
+import { readMemberTiers } from './member-tiers.js';
 
 describe('Sales (e2e)', () => {
   let app: INestApplication<App>;
@@ -214,24 +215,32 @@ describe('Sales (e2e)', () => {
   });
 
   it('reverses member credit, spending, visits, tier and stock once across concurrent admin voids', async () => {
+    const { silver, gold } = await readMemberTiers(db);
+    // Keep both a payment and credit even when Silver starts at zero.
+    const total = money(silver.minTotalSpend).gte('0.02')
+      ? silver.minTotalSpend
+      : '0.02';
+    expect(money(total).lt(gold.minTotalSpend)).toBe(true);
+    const paid = '0.01';
+    const credit = toMoneyString(money(total).minus(paid));
     const memberId = await createMember();
-    const productId = await stock('credit', '10000.00');
+    const productId = await stock('credit', total);
     const sale = (
       await sell({
         member_id: memberId,
         lines: [{ productId, quantity: '1' }],
-        payments: [cash('100')],
+        payments: [cash(paid)],
       }).expect(201)
     ).body;
     expect(sale).toMatchObject({
-      total: '10000.00',
-      paidAmount: '100.00',
-      creditAmount: '9900.00',
+      total,
+      paidAmount: paid,
+      creditAmount: credit,
     });
     expect(await memberTotals(memberId)).toMatchObject({
       visitCount: 1,
-      totalSpend: '10000.00',
-      debtBalance: '9900.00',
+      totalSpend: total,
+      debtBalance: credit,
       level: { name: 'Silver' },
     });
     const date = new Intl.DateTimeFormat('sv-SE', {
@@ -272,7 +281,7 @@ describe('Sales (e2e)', () => {
       visitCount: 0,
       totalSpend: '0.00',
       debtBalance: '0.00',
-      levelId: null,
+      levelId: money(silver.minTotalSpend).isZero() ? silver.id : null,
     });
     expect(
       await db.query(

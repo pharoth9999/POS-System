@@ -361,6 +361,88 @@ describe('Stock (e2e)', () => {
     });
   });
 
+  describe('GET /stock/products', () => {
+    const ids: Record<'out' | 'low' | 'plenty', string> = {
+      out: '',
+      low: '',
+      plenty: '',
+    };
+    const search = `E2E-${run}-ps-`;
+    const list = (params: string) =>
+      asAdmin.get(
+        `/api/stock/products?locationId=${warehouseA.id}&search=${search}${params}`,
+      );
+
+    beforeAll(async () => {
+      ids.out = await createProduct('ps-out');
+      ids.low = await createProduct('ps-low');
+      ids.plenty = await createProduct('ps-plenty');
+      // LOW for any threshold above 0.001, IN_STOCK for any threshold below 1,000,000.
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Opening stock',
+          lines: [
+            { productId: ids.low, quantity: '0.001' },
+            { productId: ids.plenty, quantity: '1000000' },
+          ],
+        })
+        .expect(201);
+    });
+
+    it('lists every product with its stock at the location, 0 when it has none', async () => {
+      const res = await list('').expect(200);
+      expect(res.body.meta.total).toBe(3);
+      const byId = new Map(
+        (res.body.items as Array<{ id: string }>).map((item) => [item.id, item]),
+      );
+      expect(byId.get(ids.out)).toMatchObject({
+        quantity: '0.000',
+        held: '0.000',
+        available: '0.000',
+        stockStatus: 'OUT',
+        category: expect.any(Object),
+        unit: expect.any(Object),
+        imageUrl: null,
+        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 0, stockLevels: 0 },
+      });
+      expect(byId.get(ids.low)).toMatchObject({
+        quantity: '0.001',
+        stockStatus: 'LOW',
+      });
+      expect(byId.get(ids.plenty)).toMatchObject({
+        quantity: '1000000.000',
+        available: '1000000.000',
+        stockStatus: 'IN_STOCK',
+        // The opening-stock adjustment: one ledger row and one balance row.
+        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 1, stockLevels: 1 },
+      });
+    });
+
+    it('filters by stock status in SQL, so the total counts only matches', async () => {
+      for (const [status, id] of [
+        ['OUT', ids.out],
+        ['LOW', ids.low],
+        ['IN_STOCK', ids.plenty],
+      ] as const) {
+        const res = await list(`&stockStatus=${status}`).expect(200);
+        expect(res.body.meta.total).toBe(1);
+        expect(res.body.items[0].id).toBe(id);
+      }
+    });
+
+    it('rejects a missing location, IN_TRANSIT and an unknown status', async () => {
+      await asAdmin.get('/api/stock/products').expect(400);
+      await asAdmin
+        .get(`/api/stock/products?locationId=${inTransit.id}`)
+        .expect(400);
+      await list('&stockStatus=EMPTY').expect(400);
+      await asAdmin.get('/api/stock/products?locationId=999999').expect(404);
+    });
+  });
+
   describe('validation', () => {
     let productId: string;
 
