@@ -401,7 +401,7 @@
     },
     "noLevel": "Standard",
     "sortLabel": "Sort members",
-    "sortNewest": "Newest first",
+    "sortDefault": "Sort members",
     "sortNameAsc": "Name (A–Z)",
     "sortSpendDesc": "Total spend (high–low)",
     "sortDebtDesc": "Debt balance (high–low)",

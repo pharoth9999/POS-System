@@ -400,8 +400,8 @@
       "Diamond": "ពេជ្រ"
     },
     "noLevel": "ធម្មតា",
-    "sortLabel": "តម្រៀបសមាជិក",
-    "sortNewest": "ថ្មីបំផុត",
+    "sortLabel": "សមាជិកទាំងអស់",
+    "sortDefault": "សមាជិកទាំងអស់",
     "sortNameAsc": "ឈ្មោះ (ក–អ / A–Z)",
     "sortSpendDesc": "ចំណាយសរុប (ខ្ពស់–ទាប)",
     "sortDebtDesc": "បំណុល (ខ្ពស់–ទាប)",
