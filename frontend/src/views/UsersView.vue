@@ -393,7 +393,7 @@ function sortIndicator(key: SortKey): string {
               <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
             <div class="min-w-0">
-              <p class="truncate text-slate-800">{{ row.fullName }}</p>
+              <p class="truncate font-semibold text-slate-900">{{ row.fullName }}</p>
               <p class="mt-0.5 truncate text-sm text-slate-500">{{ row.username }}</p>
             </div>
           </div>

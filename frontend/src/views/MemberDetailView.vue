@@ -30,12 +30,11 @@ const backRouteName = computed(() =>
 )
 
 const saleColumns = computed<TableColumn<MemberSale>[]>(() => [
-  { key: 'receiptNo', label: t('members.receiptNo'), class: 'font-mono text-xs whitespace-nowrap' },
+  { key: 'receiptNo', label: t('members.receiptNo'), class: 'whitespace-nowrap' },
   { key: 'createdAt', label: t('members.paymentDate'), class: 'whitespace-nowrap' },
   { key: 'total', label: t('members.saleTotal'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'paidAmount', label: t('members.paidAmount'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'creditAmount', label: t('members.creditAmount'), align: 'right', class: 'whitespace-nowrap' },
-  { key: 'status', label: t('members.saleStatus') },
 ])
 
 const debtColumns = computed<TableColumn<MemberDebtPayment>[]>(() => [

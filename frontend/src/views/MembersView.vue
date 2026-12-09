@@ -340,7 +340,7 @@ async function confirmDelete() {
             <div class="min-w-0">
               <RouterLink
                 :to="{ name: detailRouteName, params: { id: row.id } }"
-                class="inline-flex min-h-11 items-center truncate text-slate-800 hover:text-brand-700 hover:underline"
+                class="inline-flex min-h-11 items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
               >
                 {{ row.name }}
               </RouterLink>
