@@ -53,11 +53,11 @@
   },
   "stock": {
     "title": "សារពើភណ្ឌ", "subtitle": "តាមដានចំនួនស្តុកនៅតាមទីតាំងនីមួយៗ។",
-    "location1": "ឃ្លាំង A", "location2": "ឃ្លាំង B", "location3": "ហាង C",
+      "location1": "ឃ្លាំង A", "location2": "ឃ្លាំង B", "location3": "ហាង C", "locationUncleChea": "អ៊ុំជា", "locationHomeMarket": "ហូមម៉ាកេត", "locationShop": "ហាង",
     "search": "ស្វែងរកស្តុក", "searchPlaceholder": "ស្វែងរកឈ្មោះផលិតផល ឬ SKU...", "allCategories": "គ្រប់ប្រភេទ",
     "product": "ផលិតផល", "sku": "SKU", "category": "ប្រភេទ", "buyPrice": "តម្លៃទិញ", "sellPrice": "តម្លៃលក់", "quantity": "ចំនួន", "updated": "កែប្រែចុងក្រោយ", "status": "ស្ថានភាព", "actions": "សកម្មភាព",
     "outOfStock": "អស់ពីស្តុក", "lowStock": "ស្តុកតិច", "inStock": "មានក្នុងស្តុក", "showing": "បង្ហាញ {count} ក្នុងចំណោម {total} ផលិតផល", "lowStockRule": "បង្ហាញស្តុកតិចតាមកម្រិតអប្បបរមារបស់ផលិតផលនីមួយៗ។",
-    "stockIn": "បញ្ចូលស្តុក", "stockOut": "ដកស្តុក", "stockInTitle": "កត់ត្រាការបញ្ចូលស្តុក", "stockOutTitle": "កត់ត្រាការដកស្តុក", "stockType": "ប្រភេទការបញ្ចូល", "purchase": "ទិញចូល", "adjustment": "កែសម្រួល", "productLines": "បញ្ជីផលិតផល", "addLine": "បន្ថែមជួរ", "removeLine": "ដកចេញ", "selectProduct": "ជ្រើសរើសផលិតផល", "unitCost": "ថ្លៃដើមក្នុងមួយឯកតា (ដុល្លារ)", "reason": "មូលហេតុ", "reasonPlaceholder": "ឧ. ទំនិញខូច", "confirmStockIn": "រក្សាទុកការបញ្ចូល", "confirmStockOut": "រក្សាទុកការដក", "stockInSuccess": "បានកត់ត្រាការបញ្ចូលស្តុក។", "stockOutSuccess": "បានកត់ត្រាការដកស្តុក។", "insufficientStock": "ចំនួនដែលស្នើសុំច្រើនជាងស្តុកដែលមាន។",
+      "stockIn": "បញ្ចូលស្តុក", "stockOut": "ដកស្តុក", "stockInTitle": "កត់ត្រាការបញ្ចូលស្តុក", "stockOutTitle": "កត់ត្រាការដកស្តុក", "stockType": "ប្រភេទការបញ្ចូល", "purchase": "ទិញចូល", "adjustment": "កែសម្រួល", "productLines": "បញ្ជីផលិតផល", "addLine": "បន្ថែមជួរ", "removeLine": "ដកចេញ", "selectProduct": "ជ្រើសរើសផលិតផល", "unitCost": "ថ្លៃដើមក្នុងមួយឯកតា (ដុល្លារ)", "reason": "មូលហេតុ", "reasonPlaceholder": "ឧ. ទំនិញខូច", "confirmStockIn": "រក្សាទុកការបញ្ចូល", "confirmStockOut": "រក្សាទុកការដក", "stockInSuccess": "បានកត់ត្រាការបញ្ចូលស្តុក។", "stockOutSuccess": "បានកត់ត្រាការដកស្តុក។", "insufficientStock": "ចំនួនដែលស្នើសុំច្រើនជាងស្តុកដែលមាន។", "supplier": "អ្នកផ្គត់ផ្គង់", "selectSupplier": "ជ្រើសរើសអ្នកផ្គត់ផ្គង់", "adjustmentReason": "មូលហេតុនៃការកែសម្រួល", "reasonDamaged": "ខូច", "reasonLost": "បាត់", "reasonOther": "ផ្សេងៗ", "note": "កំណត់ចំណាំ (ស្រេចចិត្ត)", "notePlaceholder": "បន្ថែមព័ត៌មានលម្អិត", "loadError": "មិនអាចទាញយកទិន្នន័យស្តុកបានទេ។", "invalid": "សូមពិនិត្យព័ត៌មានបញ្ចូលស្តុក ហើយព្យាយាមម្ដងទៀត។",
     "categories": { "drinks": "ភេសជ្ជៈ", "grocery": "គ្រឿងទេស" },
     "units": { "piece": "ដុំ", "bottle": "ដប" }
   },
