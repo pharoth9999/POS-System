@@ -11,12 +11,14 @@ withDefaults(
     loading?: boolean
     emptyText?: string
     maxHeight?: string
+    /** Minimum table width, useful for dense tables that should scroll horizontally. */
+    minWidth?: string
     /** No border or rounding: the table fills a card that already has them. */
     flush?: boolean
     /** Grow to fill a flex-column parent and scroll the rows inside (the header stays). */
     fill?: boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, flush: false, fill: false },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false },
 )
 
 defineSlots<
@@ -36,7 +38,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
 
 <template>
   <div
-    class="bg-white"
+    class="min-w-0 bg-white"
     :class="[
       flush ? '' : 'rounded-xl border border-slate-200',
       fill ? 'min-h-0 flex-1' : '',
@@ -44,7 +46,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
     ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
-    <table class="w-full text-sm" :aria-busy="loading">
+    <table class="w-full text-sm" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
       <thead
         class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"
