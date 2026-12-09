@@ -17,8 +17,10 @@ withDefaults(
     flush?: boolean
     /** Grow to fill a flex-column parent and scroll the rows inside (the header stays). */
     fill?: boolean
+    /** Use fixed column sizing when columns provide explicit widths. */
+    fixedLayout?: boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false },
 )
 
 defineSlots<
@@ -46,7 +48,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
     ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
-    <table class="w-full text-sm" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
+    <table class="w-full text-sm" :class="{ 'table-fixed': fixedLayout }" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
       <thead
         class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"
@@ -57,6 +59,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
             :key="column.key"
             scope="col"
             class="px-4 py-3 font-medium"
+            :style="column.width ? { width: column.width } : undefined"
             :class="[
               ALIGN[column.headerAlign ?? column.align ?? 'left'],
               column.headerClass,
@@ -84,6 +87,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
               v-for="column in columns"
               :key="column.key"
               class="px-4 py-3"
+              :style="column.width ? { width: column.width } : undefined"
               :class="[ALIGN[column.align ?? 'left'], column.class]"
             >
               <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">

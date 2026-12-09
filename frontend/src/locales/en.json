@@ -63,6 +63,13 @@
     "units": { "piece": "pcs", "bottle": "btl" }
   },
   "settings": {
+    "lowStockTitle": "Low-stock threshold",
+    "lowStockDescription": "Set the global quantity that triggers low-stock alerts at every location.",
+    "lowStockThreshold": "Alert when stock is at or below",
+    "lowStockDefault": "Default: 10 units",
+    "thresholdSaved": "Low-stock threshold saved.",
+    "thresholdLoadFailed": "Could not load the low-stock threshold.",
+    "thresholdSaveFailed": "Could not save the low-stock threshold.",
     "accountDescription": "Manage your account and security settings.",
     "passwordDescription": "Use your current password to choose a new password for this account."
   },
