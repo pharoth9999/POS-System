@@ -237,6 +237,7 @@
     "exportXlsx": "Excel (.xlsx)",
     "exportCsv": "CSV (.csv)",
     "image": {
+      "view": "View the image of {name}",
       "hint": "Supports PNG, JPG & WEBP up to 2 MB",
       "wrongType": "Choose a JPEG, PNG or WebP image.",
       "tooLarge": "The image is larger than 2 MB.",

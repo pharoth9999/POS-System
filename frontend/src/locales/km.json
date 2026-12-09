@@ -236,6 +236,7 @@
     "exportXlsx": "Excel (.xlsx)",
     "exportCsv": "CSV (.csv)",
     "image": {
+      "view": "មើលរូបភាពរបស់ {name}",
       "hint": "គាំទ្រ PNG, JPG និង WEBP មិនលើស 2 MB",
       "wrongType": "សូមជ្រើសរើសរូបភាព JPEG, PNG ឬ WebP។",
       "tooLarge": "រូបភាពធំជាង 2 MB។",

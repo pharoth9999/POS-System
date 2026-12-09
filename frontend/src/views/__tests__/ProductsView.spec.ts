@@ -15,7 +15,14 @@ const locations: Location[] = [
   { id: '1', code: 'WH_A', name: 'Warehouse A', type: 'WAREHOUSE', canSell: false, isActive: true },
   { id: '2', code: 'WH_B', name: 'Warehouse B', type: 'WAREHOUSE', canSell: false, isActive: true },
   { id: '3', code: 'SHOP_C', name: 'Shop C', type: 'SHOP', canSell: true, isActive: true },
-  { id: '4', code: 'IN_TRANSIT', name: 'In transit', type: 'TRANSIT', canSell: false, isActive: true },
+  {
+    id: '4',
+    code: 'IN_TRANSIT',
+    name: 'In transit',
+    type: 'TRANSIT',
+    canSell: false,
+    isActive: true,
+  },
 ]
 const category = { id: 'c1', nameKm: 'ភេសជ្ជៈ', nameEn: 'Drinks', isActive: true } as Category
 const unit = { id: 'u1', nameKm: 'កំប៉ុង', nameEn: 'Can', isActive: true } as Unit
@@ -77,6 +84,7 @@ const product = (id: string, overrides: Partial<ProductStock>): ProductStock => 
 })
 const rows = [
   product('1', {
+    imageUrl: 'http://img/1.webp',
     thumbnailUrl: 'http://img/1-thumb.webp',
     held: '20.000',
     available: '100.000',
@@ -138,6 +146,30 @@ describe('ProductsView', () => {
     expect(wrapper.findAll('button[role="combobox"]').map((b) => b.text())).not.toContain(
       'Warehouse A',
     )
+  })
+
+  it('shows the full-size image when the thumbnail is clicked, and Escape closes it', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
+    // A product without an image has no button to open.
+    expect(
+      wrapper.findAll('tbody tr')[1]!.find('button[aria-label^="View the image"]').exists(),
+    ).toBe(false)
+
+    await wrapper.get('button[aria-label="View the image of Product 1"]').trigger('click')
+    const viewer = wrapper.get('[data-testid="image-viewer"]')
+    expect(viewer.get('img').attributes('src')).toBe('http://img/1.webp')
+    expect(viewer.text()).not.toContain('Product 1')
+
+    await viewer.get('button[aria-label="Close"]').trigger('click')
+    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
+
+    // Escape closes it too.
+    await wrapper.get('button[aria-label="View the image of Product 1"]').trigger('click')
+    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
   })
 
   it('sends the category and status filters to the backend', async () => {
@@ -225,7 +257,10 @@ describe('ProductsView', () => {
     const items = wrapper.findAll('[role="menuitem"]')
     expect(items.map((item) => item.text())).toEqual(['Edit', 'Activate', 'Delete'])
     await items[1]!.trigger('click')
-    const confirm = wrapper.findAll('button').filter((b) => b.text() === 'Activate').at(-1)!
+    const confirm = wrapper
+      .findAll('button')
+      .filter((b) => b.text() === 'Activate')
+      .at(-1)!
     await confirm.trigger('click')
     await flushPromises()
 
@@ -308,7 +343,11 @@ describe('ProductsView', () => {
     await wrapper.findAll('[role="menuitem"]').at(-1)!.trigger('click')
 
     expect(wrapper.text()).toContain("Delete Product 2? This can't be undone.")
-    await wrapper.findAll('button').filter((b) => b.text() === 'Delete').at(-1)!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === 'Delete')
+      .at(-1)!
+      .trigger('click')
     await flushPromises()
 
     expect(productService.remove).toHaveBeenCalledWith('2')
@@ -328,7 +367,11 @@ describe('ProductsView', () => {
     const wrapper = await mountPage()
     await wrapper.findAll('tbody tr')[1]!.get('button[aria-haspopup="menu"]').trigger('click')
     await wrapper.findAll('[role="menuitem"]').at(-1)!.trigger('click')
-    await wrapper.findAll('button').filter((b) => b.text() === 'Delete').at(-1)!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === 'Delete')
+      .at(-1)!
+      .trigger('click')
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toContain(
