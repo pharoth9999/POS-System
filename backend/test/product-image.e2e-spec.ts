@@ -332,4 +332,22 @@ describe('Product images (e2e)', () => {
         );
     });
   });
+
+  it('deleting a product removes its image files from storage', async () => {
+    const [row] = (await db.query(
+      `INSERT INTO products (code, name_km, category_id, unit_id, buy_price, sell_price)
+       VALUES ($1, 'លុប', (SELECT min(id) FROM categories), (SELECT min(id) FROM units), '1.00', '2.00')
+       RETURNING id`,
+      [`E2E-IMG-DEL-${run}`],
+    )) as Array<{ id: string }>;
+    const { body } = (await upload(row!.id, await image(400, 400, 'png'), 'image/png').expect(
+      200,
+    )) as { body: ProductBody };
+    expect((await fetchPublic(body.imageUrl!)).status).toBe(200);
+
+    await http().delete(`/api/products/${row!.id}`).set('Cookie', adminCookie).expect(204);
+
+    expect((await fetchPublic(body.imageUrl!)).status).toBe(404);
+    expect((await fetchPublic(body.thumbnailUrl!)).status).toBe(404);
+  });
 });

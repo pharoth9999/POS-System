@@ -2,6 +2,16 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-08: Products can be hard-deleted, but only when nothing uses them
+**Decision:** `DELETE /products/:id` deletes a product and its own rows (price history, low-stock alerts, image files) only when no sale, purchase, transfer, stock movement or stock balance references it; otherwise 409 with the counts ("This product has 37 sales and stock history. Mark it inactive instead."). Deactivating stays the way to retire a product that was ever used. The check and the delete share one transaction with the product row locked FOR UPDATE.
+**Reason:** products added by mistake (a typo'd code, a duplicate) cluttered the list forever. Anything with history must stay, so receipts, reports and the stock ledger never lose their product. The lock makes concurrent sales wait and then fail, instead of referencing a product being deleted.
+**Cost:** the audit log keeps the deleted product's id and fields, but nothing else does.
+
+## 2026-12-08: Stock status: low at or below the threshold, 10 by default
+**Decision:** a product is `OUT` at 0 on hand, `LOW` when on hand is above 0 and at or below `settings.low_stock_threshold`, and `IN_STOCK` above it (`modules/stock/stock-status.ts`). While the setting isn't set, the threshold is `10` (`DEFAULT_LOW_STOCK_THRESHOLD`). The status uses on hand, not available. Responses with CORS also expose `Content-Disposition`, so the browser can read a download's file name.
+**Reason:** the products page needed the status before the Settings page and the low-stock alert exist. One function for both the TypeScript and the SQL keeps the page, the filter and the future Telegram alert in step. "At or below" matches the stock page's demo rule.
+**Cost:** until the admin sets the threshold, every product with 1–10 on hand shows as low, whatever its usual volume.
+
 ## 2026-12-08: Members: `member_code_seq`, debt-checked soft delete, and cashier registration
 **Decision:** Added PostgreSQL sequence `member_code_seq` and `members.deleted_at` in migration `MembersCodeSeqAndSoftDelete` (without `is_active`). Member codes are auto-generated server-side as `MBR-00001` (5+ digits) on creation. Both `ADMIN` and `CASHIER` can list, view, and create members (`GET /members`, `GET /members/:id`, `POST /members`); only `ADMIN` can edit (`PATCH /members/:id`) or soft-delete (`DELETE /members/:id`), and deletion is blocked (`409 Conflict`) if `debt_balance > 0`.
 **Reason:** A DB sequence avoids duplicate code races under concurrent registrations at the counter. Cashiers need to register new customers on the spot at Shop C, while edits and deletion remain admin-controlled. Soft delete preserves `sales` and `debt_payments` foreign keys while protecting unpaid debt balances.

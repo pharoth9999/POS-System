@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import type { IconName } from '@/components/base/icons'
 
 /**
  * The "⋮" button for a table row's actions:
@@ -27,6 +28,10 @@ const props = defineProps<{
   label: string
   items: ActionMenuItem[]
   disabled?: boolean
+  /** Show a text button (like a secondary BaseButton, with a ▾) instead of the ⋮ icon, e.g. "Export". */
+  text?: string
+  /** Icon before `text`. */
+  icon?: IconName
 }>()
 const emit = defineEmits<{ select: [key: string] }>()
 
@@ -136,9 +141,14 @@ function onMenuKeydown(event: KeyboardEvent) {
     <button
       ref="trigger"
       type="button"
-      class="grid size-11 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
-      :class="open && 'bg-slate-100'"
-      :aria-label="label"
+      class="rounded-lg focus-visible:outline-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+      :class="[
+        text
+          ? 'inline-flex min-h-11 items-center gap-2 bg-white px-4 font-medium text-slate-800 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
+          : 'grid size-11 place-items-center text-slate-500 hover:bg-slate-100',
+        open && (text ? 'bg-slate-50' : 'bg-slate-100'),
+      ]"
+      :aria-label="text ? undefined : label"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
@@ -146,7 +156,16 @@ function onMenuKeydown(event: KeyboardEvent) {
       @click="open ? close() : show()"
       @keydown="onTriggerKeydown"
     >
-      <BaseIcon name="option" class="size-5 text-ink" />
+      <template v-if="text">
+        <BaseIcon v-if="icon" :name="icon" class="size-4" />
+        {{ text }}
+        <BaseIcon
+          name="chevron-down"
+          class="size-4 text-slate-500 transition-transform"
+          :class="open && 'rotate-180'"
+        />
+      </template>
+      <BaseIcon v-else name="option" class="size-5 text-ink" />
     </button>
     <Teleport to="body">
       <div

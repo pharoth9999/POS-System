@@ -20,8 +20,12 @@ import { Role } from '../../common/enums/role.enum.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { StockInDto } from './dto/stock-in.dto.js';
 import { StockOutDto } from './dto/stock-out.dto.js';
-import { StockQueryDto } from './dto/stock-query.dto.js';
 import {
+  ProductStockQueryDto,
+  StockQueryDto,
+} from './dto/stock-query.dto.js';
+import {
+  ProductStockDto,
   StockChangeResultDto,
   StockLevelDto,
 } from './dto/stock-response.dto.js';
@@ -39,6 +43,23 @@ export class StockController {
   @ApiErrorResponses({ 400: 'Invalid location_id, page or limit' })
   findLevels(@Query() query: StockQueryDto) {
     return this.stockService.findLevels(query);
+  }
+
+  /**
+   * Products with their stock at one location, for the products page. Takes the GET /products
+   * filters plus stockStatus, so paging and the total count the filtered rows.
+   */
+  @Get('products')
+  @ApiPaginatedResponse(
+    ProductStockDto,
+    'Same order as GET /products: exact code match first, then by Khmer name',
+  )
+  @ApiErrorResponses({
+    400: 'Missing or invalid locationId, invalid filter, or an inactive or IN_TRANSIT location',
+    404: 'Unknown location',
+  })
+  findProducts(@Query() query: ProductStockQueryDto) {
+    return this.stockService.findProducts(query);
   }
 
   /** Purchase from a supplier, or an adjustment (e.g. opening stock). */

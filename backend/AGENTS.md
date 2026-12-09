@@ -41,6 +41,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
   `PaginationQueryDto` + `paginate()`, `CatalogQueryDto` (adds `isActive`), filters.
   `@BooleanQuery()` (`decorators/`) for a `true`/`false` query param (implicit conversion would read "false" as true).
+  Sale and stock lines use `ProductQuantityDto` (productId and quantity).
   DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
   They take decimals as strings and reject JSON numbers.
   Swagger (`decorators/api-docs.decorator.ts`): `@ApiCookieSession()` on a controller behind login,
@@ -49,7 +50,8 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
   `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `MembersService.getForSale()`,
-  `MembersService.recordSale(manager, memberId, saleTotal)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `MembersService.recordSale(manager, memberId, saleTotal, creditAmount?)`,
+  `MembersService.reverseSale(manager, memberId, saleTotal, creditAmount)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
   `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
@@ -60,7 +62,10 @@ the module's own folder and other modules' exported services. Use what exists. I
   money as `{ decimal }` number cells). Return them as a `StreamableFile` with `disposition: attachment` (see `ProductsController.export`).
 - Seeds and scripts: a script that must follow the app's rules boots `NestFactory.createApplicationContext(AppModule)`
   and calls the services (see `import-products.ts`).
-- Products: `ProductsService` `create()`, `setImage()` and `findForStockChange()`. Prices change only through it, so `product_price_history` stays complete.
+- Products: `ProductsService` `create()`, `setImage()`, `findForStockChange()`, `usage(manager, ids)` (what references each product: sales, purchases, transfers, stock) and `remove()` (hard delete, only when unused). Prices change only through it, so `product_price_history` stays complete.
+  `ProductsService.listQuery(filters)` is the product list's query builder (alias `p`, search/category/active filters, order): join onto it instead of copying the filters (see `StockService.findProducts()`).
+- Low stock: `SettingsService.getLowStockThreshold(manager)` (the global threshold, `10` while unset) and `stockStatusOf(quantity, threshold)` / `stockStatusSql(expr, status)`
+  in `stock/stock-status.ts` (OUT / LOW at or below the threshold / IN_STOCK). The low-stock alert must use these so it agrees with the products page.
 - Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
   and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
   `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.

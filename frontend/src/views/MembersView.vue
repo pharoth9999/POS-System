@@ -420,7 +420,7 @@ async function confirmDelete() {
           />
           <p v-if="formError" role="alert" class="text-sm text-red-600">{{ t(formError) }}</p>
         </div>
-        <div class="sticky bottom-0 -mx-5 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4">
+        <div class="sticky -bottom-4 -mx-5 -mb-4 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4">
           <BaseButton
             variant="secondary"
             :disabled="saving"

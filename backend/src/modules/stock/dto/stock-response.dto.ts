@@ -1,9 +1,13 @@
 import { ApiProperty, IntersectionType, OmitType } from '@nestjs/swagger';
 import { Location } from '../../locations/entities/location.entity.js';
-import { ProductImageUrlsDto } from '../../products/dto/product-response.dto.js';
+import {
+  ProductImageUrlsDto,
+  ProductResponseDto,
+} from '../../products/dto/product-response.dto.js';
 import { Product } from '../../products/entities/product.entity.js';
 import { Unit } from '../../units/entities/unit.entity.js';
 import { StockLevel } from '../entities/stock-level.entity.js';
+import { StockStatus } from '../stock-status.js';
 
 /** One line of a stock in/out response. */
 export class StockMovementResultDto {
@@ -79,4 +83,43 @@ export class StockLevelDto extends OmitType(StockLevel, [
       'quantity − held: what stock out, a transfer request or a direct send may take',
   })
   available: string;
+}
+
+/** Counts of what uses a product (products/product-usage.ts). */
+export class ProductUsageDto {
+  @ApiProperty({ example: 37, description: 'Sales that include it' })
+  sales: number;
+
+  @ApiProperty({ example: 2, description: 'Purchases that include it' })
+  purchases: number;
+
+  @ApiProperty({ example: 1, description: 'Transfers that include it' })
+  transfers: number;
+
+  @ApiProperty({ example: 40, description: 'Stock movements (ledger rows, adjustments included)' })
+  stockMovements: number;
+
+  @ApiProperty({ example: 1, description: 'Stock balance rows, at any location' })
+  stockLevels: number;
+}
+
+/** One row of GET /stock/products: a product with its stock at the chosen location. */
+export class ProductStockDto extends ProductResponseDto {
+  @ApiProperty({ example: '48.000', description: 'On hand at the location. 0 when it never had any.' })
+  quantity: string;
+
+  @ApiProperty({ example: '20.000', description: 'Held for open transfer requests from the location' })
+  held: string;
+
+  @ApiProperty({ example: '28.000', description: 'quantity − held' })
+  available: string;
+
+  @ApiProperty({ enum: StockStatus, example: StockStatus.IN_STOCK, description: 'From quantity and the low-stock threshold' })
+  stockStatus: StockStatus;
+
+  @ApiProperty({
+    type: () => ProductUsageDto,
+    description: 'What uses the product. DELETE /products/:id works only when every count is 0.',
+  })
+  usage: ProductUsageDto;
 }

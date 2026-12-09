@@ -34,6 +34,7 @@
     "logoutFailed": "Could not contact the server. Your session was cleared from this browser."
   },
   "nav": {
+    "catalog": "Catalog",
     "categories": "Categories",
     "units": "Units",
     "dashboard": "Dashboard",
@@ -49,6 +50,17 @@
     "openPos": "Open POS",
     "backOffice": "Back office",
     "menu": "Menu"
+  },
+  "stock": {
+    "title": "Inventory",
+    "subtitle": "Track stock balances across your locations.",
+    "location1": "Warehouse A", "location2": "Warehouse B", "location3": "Shop C",
+    "search": "Search stock", "searchPlaceholder": "Search product name or SKU...", "allCategories": "All categories",
+    "product": "Product", "sku": "SKU", "category": "Category", "buyPrice": "Buy price", "sellPrice": "Sell price", "quantity": "Quantity", "updated": "Updated", "status": "Status", "actions": "Actions",
+    "outOfStock": "Out of stock", "lowStock": "Low stock", "inStock": "In stock", "showing": "Showing {count} of {total} products", "lowStockRule": "Low stock is highlighted at each product's minimum level.",
+    "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.",
+    "categories": { "drinks": "Drinks", "grocery": "Grocery" },
+    "units": { "piece": "pcs", "bottle": "btl" }
   },
   "settings": {
     "accountDescription": "Manage your account and security settings.",
@@ -117,6 +129,13 @@
     "nameKm": "Khmer name",
     "nameEn": "English name",
     "abbreviation": "Abbreviation",
+    "placeholder": {
+      "categoryKm": "e.g. ភេសជ្ជៈ",
+      "categoryEn": "e.g. Drinks",
+      "unitKm": "e.g. ដប",
+      "unitEn": "e.g. Bottle",
+      "abbreviation": "e.g. btl"
+    },
     "status": "Status",
     "actions": "Actions",
     "search": "Search by Khmer or English name",
@@ -173,6 +192,12 @@
     "allCategories": "All categories",
     "chooseCategory": "Select a category",
     "chooseUnit": "Select a unit",
+    "placeholder": {
+      "sku": "e.g. DRK-001",
+      "nameKm": "e.g. ទឹកសុទ្ធ ៥០០មល",
+      "nameEn": "e.g. Drinking water 500ml",
+      "price": "0.00"
+    },
     "inactiveOption": "{name} (inactive)",
     "empty": "No products found.",
     "catalogRequired": "An active category and unit are required to add a product.",
@@ -182,7 +207,49 @@
     "deactivated": "Product deactivated.",
     "invalid": "Check the product details and make sure any new category or unit is active.",
     "notFound": "This product could not be found.",
-    "duplicateSku": "This SKU is already in use."
+    "duplicateSku": "This SKU is already in use.",
+    "deleted": "Product deleted.",
+    "deleteTitle": "Delete product",
+    "deleteHint": "Its price history and image are deleted too. Use this only for a product added by mistake.",
+    "deleteRefused": "{name} has just been used (a sale, purchase, transfer or stock change), so it can't be deleted. Mark it inactive instead.",
+    "usage": {
+      "sales": "{count} sale | {count} sales",
+      "purchases": "{count} purchase | {count} purchases",
+      "transfers": "{count} transfer | {count} transfers",
+      "stock": "stock history",
+      "hint": "Has {summary}",
+      "blocked": "This product has {summary}. Mark it inactive instead."
+    },
+    "product": "Product",
+    "stock": "Stock",
+    "description": "Manage products, prices and images, and see their stock at each location.",
+    "count": "{count} product | {count} products",
+    "searchPlaceholder": "Search product name or SKU…",
+    "stockStatus": {
+      "IN_STOCK": "In stock",
+      "LOW": "Low stock",
+      "OUT": "Out of stock"
+    },
+    "availableQty": "{qty} available",
+    "activated": "Product activated.",
+    "deactivateHint": "It stays on past sales and reports, but can't be sold, stocked or transferred until you activate it again.",
+    "export": "Export",
+    "exportXlsx": "Excel (.xlsx)",
+    "exportCsv": "CSV (.csv)",
+    "image": {
+      "hint": "Supports PNG, JPG & WEBP up to 2 MB",
+      "wrongType": "Choose a JPEG, PNG or WebP image.",
+      "tooLarge": "The image is larger than 2 MB.",
+      "unavailable": "Image storage isn't available right now.",
+      "failed": "The product was saved, but not its image: {reason}"
+    }
+  },
+  "upload": {
+    "drop": "Drop your image here, or {browse}",
+    "replace": "Drop a new image here, or {browse}",
+    "preview": "Image preview",
+    "remove": "Remove image",
+    "browse": "browse"
   },
   "common": {
     "loading": "Loading…",

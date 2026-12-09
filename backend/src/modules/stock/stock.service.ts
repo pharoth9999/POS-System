@@ -22,8 +22,14 @@ import { SettingsService } from '../settings/settings.service.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { type StockInDto, StockInType } from './dto/stock-in.dto.js';
 import type { StockOutDto } from './dto/stock-out.dto.js';
-import type { StockChangeResultDto } from './dto/stock-response.dto.js';
-import type { StockQueryDto } from './dto/stock-query.dto.js';
+import type {
+  ProductStockDto,
+  StockChangeResultDto,
+} from './dto/stock-response.dto.js';
+import type {
+  ProductStockQueryDto,
+  StockQueryDto,
+} from './dto/stock-query.dto.js';
 import { Purchase } from './entities/purchase.entity.js';
 import { PurchaseLine } from './entities/purchase-line.entity.js';
 import { StockLevel } from './entities/stock-level.entity.js';
@@ -31,6 +37,8 @@ import {
   MovementType,
   StockMovement,
 } from './entities/stock-movement.entity.js';
+import { stockStatusOf, stockStatusSql } from './stock-status.js';
+import { NO_USAGE } from '../products/product-usage.js';
 
 /** One line of a stock change after validation, with the USD cost to record on the movement. */
 interface MovementLine {
@@ -125,6 +133,71 @@ export class StockService {
       });
     }
     return paginate([levels, total], query);
+  }
+
+  /**
+   * Products (the GET /products filters and order) with on hand, held, available and stock
+   * status at one location. The stock-status filter runs in SQL, so paging stays correct.
+   * A product with no stock_levels row there has 0.
+   */
+  async findProducts(
+    query: ProductStockQueryDto,
+  ): Promise<Paginated<ProductStockDto>> {
+    const manager = this.dataSource.manager;
+    const location = await this.locations.getForStockChange(
+      manager,
+      query.locationId,
+    );
+    const threshold = await this.settings.getLowStockThreshold(manager);
+    // stock_levels has one row per (location, product), so the join keeps one row per product.
+    const qb = this.products
+      .listQuery(query)
+      .leftJoin(
+        StockLevel,
+        'sl',
+        'sl.productId = p.id AND sl.locationId = :locationId',
+        { locationId: location.id },
+      );
+    if (query.stockStatus)
+      qb.andWhere(
+        stockStatusSql('COALESCE(sl.quantity, 0)', query.stockStatus),
+        { threshold },
+      );
+    const [products, total] = await qb
+      .offset(query.skip)
+      .limit(query.limit)
+      .getManyAndCount();
+
+    const ids = products.map((product) => product.id);
+    const usage = await this.products.usage(manager, ids);
+    const onHand = new Map<string, string>();
+    const held = new Map<string, string>();
+    if (ids.length) {
+      const levels = (await manager.query(
+        `SELECT "product_id", "quantity" FROM "stock_levels"
+         WHERE "location_id" = $1 AND "product_id" = ANY($2::bigint[])`,
+        [location.id, ids],
+      )) as Array<{ product_id: string; quantity: string }>;
+      for (const row of levels) onHand.set(row.product_id, row.quantity);
+      const rows = (await manager.query(HELD_SQL, [location.id, ids])) as Array<{
+        product_id: string;
+        held: string;
+      }>;
+      for (const row of rows) held.set(row.product_id, row.held);
+    }
+
+    const items = products.map((product) => {
+      const quantity = new Decimal(onHand.get(product.id) ?? '0');
+      const reserved = new Decimal(held.get(product.id) ?? '0');
+      return Object.assign(this.products.withImageUrls(product), {
+        quantity: quantity.toFixed(3),
+        held: reserved.toFixed(3),
+        available: quantity.minus(reserved).toFixed(3),
+        stockStatus: stockStatusOf(quantity.toFixed(), threshold),
+        usage: usage.get(product.id) ?? { ...NO_USAGE },
+      });
+    });
+    return paginate([items, total], query);
   }
 
   /**
@@ -525,7 +598,7 @@ function toQuantityString(value: string): string {
 }
 
 /** Rejects a product listed twice in one request; returns the ids. */
-function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
+export function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
   const ids = lines.map((line) => line.productId);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) {

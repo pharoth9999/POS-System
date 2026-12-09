@@ -339,7 +339,7 @@ async function runConfirm() {
     >
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <p
-          class="inline-flex min-h-8 items-center rounded-full bg-brand-50 px-4 text-sm font-medium text-brand-700"
+          class="text-sm text-slate-500"
         >
           {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
         </p>

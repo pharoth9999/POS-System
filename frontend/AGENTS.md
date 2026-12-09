@@ -38,9 +38,9 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder; `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal` (`#title-extra` slot for a badge after the title, `#footer` for buttons), `BaseTable` (`max-height` prop: rows scroll, header stays;
-  `flush`: no border, for a table inside a card; `fill`: grow inside a flex-column card and scroll the rows, see `TransfersView` for a page that fills the screen), `BaseSearchInput` (search box with icon), `BaseActionMenu` (the ⋮ row-actions menu: `items` with `key`, `label`, `tone`, `disabled`; emits `select`), `PagePlaceholder`, `ReceiptPrint`.
-  Table pages follow the card layout in `CatalogManagement.vue`: toolbar (count pill, `BaseSearchInput`, filters) → `BaseTable flush` →
+- UI: `BaseButton`, `BaseInput`, `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder (shown in the empty box, left out of the list); `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; `add-label` adds a "+ Add …" first row that emits `add` (e.g. create a category from the product form); the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal` (`#title-extra` slot for a badge after the title, `#footer` for buttons, `placement="right"` for a drawer; modals can stack: Escape closes only the top one), `BaseTable` (`max-height` prop: rows scroll, header stays;
+  `flush`: no border, for a table inside a card; `fill`: grow inside a flex-column card and scroll the rows, see `TransfersView` for a page that fills the screen), `BaseSearchInput` (search box with icon), `BaseImageDropzone` (dashed drop box with "browse" and a preview; emits `pick(file)` / `remove`, the parent checks type and size), `BaseActionMenu` (the ⋮ row-actions menu: `items` with `key`, `label`, `tone`, `disabled`; emits `select`; `text` + `icon` turn the ⋮ into a text button, e.g. the products Export menu), `PagePlaceholder`, `ReceiptPrint`.
+  Table pages follow the card layout in `CatalogManagement.vue`: toolbar (count text `text-sm text-slate-500` like UsersView, `BaseSearchInput`, filters) → `BaseTable flush` →
   `<BasePagination>` footer (range text, page size, numbered pages; wire it to `usePagination()` `goTo` / `setLimit`).
   Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
   add new icons to `components/base/icons.ts`; an icon with a cut-out symbol, like the Heroicons circles, adds `'evenodd'` as a third entry). Don't use `<img>` for icons.
@@ -49,11 +49,16 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
-- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`, `memberService`.
+  Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
+- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend),
+  `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`.
 - Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
+  `CatalogEntryForm.vue` is the add/edit form alone (names, unit abbreviation, validation; emits `save` with trimmed values), also used by the product form's quick add.
 - Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
+  The admin sidebar is the `NAV` list in `AdminLayout.vue`: a `link`, or a `group` that opens a list of links and has no page of its own
+  (Catalog = products, categories, units). A group opens by itself on one of its pages. A new page goes in `NAV` and gets a `nav.<name>` key.
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.
 - A pattern used in 2+ places becomes a component, composable or util.
 - When you add something reusable, list it above so the next agent finds it.
