@@ -111,6 +111,7 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Business rules
 - **Stock:** tracked per product per location. Every change is written to stock history.
+  Stock in (purchase, adjustment) and stock out (write-off) only at `WH_A`. WH_B and SHOP_C get stock through transfers and lose it through sales.
 - **Transfers:** only WH_A → WH_B and WH_B → SHOP_C, through the virtual `IN_TRANSIT` location. Full spec: `docs/features/transfers.md`.
   - The receiver usually **requests** first (`REQUESTED`). The requested amount is **held** at the sender:
     available = on hand − open requests. Requests, direct sends and stock out may only use available stock.

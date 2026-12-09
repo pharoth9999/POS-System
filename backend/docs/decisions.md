@@ -2,6 +2,11 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-09: Stock in and stock out only at WH_A
+**Decision:** `POST /stock/in` (purchases and adjustments) and `POST /stock/out` (write-offs) are allowed only at the location with code `WH_A` (named ឃ្លាំងពូជា locally). WH_B and SHOP_C return 400 "Stock in is only allowed at WH_A, not WH_B. Other locations get stock through transfers." They get stock through transfers and lose it through sales and transfer shortages. The check matches the code, not the name, because names can be edited.
+**Reason:** the owner's request: goods enter the business at Warehouse A only, so every unit at B and C can be traced to a transfer.
+**Cost:** WH_B and SHOP_C can't record damage, loss or a count correction after the goods have arrived. Damage on arrival is recorded when the transfer is received (`RECEIVED_SHORT` with a reason). Anything later needs a new feature (e.g. an admin-only adjustment at B and C) if the shop asks for it.
+
 ## 2026-12-08: Products can be hard-deleted, but only when nothing uses them
 **Decision:** `DELETE /products/:id` deletes a product and its own rows (price history, low-stock alerts, image files) only when no sale, purchase, transfer, stock movement or stock balance references it; otherwise 409 with the counts ("This product has 37 sales and stock history. Mark it inactive instead."). Deactivating stays the way to retire a product that was ever used. The check and the delete share one transaction with the product row locked FOR UPDATE.
 **Reason:** products added by mistake (a typo'd code, a duplicate) cluttered the list forever. Anything with history must stay, so receipts, reports and the stock ledger never lose their product. The lock makes concurrent sales wait and then fail, instead of referencing a product being deleted.
