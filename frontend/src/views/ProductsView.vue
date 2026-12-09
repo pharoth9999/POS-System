@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
@@ -76,6 +77,14 @@ const exporting = ref(false)
 const editor = ref<Editor | null>(null)
 const formError = ref('')
 const statusTarget = ref<Product | null>(null)
+/** The product whose image is shown full screen. */
+const viewing = ref<Row | null>(null)
+const viewerOpen = computed({
+  get: () => viewing.value !== null,
+  set: (isOpen) => {
+    if (!isOpen) viewing.value = null
+  },
+})
 const deleteTarget = ref<Row | null>(null)
 /** Set when the delete was refused (409): something started using the product meanwhile. */
 const deleteBlocked = ref(false)
@@ -496,11 +505,7 @@ async function exportProducts(format: string) {
     <p v-else-if="catalogReady && !canAdd" class="text-sm text-slate-600">
       {{ t('products.catalogRequired') }}
     </p>
-    <p
-      v-if="listError"
-      role="alert"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-    >
+    <p v-if="listError" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ t(listError) }}
       <button type="button" class="ml-2 font-semibold underline" @click="retry">
         {{ t('common.retry') }}
@@ -511,9 +516,7 @@ async function exportProducts(format: string) {
       class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
     >
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
-        <p
-          class="text-sm text-slate-500"
-        >
+        <p class="text-sm text-slate-500">
           {{ location ? `${location.name} • ` : '' }}{{ t('products.count', pager.total.value) }}
         </p>
         <div class="hidden flex-1 sm:block" />
@@ -535,12 +538,7 @@ async function exportProducts(format: string) {
             {{ displayName(category) }}
           </option>
         </BaseSelect>
-        <BaseSelect
-          v-model="status"
-          :label="t('catalog.status')"
-          hide-label
-          class="sm:!w-40"
-        >
+        <BaseSelect v-model="status" :label="t('catalog.status')" hide-label class="sm:!w-40">
           <option value="">{{ t('catalog.statusAll') }}</option>
           <option v-for="value in STATUS_FILTERS" :key="value" :value="value">
             {{ t(`products.stockStatus.${value}`) }}
@@ -563,13 +561,20 @@ async function exportProducts(format: string) {
             <div
               class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
             >
-              <img
+              <button
                 v-if="row.thumbnailUrl"
-                :src="row.thumbnailUrl"
-                alt=""
-                loading="lazy"
-                class="size-full object-contain"
-              />
+                type="button"
+                class="size-full"
+                :aria-label="t('products.image.view', { name: displayName(row) })"
+                @click="viewing = row"
+              >
+                <img
+                  :src="row.thumbnailUrl"
+                  alt=""
+                  loading="lazy"
+                  class="size-full object-contain"
+                />
+              </button>
               <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
             </div>
             <div class="min-w-0">
@@ -597,10 +602,7 @@ async function exportProducts(format: string) {
           >
             {{ formatQuantity(row.quantity) }}
           </span>
-          <span
-            v-if="row.held !== '0.000'"
-            class="block text-xs font-normal text-slate-500"
-          >
+          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">
             {{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}
           </span>
         </template>
@@ -730,5 +732,10 @@ async function exportProducts(format: string) {
         </BaseButton>
       </template>
     </BaseModal>
+    <BaseImageViewer
+      v-model:open="viewerOpen"
+      :src="viewing?.imageUrl ?? viewing?.thumbnailUrl ?? null"
+      :alt="viewing ? displayName(viewing) : undefined"
+    />
   </section>
 </template>
