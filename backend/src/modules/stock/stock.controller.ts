@@ -68,7 +68,7 @@ export class StockController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: StockChangeResultDto })
   @ApiErrorResponses({
-    400: 'Invalid body (e.g. a JSON number instead of a string, missing supplierId/reason/unitCost, a product twice), inactive or IN_TRANSIT location, inactive or unknown product, inactive supplier',
+    400: 'Invalid body (e.g. a JSON number instead of a string, missing supplierId/reason/unitCost, a product twice), a location other than WH_A, inactive or unknown product, inactive supplier',
     404: 'Unknown location or supplier',
     409: 'PURCHASE only: no USD to KHR exchange rate set',
   })
@@ -85,7 +85,7 @@ export class StockController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: StockChangeResultDto, description: 'qtyChange is negative' })
   @ApiErrorResponses({
-    400: 'Invalid body, inactive or IN_TRANSIT location, unknown product',
+    400: 'Invalid body, a location other than WH_A, unknown product',
     404: 'Unknown location',
     409: 'A line is more than the available stock (on hand − held for transfer requests). Nothing is changed.',
   })

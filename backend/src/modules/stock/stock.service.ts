@@ -15,6 +15,7 @@ import {
   toMoneyString,
 } from '../../common/money/money.js';
 import { AuditService } from '../audit/audit.service.js';
+import type { Location } from '../locations/entities/location.entity.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { Product } from '../products/entities/product.entity.js';
 import { ProductsService } from '../products/products.service.js';
@@ -39,6 +40,23 @@ import {
 } from './entities/stock-movement.entity.js';
 import { stockStatusOf, stockStatusSql } from './stock-status.js';
 import { NO_USAGE } from '../products/product-usage.js';
+
+/**
+ * Stock enters and leaves the business by hand (stock in, stock out) only at Warehouse A.
+ * WH_B and SHOP_C get stock through transfers and lose it through sales and transfer
+ * shortages (docs/features/stock.md). Matched on the code, since the name can be edited.
+ */
+export const STOCK_ENTRY_LOCATION = 'WH_A';
+
+function assertStockEntryLocation(
+  location: Location,
+  change: 'in' | 'out',
+): void {
+  if (location.code !== STOCK_ENTRY_LOCATION)
+    throw new BadRequestException(
+      `Stock ${change} is only allowed at ${STOCK_ENTRY_LOCATION}, not ${location.code}. Other locations get stock through transfers.`,
+    );
+}
 
 /** One line of a stock change after validation, with the USD cost to record on the movement. */
 interface MovementLine {
@@ -179,7 +197,10 @@ export class StockService {
         [location.id, ids],
       )) as Array<{ product_id: string; quantity: string }>;
       for (const row of levels) onHand.set(row.product_id, row.quantity);
-      const rows = (await manager.query(HELD_SQL, [location.id, ids])) as Array<{
+      const rows = (await manager.query(HELD_SQL, [
+        location.id,
+        ids,
+      ])) as Array<{
         product_id: string;
         held: string;
       }>;
@@ -312,6 +333,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'in');
       const products = await this.products.findForStockChange(
         manager,
         productIds,
@@ -397,6 +419,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'out');
       // Inactive products may still be written off.
       const products = await this.products.findForStockChange(
         manager,
@@ -598,7 +621,9 @@ function toQuantityString(value: string): string {
 }
 
 /** Rejects a product listed twice in one request; returns the ids. */
-export function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
+export function uniqueProductIds(
+  lines: Array<{ productId: string }>,
+): string[] {
   const ids = lines.map((line) => line.productId);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) {

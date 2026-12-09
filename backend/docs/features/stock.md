@@ -23,6 +23,7 @@ POST /api/stock/in
 - Ids, quantities and costs are **strings**. Quantities are `> 0` with at most 3 decimals. Costs are `>= 0` with at most 2 decimals. A JSON number is rejected (400), even though the global pipe would otherwise convert it.
 - A product may appear only once per request (400).
 - The location must exist (404), be active, and not be `IN_TRANSIT`, which only transfers move stock into (400).
+- **Stock in and stock out only at `WH_A`** (since 2026-12-09). WH_B and SHOP_C get 400 `Stock in is only allowed at WH_A, not SHOP_C. Other locations get stock through transfers.` (`Stock out …` for a write-off). They get stock through transfers and lose it through sales. `STOCK_ENTRY_LOCATION` in `stock.service.ts` holds the code; the check matches the code because names can be edited. See `decisions.md`.
 - **Stock in:** products must exist and be active (400). **Stock out:** products must exist, and inactive products can still be written off.
 - **PURCHASE:** `supplierId` and every line's `unitCost` are required. The supplier must be active. `currency` defaults to USD, and costs are in that currency.
 - **ADJUSTMENT:** `reason` is required (stored in `stock_movements.note`). `unitCost` is optional and in USD; it defaults to the product's buy price.
@@ -95,7 +96,7 @@ ROLLBACK
 | No or expired cookie | 401 |
 | Not ADMIN, on stock in or stock out | 403 |
 | Bad body: numeric quantity, 4 decimals, missing reason/supplier/unitCost, unknown type, duplicate product | 400 |
-| Inactive or IN_TRANSIT location, inactive product (stock in), inactive supplier | 400 |
+| Inactive or IN_TRANSIT location, a location other than WH_A, inactive product (stock in), inactive supplier | 400 |
 | Unknown location or supplier id | 404 |
 | Stock out over balance: `Not enough stock for <code>: 9.000 available, 9.001 requested` | 409 |
 | No USD/KHR exchange rate set (purchase) | 409 |
@@ -178,12 +179,13 @@ The filter runs in SQL, so the total and the pages count only the matching produ
 ## Limits
 - **Stock out uses available stock** (since 2026-12-04): it locks the rows with `StockService.lockAvailable()` and refuses to write off stock held for transfer requests (409 `Not enough available stock for <code>: 70.000 available (100.000 on hand, 30.000 held for transfer requests), 71 requested`). See `transfers.md`.
 - **Low-stock alerts** are not checked here yet (`low_stock_alerts`, `telegram_outbox`). They belong to the low-stock feature.
+- **WH_B and SHOP_C can't record damage, loss or a count correction** after goods arrive: stock out is WH_A only. Damage on arrival goes on the transfer receive (`RECEIVED_SHORT`).
 - **No undo or void endpoint.** A wrong entry is corrected with an opposite movement, because the ledger is append-only.
 - **The response's `qtyChange` and `balance` are strings with 3 decimals**, the same as Postgres returns them.
 - **Error messages are English.** The frontend should translate them by status code and show the message only as a detail.
 
 ## How to test
-- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (27 tests). It needs a migrated, seeded database. It covers:
+- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (29 tests). It needs a migrated, seeded database. It covers:
   - opening stock at WH_A,
   - a KHR purchase with exact USD conversion,
   - stock out lowering the balance,
