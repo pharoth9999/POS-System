@@ -1,6 +1,15 @@
 import type { IsoDateString, MoneyString, PaginationQuery, QuantityString } from './api'
 import type { Location } from './location'
 
+/** backend: modules/stock/dto/stock-response.dto.ts (LocationStockSummaryDto), GET /stock/summary */
+export interface LocationStockSummary {
+  locationId: string
+  /** Products with a stock row there, including those at 0. */
+  products: number
+  /** Every unit on hand there, summed across products. */
+  quantity: QuantityString
+}
+
 /** backend: modules/stock/dto/stock-query.dto.ts */
 export interface StockQuery extends PaginationQuery {
   location_id?: string

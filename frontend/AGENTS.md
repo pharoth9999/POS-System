@@ -50,7 +50,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
   Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
-- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend),
+- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend), `stockService.summary()` (per location: products held and units on hand), `stockService.allProducts(locationId)` (every product a location holds, all pages),
   `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`.
 - Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
