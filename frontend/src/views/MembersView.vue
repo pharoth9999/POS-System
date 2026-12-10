@@ -308,7 +308,7 @@ async function confirmDelete() {
           hide-label
           class="sm:!w-52"
         >
-          <option value="">{{ t('members.sortNewest') }}</option>
+          <option value="">{{ t('members.sortDefault') }}</option>
           <option value="nameAsc">{{ t('members.sortNameAsc') }}</option>
           <option value="spendDesc">{{ t('members.sortSpendDesc') }}</option>
           <option value="debtDesc">{{ t('members.sortDebtDesc') }}</option>
@@ -340,7 +340,7 @@ async function confirmDelete() {
             <div class="min-w-0">
               <RouterLink
                 :to="{ name: detailRouteName, params: { id: row.id } }"
-                class="inline-flex min-h-11 items-center truncate text-slate-800 hover:text-brand-700 hover:underline"
+                class="inline-flex min-h-11 items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
               >
                 {{ row.name }}
               </RouterLink>
@@ -363,7 +363,12 @@ async function confirmDelete() {
           <span class="tabular-nums text-slate-700">{{ format(row.totalSpend) }}</span>
         </template>
         <template #cell-debtBalance="{ row }">
-          <span class="tabular-nums text-slate-900">{{ format(row.debtBalance) }}</span>
+          <span
+            class="tabular-nums"
+            :class="money(row.debtBalance).gt(0) ? 'text-red-600' : 'text-slate-600'"
+          >
+            {{ format(row.debtBalance) }}
+          </span>
         </template>
         <template #cell-actions="{ row }">
           <div class="flex justify-center">

@@ -13,6 +13,7 @@ import { memberService } from '@/services/memberService'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { MemberDebtPayment, MemberDetail, MemberSale, TableColumn } from '@/types'
 import { formatDate } from '@/utils/formatDate'
+import { money } from '@/utils/money'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -29,12 +30,11 @@ const backRouteName = computed(() =>
 )
 
 const saleColumns = computed<TableColumn<MemberSale>[]>(() => [
-  { key: 'receiptNo', label: t('members.receiptNo'), class: 'font-mono text-xs whitespace-nowrap' },
+  { key: 'receiptNo', label: t('members.receiptNo'), class: 'whitespace-nowrap' },
   { key: 'createdAt', label: t('members.paymentDate'), class: 'whitespace-nowrap' },
   { key: 'total', label: t('members.saleTotal'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'paidAmount', label: t('members.paidAmount'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'creditAmount', label: t('members.creditAmount'), align: 'right', class: 'whitespace-nowrap' },
-  { key: 'status', label: t('members.saleStatus') },
 ])
 
 const debtColumns = computed<TableColumn<MemberDebtPayment>[]>(() => [
@@ -124,7 +124,10 @@ onMounted(() => void load())
           </div>
           <div class="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <dt class="text-xs font-medium text-slate-500">{{ t('members.debtBalance') }}</dt>
-            <dd class="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+            <dd
+              class="mt-1 text-2xl font-bold tabular-nums"
+              :class="money(member.debtBalance).gt(0) ? 'text-red-600' : 'text-slate-900'"
+            >
               {{ format(member.debtBalance) }}
             </dd>
           </div>

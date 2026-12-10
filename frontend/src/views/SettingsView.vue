@@ -5,9 +5,10 @@ import { useI18n } from 'vue-i18n'
 import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import MemberLevelsForm from '@/components/settings/MemberLevelsForm.vue'
 import { useToast } from '@/composables/useToast'
-import { settingsService } from '@/services/settingsService'
 import { toApiError } from '@/services/api'
+import { settingsService } from '@/services/settingsService'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -45,7 +46,7 @@ async function saveThreshold() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl space-y-6">
+  <div class="w-full space-y-6">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.settings') }}</h1>
       <p class="mt-1 text-sm text-slate-500">{{ t('settings.accountDescription') }}</p>
@@ -57,18 +58,43 @@ async function saveThreshold() {
         <p class="mt-1 text-sm text-slate-500">{{ t('settings.lowStockDescription') }}</p>
       </div>
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveThreshold">
-        <BaseInput v-model="threshold" class="w-56" type="text" inputmode="decimal" :label="t('settings.lowStockThreshold')" :hint="t('settings.lowStockDefault')" :disabled="loadingThreshold || savingThreshold" required />
-        <BaseButton type="submit" :disabled="!validThreshold || loadingThreshold" :loading="savingThreshold">{{ t('common.save') }}</BaseButton>
+        <BaseInput
+          v-model="threshold"
+          class="w-56"
+          type="text"
+          inputmode="decimal"
+          :label="t('settings.lowStockThreshold')"
+          :hint="t('settings.lowStockDefault')"
+          :disabled="loadingThreshold || savingThreshold"
+          required
+        />
+        <BaseButton
+          type="submit"
+          :disabled="!validThreshold || loadingThreshold"
+          :loading="savingThreshold"
+        >
+          {{ t('common.save') }}
+        </BaseButton>
       </form>
       <p v-if="thresholdError" role="alert" class="mt-3 text-sm text-red-700">{{ thresholdError }}</p>
     </section>
 
-    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div class="mb-5 border-b border-slate-100 pb-4">
-        <h2 class="text-lg font-semibold text-slate-900">{{ t('auth.passwordDialogTitle') }}</h2>
-        <p class="mt-1 text-sm text-slate-500">{{ t('settings.passwordDescription') }}</p>
-      </div>
-      <ChangePasswordForm />
-    </section>
+    <div class="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-5 border-b border-slate-100 pb-4">
+          <h2 class="text-lg font-semibold text-slate-900">{{ t('auth.passwordDialogTitle') }}</h2>
+          <p class="mt-1 text-sm text-slate-500">{{ t('settings.passwordDescription') }}</p>
+        </div>
+        <ChangePasswordForm />
+      </section>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-5 border-b border-slate-100 pb-4">
+          <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.memberLevels.title') }}</h2>
+          <p class="mt-1 text-sm text-slate-500">{{ t('settings.memberLevels.description') }}</p>
+        </div>
+        <MemberLevelsForm />
+      </section>
+    </div>
   </div>
 </template>
