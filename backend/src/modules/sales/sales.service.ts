@@ -163,7 +163,7 @@ export class SalesService {
           .map((payment) => ({
             method: payment.method,
             currency: payment.currency,
-            amount: payment.amount,
+            amount: toMoneyString(payment.amount),
           })),
         lines: items.map((i) => ({
           name: i.productName,
