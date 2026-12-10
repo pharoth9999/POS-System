@@ -11,6 +11,7 @@ const PAGES = [
   'products',
   'categories',
   'units',
+  'suppliers',
   'stock',
   'transfers',
   'members',
@@ -64,7 +65,7 @@ describe('AdminLayout sidebar', () => {
       groupList(wrapper)
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['Products', 'Categories', 'Units'])
+    ).toEqual(['Products', 'Categories', 'Units', 'Suppliers'])
   })
 
   it('opens and closes the group on click', async () => {

@@ -116,8 +116,8 @@ describe('TransferCreateView', () => {
     const text = wrapper.text()
     expect(text).toContain('Stock: 3')
     expect(text).toContain('Out of stock')
-    expect(text).toContain('All (3)')
-    expect(text).toContain('ស្រាបៀរ (2)')
+    // A transfer moves stock, it isn't a sale: no price on the cards.
+    expect(text).not.toContain('$1.25')
     expect(wrapper.text()).toContain('Products at Warehouse A')
     expect(wrapper.get('strong').text()).toBe('Warehouse A')
     // The admin picks the route from a dropdown, not from tabs.
@@ -126,16 +126,20 @@ describe('TransferCreateView', () => {
     )
     expect(card(wrapper, 'Coca-Cola').attributes('disabled')).toBeDefined()
 
-    await wrapper
-      .findAll('button[role="tab"]')
-      .find((b) => b.text() === 'ភេសជ្ជៈ (1)')!
-      .trigger('click')
+    // The category picker lists each category with its product count.
+    const picker = wrapper.get('[data-testid="category-picker"]')
+    expect(picker.text()).toBe('Categories')
+    await picker.trigger('click')
+    const row = (id: string) => wrapper.get(`button[data-value="${id}"]`).text()
+    expect(row('')).toBe('All categories3')
+    expect(row('5')).toBe('ស្រាបៀរ2')
+    expect(row('6')).toBe('ភេសជ្ជៈ1')
+    await wrapper.get('button[data-value="6"]').trigger('click')
+    expect(picker.text()).toBe('ភេសជ្ជៈ')
     expect(wrapper.text()).not.toContain('Hanuman')
 
-    await wrapper
-      .findAll('button[role="tab"]')
-      .find((b) => b.text() === 'All (3)')!
-      .trigger('click')
+    await picker.trigger('click')
+    await wrapper.get('button[data-value=""]').trigger('click')
     await wrapper.get('input[type="search"]').setValue('hanu')
     expect(wrapper.text()).toContain('Hanuman')
     expect(wrapper.text()).not.toContain('ABC Red')
@@ -147,6 +151,7 @@ describe('TransferCreateView', () => {
     await card(wrapper, 'ABC Red').trigger('click')
     await card(wrapper, 'Hanuman').trigger('click')
     expect(wrapper.text()).toContain('Total: 2 items • 3 units')
+    expect(wrapper.text()).not.toContain('$1.25') // nor on the chosen lines
 
     await button(wrapper, 'More ABC Red').trigger('click')
     expect(button(wrapper, 'More ABC Red').attributes('disabled')).toBeDefined() // 3 of 3

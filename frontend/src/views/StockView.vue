@@ -23,7 +23,8 @@ import { supplierService } from '@/services/supplierService'
 import { toApiError } from '@/services/api'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
-import { formatQuantity, isQuantity } from '@/utils/quantity'
+import { moneyAtLeast } from '@/utils/money'
+import { formatQuantityGrouped, isQuantity } from '@/utils/quantity'
 import uncleCheaImage from '@/assets/images/uncle_chea.png'
 import homeMarketImage from '@/assets/images/home_market.png'
 import shopImage from '@/assets/images/shop.png'
@@ -44,6 +45,8 @@ const locationId = ref('')
 const search = ref('')
 const category = ref('')
 const stockStatus = ref<StockStatus | ''>('')
+/** Supplier id of the product's newest purchase at this location; '' = all. */
+const supplierFilter = ref('')
 const STATUS_FILTERS = [StockStatus.IN_STOCK, StockStatus.LOW, StockStatus.OUT] as const
 /** The product whose image is shown full screen. */
 const viewing = ref<ProductStock | null>(null)
@@ -62,6 +65,8 @@ const dialogOpen = computed({
 const saving = ref(false)
 const stockType = ref<'PURCHASE' | 'ADJUSTMENT'>('PURCHASE')
 const supplierId = ref('')
+/** Purchase only: also set each product's buy price to the line's unit cost (recorded in the price history). */
+const updateProductCost = ref(true)
 const stockInReason = ref('')
 const lines = ref<StockInLineRequest[]>([])
 const outProductId = ref('')
@@ -83,11 +88,16 @@ const categories = computed(() => [...new Set(items.value.map((item) => {
   const name = locale.value === 'km' ? item.category.nameKm : item.category.nameEn
   return name || item.category.nameKm
 }))])
+/** The suppliers that appear in the table (inactive ones included), for the supplier filter. */
+const tableSuppliers = computed(() => [...new Map(items.value
+  .flatMap((item) => (item.lastSupplier ? [item.lastSupplier] : []))
+  .map((supplier) => [supplier.id, supplier])).values()]
+  .sort((a, b) => a.name.localeCompare(b.name)))
 const filtered = computed(() => items.value.filter((item) => {
   const name = locale.value === 'km' ? item.nameKm : item.nameEn || item.nameKm
   const categoryName = locale.value === 'km' ? item.category.nameKm : item.category.nameEn || item.category.nameKm
   const term = search.value.trim().toLocaleLowerCase()
-  return (!term || `${name} ${item.nameKm} ${item.nameEn ?? ''} ${item.code}`.toLocaleLowerCase().includes(term)) && (!category.value || category.value === categoryName) && (!stockStatus.value || item.stockStatus === stockStatus.value)
+  return (!term || `${name} ${item.nameKm} ${item.nameEn ?? ''} ${item.code}`.toLocaleLowerCase().includes(term)) && (!category.value || category.value === categoryName) && (!stockStatus.value || item.stockStatus === stockStatus.value) && (!supplierFilter.value || item.lastSupplier?.id === supplierFilter.value)
 }))
 const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / limit.value)))
 const pageRows = computed(() => filtered.value.slice((page.value - 1) * limit.value, page.value * limit.value))
@@ -97,6 +107,7 @@ const columns = computed<TableColumn<StockRow>[]>(() => [
   { key: 'nameKm', label: t('products.product'), class: 'min-w-56' },
   { key: 'code', label: t('products.sku') },
   { key: 'unit', label: t('products.unit') },
+  { key: 'lastSupplier', label: t('stock.supplier') },
   { key: 'buyPrice', label: t('products.cost'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'sellPrice', label: t('products.sellPrice'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'quantity', label: t('products.stock'), align: 'right' },
@@ -115,9 +126,9 @@ async function loadSummaries() {
     locationLoadError(error)
   }
 }
-/** "6,240": grouped digits, up to 3 decimals; the decimal string is formatted as is, not via a float. */
+/** "6,240": grouped digits, up to 3 decimals. */
 function formatUnits(units: string) {
-  return new Intl.NumberFormat(settings.intlLocale, { maximumFractionDigits: 3 }).format(units as `${number}`)
+  return formatQuantityGrouped(units, settings.intlLocale)
 }
 function summaryText(summary: LocationStockSummary) {
   return t('stock.locationProducts', { count: summary.products })
@@ -157,7 +168,7 @@ onMounted(async () => {
   }
 })
 watch(locationId, () => void load())
-watch([search, category, stockStatus, limit], () => { page.value = 1 })
+watch([search, category, stockStatus, supplierFilter, limit], () => { page.value = 1 })
 watch(totalPages, (count) => { if (page.value > count) page.value = count })
 
 async function beginStockIn() {
@@ -170,12 +181,23 @@ async function beginStockIn() {
   }
   stockType.value = 'PURCHASE'
   supplierId.value = suppliers.value[0]?.id ?? ''
+  updateProductCost.value = true
   stockInReason.value = ''
-  const first = stockInProducts.value[0]
-  lines.value = [{ productId: first?.id ?? '', quantity: '1', unitCost: first?.buyPrice ?? '' }]
+  // Start with an empty line: the admin picks the product (its cost then fills in).
+  lines.value = [{ productId: '', quantity: '1', unitCost: '' }]
   dialog.value = 'stockIn'
 }
 function addLine() { lines.value.push({ productId: '', quantity: '1', unitCost: '' }) }
+/** The line's product, for its sell price. */
+function lineProduct(line: StockInLineRequest) { return stockInProducts.value.find((item) => item.id === line.productId) }
+/** Warn (but allow) when a purchase would set the cost at or above the sell price. */
+function costWarning(line: StockInLineRequest) {
+  const product = lineProduct(line)
+  if (stockType.value !== 'PURCHASE' || !updateProductCost.value || !product || !line.unitCost) return ''
+  return moneyAtLeast(line.unitCost, product.sellPrice)
+    ? t('stock.costAboveSell', { cost: formatMoney(line.unitCost, { locale: settings.intlLocale }), sell: formatMoney(product.sellPrice, { locale: settings.intlLocale }) })
+    : ''
+}
 function updateCost(line: StockInLineRequest) { line.unitCost = stockInProducts.value.find((item) => item.id === line.productId)?.buyPrice ?? '' }
 function validStockIn() {
   return canEditStock.value && locationId.value && lines.value.length > 0 &&
@@ -188,10 +210,10 @@ async function saveStockIn() {
   if (!validStockIn()) return
   saving.value = true
   try {
-    await stockService.stockIn({
+    const result = await stockService.stockIn({
       locationId: locationId.value,
       type: stockType.value,
-      ...(stockType.value === 'PURCHASE' ? { supplierId: supplierId.value, currency: 'USD' as const } : { reason: stockInReason.value.trim() }),
+      ...(stockType.value === 'PURCHASE' ? { supplierId: supplierId.value, currency: 'USD' as const, updateCost: updateProductCost.value } : { reason: stockInReason.value.trim() }),
       lines: lines.value.map((line) => ({
         productId: line.productId,
         quantity: line.quantity,
@@ -201,6 +223,8 @@ async function saveStockIn() {
     dialog.value = null
     await Promise.all([load(), loadSummaries()])
     toast.success(t('stock.stockInSuccess'))
+    const changed = result.costUpdates?.length ?? 0
+    if (changed) toast.info(t('stock.costUpdated', { count: changed }, changed))
   } catch (error) {
     const apiError = toApiError(error)
     toast.error(t(apiError.isNetworkError ? 'errors.network' : apiError.status === 400 ? 'stock.invalid' : 'errors.unexpected'))
@@ -260,10 +284,11 @@ async function saveStockOut() {
         <div class="hidden flex-1 sm:block" />
         <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full sm:w-72" />
         <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
+        <BaseSelect v-model="supplierFilter" :label="t('stock.allSuppliers')" hide-label class="sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
         <BaseSelect v-model="stockStatus" :label="t('catalog.status')" hide-label class="sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
       </div>
 
-      <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id" flush fill :empty-text="search || category || stockStatus ? t('catalog.emptyFiltered') : t('products.empty')">
+      <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id" flush fill nowrap :empty-text="search || category || stockStatus || supplierFilter ? t('catalog.emptyFiltered') : t('products.empty')">
         <template #cell-nameKm="{ row }">
           <div class="flex items-center gap-3">
             <div class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
@@ -281,11 +306,18 @@ async function saveStockOut() {
         </template>
         <template #cell-code="{ row }"><span class="text-slate-500">{{ row.code }}</span></template>
         <template #cell-unit="{ row }">{{ locale === 'en' ? row.unit.nameEn || row.unit.nameKm : row.unit.nameKm }}</template>
+        <template #cell-lastSupplier="{ row }">
+          <template v-if="row.lastSupplier">
+            <p class="text-slate-900">{{ row.lastSupplier.name }}</p>
+            <p class="text-xs text-slate-500">{{ row.lastSupplier.code }}</p>
+          </template>
+          <span v-else class="text-slate-400" :title="t('stock.noSupplier')">—</span>
+        </template>
         <template #cell-buyPrice="{ row }">{{ formatMoney(row.buyPrice, { locale: settings.intlLocale }) }}</template>
         <template #cell-sellPrice="{ row }">{{ formatMoney(row.sellPrice, { locale: settings.intlLocale }) }}</template>
         <template #cell-quantity="{ row }">
-          <span class="font-bold" :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ formatQuantity(row.quantity) }}</span>
-          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">{{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}</span>
+          <span class="font-bold" :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ formatUnits(row.quantity) }}</span>
+          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">{{ t('products.availableQty', { qty: formatUnits(row.available) }) }}</span>
         </template>
         <template #cell-stockUpdatedAt="{ row }"><span class="text-slate-500">{{ formatDate(row.stockUpdatedAt, 'date', settings.intlLocale) }}</span></template>
         <template #cell-stockStatus="{ row }"><StockStatusBadge :status="row.stockStatus" /></template>
@@ -304,16 +336,24 @@ async function saveStockOut() {
       <form v-if="dialog === 'stockIn'" class="flex min-h-full flex-col" @submit.prevent="saveStockIn">
         <div class="space-y-4 pb-6">
         <BaseSelect v-model="stockType" :label="t('stock.stockType')"><option value="PURCHASE">{{ t('stock.purchase') }}</option><option value="ADJUSTMENT">{{ t('stock.adjustment') }}</option></BaseSelect>
-        <BaseSelect v-if="stockType === 'PURCHASE'" v-model="supplierId" :label="t('stock.supplier')" required><option disabled value="">{{ t('stock.selectSupplier') }}</option><option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">{{ supplier.name }}</option></BaseSelect>
+        <BaseSelect v-if="stockType === 'PURCHASE'" v-model="supplierId" :label="t('stock.supplier')" required><option disabled value="">{{ t('stock.selectSupplier') }}</option><option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
         <BaseInput v-if="stockType === 'ADJUSTMENT'" v-model="stockInReason" :label="t('stock.adjustmentReason')" required />
         <div class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold">{{ t('stock.productLines') }}</h3><BaseButton type="button" size="sm" variant="secondary" @click="addLine"><BaseIcon name="add" class="size-4" />{{ t('stock.addLine') }}</BaseButton></div>
-          <div v-for="(line, index) in lines" :key="index" class="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
-            <BaseSelect v-model="line.productId" class="sm:col-span-2" :label="t('stock.product')" required @update:model-value="updateCost(line)"><option disabled value="">{{ t('stock.selectProduct') }}</option><option v-for="product in stockInProducts" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }}</option></BaseSelect>
-            <BaseInput v-model="line.quantity" type="text" inputmode="decimal" :label="t('stock.quantity')" required />
-            <BaseInput v-if="stockType === 'PURCHASE'" v-model="line.unitCost" type="text" inputmode="decimal" :label="t('stock.unitCost')" required />
-            <div v-if="lines.length > 1" class="flex justify-end sm:col-span-2"><BaseButton type="button" variant="ghost" @click="lines.splice(index, 1)">{{ t('stock.removeLine') }}</BaseButton></div>
+          <div v-for="(line, index) in lines" :key="index" class="grid items-end gap-3 rounded-lg border border-slate-200 p-3" :class="stockType === 'PURCHASE' ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'">
+            <BaseSelect v-model="line.productId" :label="t('stock.product')" required @update:model-value="updateCost(line)"><option disabled value="">{{ t('stock.selectProduct') }}</option><option v-for="product in stockInProducts" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }}</option></BaseSelect>
+            <BaseInput v-model="line.quantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
+            <BaseInput v-if="stockType === 'PURCHASE'" v-model="line.unitCost" type="text" inputmode="decimal" grouped :label="t('stock.unitCost')" required />
+            <p v-if="costWarning(line)" class="text-sm text-amber-700 sm:col-span-full" data-testid="cost-warning">{{ costWarning(line) }}</p>
+            <div v-if="lines.length > 1" class="flex justify-end sm:col-span-full"><BaseButton type="button" variant="ghost-danger" @click="lines.splice(index, 1)">{{ t('stock.removeLine') }}</BaseButton></div>
           </div>
         </div>
+        <label v-if="stockType === 'PURCHASE'" class="flex min-h-11 items-start gap-3 rounded-lg bg-slate-50 p-3">
+          <input v-model="updateProductCost" type="checkbox" class="mt-1 size-4 shrink-0" data-testid="update-cost" />
+          <span>
+            <span class="block font-medium text-slate-900">{{ t('stock.updateCost') }}</span>
+            <span class="block text-sm text-slate-500">{{ t('stock.updateCostHint') }}</span>
+          </span>
+        </label>
         </div>
         <div class="sticky -bottom-4 -mx-5 -mb-4 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4">
           <BaseButton type="button" variant="secondary" @click="dialogOpen = false">{{ t('common.cancel') }}</BaseButton>
@@ -321,8 +361,8 @@ async function saveStockOut() {
         </div>
       </form>
       <form v-else class="space-y-4" @submit.prevent="saveStockOut">
-        <BaseSelect v-model="outProductId" :label="t('stock.product')" required><option v-for="product in items" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }} · {{ formatQuantity(product.quantity) }}</option></BaseSelect>
-        <BaseInput v-model="outQuantity" type="text" inputmode="decimal" :label="t('stock.quantity')" required />
+        <BaseSelect v-model="outProductId" :label="t('stock.product')" required><option v-for="product in items" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }} · {{ formatUnits(product.quantity) }}</option></BaseSelect>
+        <BaseInput v-model="outQuantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
         <BaseSelect v-model="outReason" :label="t('stock.reason')"><option value="DAMAGED">{{ t('stock.reasonDamaged') }}</option><option value="LOST">{{ t('stock.reasonLost') }}</option><option value="OTHER">{{ t('stock.reasonOther') }}</option></BaseSelect>
         <BaseInput v-model="outNote" :label="t('stock.note')" :placeholder="t('stock.notePlaceholder')" />
       </form>
