@@ -210,7 +210,7 @@ ORDER BY l."id"
 - **Error messages are English.** The frontend should translate them by status code and show the message only as a detail.
 
 ## How to test
-- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (32 tests). It needs a migrated, seeded database. It covers:
+- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (32 tests). It needs the Postgres container running; the e2e setup builds its own migrated, seeded `pos_e2e` database. It covers:
   - opening stock at WH_A,
   - a KHR purchase with exact USD conversion,
   - stock out lowering the balance,
