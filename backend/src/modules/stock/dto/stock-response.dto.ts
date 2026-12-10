@@ -31,6 +31,18 @@ export class StockMovementResultDto {
 }
 
 /** Response of POST /stock/in and POST /stock/out. */
+/** A product whose buy price a purchase changed. */
+export class CostUpdateDto {
+  @ApiProperty({ example: '1' })
+  productId: string;
+
+  @ApiProperty({ example: '50.00', description: 'Buy price before (USD)' })
+  before: string;
+
+  @ApiProperty({ example: '60.00', description: 'Buy price now (USD)' })
+  after: string;
+}
+
 export class StockChangeResultDto {
   @ApiProperty({ example: '1' })
   locationId: string;
@@ -48,6 +60,13 @@ export class StockChangeResultDto {
     description: 'One per request line, in product-id order',
   })
   movements: StockMovementResultDto[];
+
+  @ApiProperty({
+    type: [CostUpdateDto],
+    description:
+      'PURCHASE with updateCost (the default): the products whose buy price changed. Empty otherwise.',
+  })
+  costUpdates: CostUpdateDto[];
 }
 
 /** Product inside a GET /stock row: the product with its unit (category isn't loaded). */
@@ -109,8 +128,28 @@ export class ProductUsageDto {
   stockLevels: number;
 }
 
+/** The supplier of a product's most recent purchase at a location. */
+export class LastSupplierDto {
+  @ApiProperty({ example: '4' })
+  id: string;
+
+  @ApiProperty({ example: 'ABV' })
+  code: string;
+
+  @ApiProperty({ example: 'Angkor Beverages' })
+  name: string;
+}
+
 /** One row of GET /stock/products: a product with its stock at the chosen location. */
 export class ProductStockDto extends ProductResponseDto {
+  @ApiProperty({
+    type: () => LastSupplierDto,
+    nullable: true,
+    description:
+      'Who the product was last bought from at this location (newest purchase). null when it never came in by purchase there (adjustments and transfers have no supplier).',
+  })
+  lastSupplier: LastSupplierDto | null;
+
   @ApiProperty({
     example: '48.000',
     description: 'On hand at the location. 0 when it never had any.',

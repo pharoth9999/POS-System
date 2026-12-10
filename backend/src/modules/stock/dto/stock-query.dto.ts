@@ -19,7 +19,7 @@ export class StockQueryDto extends PaginationQueryDto {
   location_id?: string;
 }
 
-/** GET /stock/products?locationId=&stockStatus=&stocked=&search=&categoryId=&isActive=&page=&limit= */
+/** GET /stock/products?locationId=&stockStatus=&stocked=&supplierId=&search=&categoryId=&isActive=&page=&limit= */
 export class ProductStockQueryDto extends ProductListQueryDto {
   @ApiProperty({
     example: '1',
@@ -44,4 +44,13 @@ export class ProductStockQueryDto extends ProductListQueryDto {
   @Optional()
   @BooleanQuery()
   stocked?: boolean;
+
+  @ApiPropertyOptional({
+    example: '4',
+    description:
+      'Only products whose most recent purchase at this location was from this supplier (see lastSupplier)',
+  })
+  @Optional()
+  @IsId()
+  supplierId?: string;
 }

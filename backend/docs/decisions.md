@@ -2,6 +2,16 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-10: A purchase updates the product's cost (last purchase cost)
+**Decision:** a `PURCHASE` stock in sets each product's `buy_price` to the line's USD unit cost (`purchase_lines.unit_cost_usd`, so a KHR purchase uses the converted price), unless the request sends `updateCost: false`. It runs in the purchase's transaction through `ProductsService.applyPurchaseCosts()`: the product row is locked FOR UPDATE, and each real change writes a `product_price_history` row and a `CHANGE_PRICE` audit row that names the purchase. Sell prices, adjustments, transfers and stock out never change the cost. The response lists the changes in `costUpdates`.
+**Reason:** sales snapshot `buy_price` as their cost for profit, so a stale cost made every sale's profit wrong, and the tables kept showing the old cost. The owner chose "last purchase cost" over a weighted average: what you type is what the tables show, and the history keeps every price.
+**Cost:** the cost follows the newest purchase, not the average of the stock on hand, so stock valued at quantity × cost can be off when prices move (10 at $50 + 10 at $60 shows $60, not $55). Switching to a weighted average later only changes `applyPurchaseCosts()`.
+
+## 2026-12-10: Suppliers store only a code and a name
+**Decision:** `suppliers` keeps `id`, `code` (new, `varchar(50) not null unique`, typed by the admin), `name`, `is_active` and `created_at`. The contact columns `contact_name`, `phone`, `telegram`, `email`, `address` and `note` (and the phone index) were dropped (migration `SupplierCodeOnly1796800000000`, DBML updated). Existing suppliers got the code `SUP-<id>`. Code and name are each unique ignoring case (409). The list takes `isActive` like categories and units.
+**Reason:** the owner's request: a supplier is identified by its code and name only, and nothing in the app used the contact details.
+**Cost:** the contact details are gone (the migration's `down` re-adds the columns empty). Bringing them back means a new migration.
+
 ## 2026-12-10: e2e tests use their own database, rebuilt every run
 **Decision:** `npm run test:e2e` runs against `<DB_NAME>_e2e` (`pos_e2e` locally, `pos_ci_e2e` in CI) on the same Postgres server, never the development database. A Vitest global setup (`test/e2e-global-setup.ts`) drops it (`WITH (FORCE)`), creates it, runs `migration:run` and `seed` on it, and `vitest.config.e2e.ts` points the test workers at it through `env`. It refuses to run against a non-local host or with `NODE_ENV=production`.
 **Reason:** the suites create products, categories, units, sales, transfers and suppliers and don't remove them, so every run (required before each backend commit) filled the development database with test data that showed up in the app. A fresh database per run also makes the tests independent of what's in the developer's data.
