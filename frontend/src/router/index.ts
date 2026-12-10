@@ -42,7 +42,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'transfers/new',
         name: 'posTransferNew',
         component: () => import('@/views/TransferCreateView.vue'),
-        meta: { title: 'transfers.create.titleRequest', padded: true },
+        meta: { title: 'transfers.create.titleRequest', padded: true, nav: 'posTransfers' },
       },
       {
         // Cashiers search and register members from the POS workspace.
@@ -55,7 +55,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'members/:id',
         name: 'posMemberDetail',
         component: () => import('@/views/MemberDetailView.vue'),
-        meta: { title: 'members.detailTitle', padded: true },
+        meta: { title: 'members.detailTitle', padded: true, nav: 'posMembers' },
       },
     ],
   },
@@ -119,12 +119,6 @@ export const routes: RouteRecordRaw[] = [
         name: 'memberDetail',
         component: () => import('@/views/MemberDetailView.vue'),
         meta: { title: 'members.detailTitle', nav: 'members' },
-      },
-      {
-        path: 'debts',
-        name: 'debts',
-        component: () => import('@/views/DebtsView.vue'),
-        meta: { title: 'nav.debts' },
       },
       {
         path: 'reports',

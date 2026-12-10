@@ -59,6 +59,12 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
   The admin sidebar is the `NAV` list in `AdminLayout.vue`: a `link`, or a `group` that opens a list of links and has no page of its own
   (Catalog = products, categories, units). A group opens by itself on one of its pages. A new page goes in `NAV` and gets a `nav.<name>` key.
+  Both layouts are built from `components/layout/`: `AppSidebar` (dark sidebar, mobile drawer `v-model:open`, desktop icons-only
+  `v-model:collapsed` with its toggle; slots get `{ collapsed }`, `#footer` for the green bottom button), `SidebarLink` (icon + label,
+  `active`, `collapsed`, `cta` for the green button) and `AppHeader` (☰, "Role / Page" breadcrumb, right-side slot).
+  `useSidebarCollapse()` holds the closed/open choice (`localStorage` `pos.sidebarCollapsed`, shared by both screens).
+  When closed, labels become `lg:sr-only` with a hover `title`, so every sidebar item needs an icon; clicking a group while closed opens the sidebar and the group.
+  The cashier sidebar is `LINKS` in `CashierLayout.vue`; its pages also use `meta.nav` (e.g. `posTransferNew` → `posTransfers`).
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.
 - A pattern used in 2+ places becomes a component, composable or util.
 - When you add something reusable, list it above so the next agent finds it.
