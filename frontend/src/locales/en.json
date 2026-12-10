@@ -64,7 +64,16 @@
   },
   "settings": {
     "accountDescription": "Manage your account and security settings.",
-    "passwordDescription": "Use your current password to choose a new password for this account."
+    "passwordDescription": "Use your current password to choose a new password for this account.",
+    "memberLevels": {
+      "title": "Member levels",
+      "description": "Set the minimum total spend (USD) required for each tier. Member levels update automatically.",
+      "thresholdLabel": "{level} minimum spend (USD)",
+      "orderError": "Must be greater than {previous} ({amount}).",
+      "saveFailed": "Could not update member level thresholds.",
+      "loadError": "Could not load member levels.",
+      "saved": "Member level thresholds updated."
+    }
   },
   "users": {
     "description": "Create accounts and manage staff access.",
@@ -113,6 +122,12 @@
     "selfDeactivateBlocked": "You cannot deactivate your own account.",
     "noUsers": "No users have been added yet.",
     "noSearchResults": "No users match your search.",
+    "sortLabel": "Sort users",
+    "sortDefault": "Sort users",
+    "sortNameAsc": "Name (A–Z)",
+    "sortRoleAsc": "Role",
+    "sortLastLoginDesc": "Last login (recent first)",
+    "sortActiveFirst": "Status (active first)",
     "pageSummary": "Page {page} of {totalPages}",
     "rowsPerPage": "Rows per page"
   },
