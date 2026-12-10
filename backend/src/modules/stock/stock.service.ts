@@ -24,6 +24,7 @@ import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { type StockInDto, StockInType } from './dto/stock-in.dto.js';
 import type { StockOutDto } from './dto/stock-out.dto.js';
 import type {
+  LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
 } from './dto/stock-response.dto.js';
@@ -104,6 +105,21 @@ const HELD_SQL = `
   WHERE t."status" = 'REQUESTED' AND t."from_location_id" = $1 AND l."product_id" = ANY($2::bigint[])
   GROUP BY l."product_id"`;
 
+/**
+ * Per active location: products with a stock row and the units on hand. One grouped query
+ * (the LEFT JOIN keeps a location with no rows, at 0), so the stock page doesn't download
+ * every balance to count them.
+ */
+const SUMMARY_SQL = `
+  SELECT l."id"::text AS "locationId",
+         COUNT(sl."product_id")::int AS "products",
+         COALESCE(SUM(sl."quantity"), 0)::text AS "quantity"
+  FROM "locations" l
+  LEFT JOIN "stock_levels" sl ON sl."location_id" = l."id"
+  WHERE l."is_active"
+  GROUP BY l."id"
+  ORDER BY l."id"`;
+
 @Injectable()
 export class StockService {
   constructor(
@@ -115,6 +131,19 @@ export class StockService {
     private readonly audit: AuditService,
     private readonly telegram: TelegramService,
   ) {}
+
+  /** Per active location (IN_TRANSIT included): products with a stock row and the units on hand. */
+  async summary(): Promise<LocationStockSummaryDto[]> {
+    const rows = (await this.dataSource.query(SUMMARY_SQL)) as Array<{
+      locationId: string;
+      products: number;
+      quantity: string;
+    }>;
+    return rows.map((row) => ({
+      ...row,
+      quantity: toQuantityString(row.quantity),
+    }));
+  }
 
   /** Current balance per product per location, sorted by product name then location. */
   async findLevels(query: StockQueryDto): Promise<Paginated<StockLevel>> {
@@ -178,6 +207,10 @@ export class StockService {
         'sl',
         'sl.productId = p.id AND sl.locationId = :locationId',
         { locationId: location.id },
+      );
+    if (query.stocked !== undefined)
+      qb.andWhere(
+        query.stocked ? 'sl.productId IS NOT NULL' : 'sl.productId IS NULL',
       );
     if (query.stockStatus)
       qb.andWhere(

@@ -8,7 +8,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
   ApiCookieSession,
@@ -20,11 +20,9 @@ import { Role } from '../../common/enums/role.enum.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { StockInDto } from './dto/stock-in.dto.js';
 import { StockOutDto } from './dto/stock-out.dto.js';
+import { ProductStockQueryDto, StockQueryDto } from './dto/stock-query.dto.js';
 import {
-  ProductStockQueryDto,
-  StockQueryDto,
-} from './dto/stock-query.dto.js';
-import {
+  LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
   StockLevelDto,
@@ -39,15 +37,25 @@ export class StockController {
 
   /** Current stock per product per location: ?location_id=&search=&page=&limit= */
   @Get()
-  @ApiPaginatedResponse(StockLevelDto, 'Sorted by product name (Khmer), then location')
+  @ApiPaginatedResponse(
+    StockLevelDto,
+    'Sorted by product name (Khmer), then location',
+  )
   @ApiErrorResponses({ 400: 'Invalid location_id, page or limit' })
   findLevels(@Query() query: StockQueryDto) {
     return this.stockService.findLevels(query);
   }
 
+  /** Per active location: how many products it holds and every unit on hand, for the stock page cards. */
+  @Get('summary')
+  @ApiOkResponse({ type: LocationStockSummaryDto, isArray: true })
+  summary() {
+    return this.stockService.summary();
+  }
+
   /**
-   * Products with their stock at one location, for the products page. Takes the GET /products
-   * filters plus stockStatus, so paging and the total count the filtered rows.
+   * Products with their stock at one location, for the products and stock pages. Takes the GET /products
+   * filters plus stockStatus and stocked, so paging and the total count the filtered rows.
    */
   @Get('products')
   @ApiPaginatedResponse(
@@ -83,7 +91,10 @@ export class StockController {
   @Post('out')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.CREATED)
-  @ApiCreatedResponse({ type: StockChangeResultDto, description: 'qtyChange is negative' })
+  @ApiCreatedResponse({
+    type: StockChangeResultDto,
+    description: 'qtyChange is negative',
+  })
   @ApiErrorResponses({
     400: 'Invalid body, a location other than WH_A, unknown product',
     404: 'Unknown location',
