@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
 import { memberService } from '@/services/memberService'
+import { settingsService } from '@/services/settingsService'
 import type { MemberLevel } from '@/types'
 import SettingsView from '@/views/SettingsView.vue'
 
@@ -11,6 +12,13 @@ vi.mock('@/services/memberService', () => ({
   memberService: {
     listLevels: vi.fn<typeof memberService.listLevels>(),
     updateLevel: vi.fn<typeof memberService.updateLevel>(),
+  },
+}))
+
+vi.mock('@/services/settingsService', () => ({
+  settingsService: {
+    lowStockThreshold: vi.fn<typeof settingsService.lowStockThreshold>(),
+    updateLowStockThreshold: vi.fn<typeof settingsService.updateLowStockThreshold>(),
   },
 }))
 
@@ -40,6 +48,10 @@ describe('SettingsView', () => {
       const existing = defaultLevels.find((level) => level.id === id)!
       return { ...existing, minTotalSpend: body.minTotalSpend }
     })
+    vi.mocked(settingsService.lowStockThreshold).mockResolvedValue({ threshold: '10' })
+    vi.mocked(settingsService.updateLowStockThreshold).mockImplementation(async (threshold) => ({
+      threshold,
+    }))
   })
 
   afterEach(() => {
@@ -47,12 +59,26 @@ describe('SettingsView', () => {
     vi.clearAllMocks()
   })
 
+  it('loads and saves the low-stock threshold', async () => {
+    await mountView()
+
+    const thresholdForm = wrapper.findAll('form')[0]!
+    const input = thresholdForm.find('input')
+    expect((input.element as HTMLInputElement).value).toBe('10')
+
+    await input.setValue('25')
+    await thresholdForm.trigger('submit')
+    await flushPromises()
+
+    expect(settingsService.updateLowStockThreshold).toHaveBeenCalledWith('25')
+  })
+
   it('loads Silver, Gold, and Diamond thresholds and prevents invalid tier order', async () => {
     await mountView()
 
     expect(memberService.listLevels).toHaveBeenCalledTimes(1)
     const forms = wrapper.findAll('form')
-    const levelForm = forms[1]!
+    const levelForm = forms[2]!
     const inputs = levelForm.findAll('input')
     expect(inputs).toHaveLength(3)
     expect((inputs[0]!.element as HTMLInputElement).value).toBe('10000.00')
@@ -70,7 +96,7 @@ describe('SettingsView', () => {
   it('sequences updates cleanly when raising multiple thresholds at once', async () => {
     await mountView()
 
-    const levelForm = wrapper.findAll('form')[1]!
+    const levelForm = wrapper.findAll('form')[2]!
     const inputs = levelForm.findAll('input')
 
     // Raise Silver above the old Gold threshold while raising Gold too:
@@ -90,7 +116,7 @@ describe('SettingsView', () => {
   it('sequences decreases before increases without breaking intermediate order', async () => {
     await mountView()
 
-    const levelForm = wrapper.findAll('form')[1]!
+    const levelForm = wrapper.findAll('form')[2]!
     const inputs = levelForm.findAll('input')
 
     await inputs[0]!.setValue('5000')
@@ -106,7 +132,7 @@ describe('SettingsView', () => {
 
   it('renders translated Khmer and English labels instead of raw i18n keys', async () => {
     await mountView()
-    expect(wrapper.text()).toContain('Member loyalty levels')
+    expect(wrapper.text()).toContain('Member levels')
     expect(wrapper.text()).toContain('Silver minimum spend (USD)')
     expect(wrapper.text()).not.toContain('settings.memberLevels')
 
