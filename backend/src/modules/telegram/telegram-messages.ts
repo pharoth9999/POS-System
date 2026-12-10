@@ -40,6 +40,11 @@ export interface ReceiptPayload {
   credit?: boolean;
   currency: 'USD' | 'KHR';
   total: string;
+  payments?: Array<{
+    method: string;
+    currency: 'USD' | 'KHR';
+    amount: string;
+  }>;
   lines: Array<{ name: string; qty: string; amount: string }>;
   time: string;
 }
@@ -165,10 +170,19 @@ export function receiptMessage(p: ReceiptPayload): string {
     [
       '',
       `<b>សរុប: ${money(p.total)}</b>`,
+      ...(p.payments?.length
+        ? [`💳 ${p.payments.map((payment) => `${escapeHtml(payment.method)} ${formatMoney(payment.amount, payment.currency)}`).join(' + ')}`]
+        : []),
       ...(p.member ? [`👥 ${escapeHtml(p.member)}`] : []),
       `👤 ${escapeHtml(p.cashier)} · ${phnomPenhTime(p.time)}`,
     ],
   );
+}
+
+function formatMoney(amount: string, currency: 'USD' | 'KHR'): string {
+  return currency === 'KHR'
+    ? `${new Decimal(amount).toFixed(0)}៛`
+    : `$${new Decimal(amount).toFixed(2)}`;
 }
 
 export function lowStockMessage(p: LowStockPayload): string {

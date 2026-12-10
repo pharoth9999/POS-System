@@ -158,6 +158,13 @@ export class SalesService {
         credit: money(sale.creditAmount).gt(0),
         currency: CurrencyCode.USD,
         total,
+        payments: payments
+          .filter((payment) => payment.direction === 'IN')
+          .map((payment) => ({
+            method: payment.method,
+            currency: payment.currency,
+            amount: payment.amount,
+          })),
         lines: items.map((i) => ({
           name: i.productName,
           qty: i.quantity,

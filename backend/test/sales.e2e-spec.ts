@@ -204,6 +204,9 @@ describe('Sales (e2e)', () => {
           receiptNo: sale.receiptNo,
           total: '6.50',
           cashier: 'Sales test cashier',
+          payments: expect.arrayContaining([
+            expect.objectContaining({ method: 'CASH', currency: 'USD', amount: '6.50' }),
+          ]),
         },
       },
     ]);
