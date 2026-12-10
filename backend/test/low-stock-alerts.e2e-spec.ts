@@ -104,11 +104,12 @@ describe('Low-stock alerts (e2e)', () => {
     }).expect(201);
 
     const [warehouseAlert] = (await db.query(
-      `SELECT threshold, cleared_at FROM low_stock_alerts
+      `SELECT cleared_at FROM low_stock_alerts
        WHERE location_id = $1 AND product_id = $2`,
       [warehouseId, productId],
-    )) as Array<{ threshold: string; cleared_at: Date | null }>;
-    expect(warehouseAlert).toMatchObject({ threshold: '10', cleared_at: null });
+    )) as Array<{ cleared_at: Date | null }>;
+    expect(warehouseAlert).toMatchObject({ cleared_at: null });
+    expect(await latestAlertThreshold(productCode)).toBe('10');
     const [warehouseLevel] = (await db.query(
       'SELECT quantity FROM stock_levels WHERE location_id = $1 AND product_id = $2',
       [warehouseId, productId],
@@ -148,11 +149,12 @@ describe('Low-stock alerts (e2e)', () => {
     }).expect(201);
     expect(await outboxCount(shopProductCode)).toBe(1);
     const [shopAlert] = (await db.query(
-      `SELECT threshold, cleared_at FROM low_stock_alerts
+      `SELECT cleared_at FROM low_stock_alerts
        WHERE location_id = $1 AND product_id = $2`,
       [shopId, shopProductId],
-    )) as Array<{ threshold: string; cleared_at: Date | null }>;
-    expect(shopAlert).toMatchObject({ threshold: '10', cleared_at: null });
+    )) as Array<{ cleared_at: Date | null }>;
+    expect(shopAlert).toMatchObject({ cleared_at: null });
+    expect(await latestAlertThreshold(shopProductCode)).toBe('10');
     const [shopLevel] = (await db.query(
       'SELECT quantity FROM stock_levels WHERE location_id = $1 AND product_id = $2',
       [shopId, shopProductId],
@@ -162,11 +164,12 @@ describe('Low-stock alerts (e2e)', () => {
     await admin.patch('/api/settings/low-stock-threshold').send({ threshold: '12' }).expect(200);
     expect(await outboxCount()).toBe(3);
     const [updatedAlert] = (await db.query(
-      `SELECT threshold, cleared_at FROM low_stock_alerts
+      `SELECT cleared_at FROM low_stock_alerts
        WHERE location_id = $1 AND product_id = $2`,
       [warehouseId, productId],
-    )) as Array<{ threshold: string; cleared_at: Date | null }>;
-    expect(updatedAlert).toMatchObject({ threshold: '12', cleared_at: null });
+    )) as Array<{ cleared_at: Date | null }>;
+    expect(updatedAlert).toMatchObject({ cleared_at: null });
+    expect(await latestAlertThreshold(productCode)).toBe('12');
     await admin.patch('/api/settings/low-stock-threshold').send({ threshold: '10' }).expect(200);
     await expectAlertCleared();
   });
@@ -177,6 +180,17 @@ describe('Low-stock alerts (e2e)', () => {
       [code],
     )) as Array<{ count: number }>;
     return row!.count;
+  }
+
+  /** The threshold lives in settings; each queued LOW_STOCK message records the one it used. */
+  async function latestAlertThreshold(code: string): Promise<string | undefined> {
+    const [row] = (await db.query(
+      `SELECT payload->>'threshold' AS threshold FROM telegram_outbox
+       WHERE kind = 'LOW_STOCK' AND payload->>'code' = $1
+       ORDER BY id DESC LIMIT 1`,
+      [code],
+    )) as Array<{ threshold: string }>;
+    return row?.threshold;
   }
 
   async function expectAlertCleared(): Promise<void> {
