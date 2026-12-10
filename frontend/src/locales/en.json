@@ -54,15 +54,22 @@
   "stock": {
     "title": "Inventory",
     "subtitle": "Track stock balances across your locations.",
-    "location1": "Warehouse A", "location2": "Warehouse B", "location3": "Shop C",
+      "location1": "Warehouse A", "location2": "Warehouse B", "location3": "Shop C", "locationUncleChea": "Uncle Chea", "locationHomeMarket": "Home Market", "locationShop": "Shop",
     "search": "Search stock", "searchPlaceholder": "Search product name or SKU...", "allCategories": "All categories",
     "product": "Product", "sku": "SKU", "category": "Category", "buyPrice": "Buy price", "sellPrice": "Sell price", "quantity": "Quantity", "updated": "Updated", "status": "Status", "actions": "Actions",
     "outOfStock": "Out of stock", "lowStock": "Low stock", "inStock": "In stock", "showing": "Showing {count} of {total} products", "lowStockRule": "Low stock is highlighted at each product's minimum level.",
-    "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.",
+      "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.", "supplier": "Supplier", "selectSupplier": "Select a supplier", "adjustmentReason": "Adjustment reason", "reasonDamaged": "Damaged", "reasonLost": "Lost", "reasonOther": "Other", "note": "Note (optional)", "notePlaceholder": "Add details", "loadError": "Could not load stock data.", "invalid": "Check the stock-in details and try again.",
     "categories": { "drinks": "Drinks", "grocery": "Grocery" },
     "units": { "piece": "pcs", "bottle": "btl" }
   },
   "settings": {
+    "lowStockTitle": "Low-stock threshold",
+    "lowStockDescription": "Set the global quantity that triggers low-stock alerts at every location.",
+    "lowStockThreshold": "Alert when stock is at or below",
+    "lowStockDefault": "Default: 10 units",
+    "thresholdSaved": "Low-stock threshold saved.",
+    "thresholdLoadFailed": "Could not load the low-stock threshold.",
+    "thresholdSaveFailed": "Could not save the low-stock threshold.",
     "accountDescription": "Manage your account and security settings.",
     "passwordDescription": "Use your current password to choose a new password for this account.",
     "memberLevels": {
@@ -252,6 +259,7 @@
     "exportXlsx": "Excel (.xlsx)",
     "exportCsv": "CSV (.csv)",
     "image": {
+      "view": "View the image of {name}",
       "hint": "Supports PNG, JPG & WEBP up to 2 MB",
       "wrongType": "Choose a JPEG, PNG or WebP image.",
       "tooLarge": "The image is larger than 2 MB.",
@@ -265,6 +273,9 @@
     "preview": "Image preview",
     "remove": "Remove image",
     "browse": "browse"
+  },
+  "pos": {
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearch": "Find member", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopLocation": "Chea Ny / Shop C", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",

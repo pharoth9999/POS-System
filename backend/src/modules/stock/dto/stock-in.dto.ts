@@ -57,7 +57,11 @@ export class StockInDto {
   @IsEnum(StockInType)
   type: StockInType;
 
-  @ApiProperty({ example: '1', description: 'Location id (not IN_TRANSIT)' })
+  @ApiProperty({
+    example: '1',
+    description:
+      'Location id: WH_A only (other locations get stock through transfers)',
+  })
   @IsId()
   locationId: string;
 

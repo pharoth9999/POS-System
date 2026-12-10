@@ -35,49 +35,37 @@ export interface StockLevel {
   location: Location
 }
 
-/** Static inventory rows used by the frontend stock demo. */
-export interface DemoStockLocation {
-  id: string
-  code: string
-  name: string
-  nameKm: string
-  description: string
-  descriptionKm: string
-  icon: 'warehouse' | 'shop'
-}
-
-export interface DemoStockItem {
-  id: string
-  code: string
-  nameEn: string
-  nameKm: string
-  categoryEn: string
-  categoryKm: string
-  unitEn: string
-  unitKm: string
-  buyPrice: MoneyString
-  sellPrice: MoneyString
-  quantity: QuantityString
-  lowStockAt: QuantityString
-  updatedAt: IsoDateString
-  icon: string
-}
-
-export interface DemoStockInLine {
+/** backend: modules/stock/dto/stock-in.dto.ts */
+export interface StockInLineRequest {
   productId: string
   quantity: QuantityString
-  unitCost: MoneyString
+  unitCost?: MoneyString
 }
 
-export interface DemoStockInRequest {
+export interface StockInRequest {
   locationId: string
-  type: 'purchase' | 'adjustment'
-  lines: DemoStockInLine[]
+  type: 'PURCHASE' | 'ADJUSTMENT'
+  supplierId?: string
+  currency?: 'USD' | 'KHR'
+  reason?: string
+  lines: StockInLineRequest[]
 }
 
-export interface DemoStockOutRequest {
+/** backend: modules/stock/entities/stock-movement.entity.ts */
+export type StockOutReason = 'DAMAGED' | 'LOST' | 'OTHER'
+
+/** backend: modules/stock/dto/stock-out.dto.ts */
+export interface StockOutRequest {
   locationId: string
-  productId: string
-  quantity: QuantityString
-  reason: string
+  reason: StockOutReason
+  note?: string
+  lines: Array<{ productId: string; quantity: QuantityString }>
 }
+
+/** backend: modules/stock/dto/stock-response.dto.ts */
+export interface StockChangeResult {
+  locationId: string
+  purchaseId: string | null
+  movements: Array<{ id: string; productId: string; qtyChange: QuantityString; balance: QuantityString }>
+}
+

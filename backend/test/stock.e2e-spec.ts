@@ -25,6 +25,7 @@ describe('Stock (e2e)', () => {
   let adminCookie: string;
   let warehouseA: Location;
   let inTransit: Location;
+  let locations: Location[];
   const run = Date.now();
 
   const http = () => request(app.getHttpServer());
@@ -107,7 +108,7 @@ describe('Stock (e2e)', () => {
     adminCookie = cookieHeader(login.headers['set-cookie']);
 
     const { body } = await asAdmin.get('/api/locations').expect(200);
-    const locations = body as Location[];
+    locations = body as Location[];
     warehouseA = locations.find((location) => location.code === 'WH_A')!;
     inTransit = locations.find((location) => location.code === 'IN_TRANSIT')!;
     expect(warehouseA).toBeDefined();
@@ -489,6 +490,42 @@ describe('Stock (e2e)', () => {
         )
         .expect(400);
     });
+
+    it.each(['WH_B', 'SHOP_C'])(
+      'allows stock in and stock out only at WH_A, not %s',
+      async (code) => {
+        const location = locations.find((l) => l.code === code)!;
+        const before = (await db.query(
+          'SELECT count(*)::int AS n FROM stock_movements WHERE product_id = $1',
+          [productId],
+        )) as Array<{ n: number }>;
+
+        const stockIn = await asAdmin
+          .post('/api/stock/in')
+          .send(adjustment({ locationId: location.id }))
+          .expect(400);
+        expect(stockIn.body.message).toBe(
+          `Stock in is only allowed at WH_A, not ${code}. Other locations get stock through transfers.`,
+        );
+        const stockOut = await asAdmin
+          .post('/api/stock/out')
+          .send({
+            locationId: location.id,
+            reason: 'DAMAGED',
+            lines: [{ productId, quantity: '1' }],
+          })
+          .expect(400);
+        expect(stockOut.body.message).toBe(
+          `Stock out is only allowed at WH_A, not ${code}. Other locations get stock through transfers.`,
+        );
+
+        const after = (await db.query(
+          'SELECT count(*)::int AS n FROM stock_movements WHERE product_id = $1',
+          [productId],
+        )) as Array<{ n: number }>;
+        expect(after[0]!.n).toBe(before[0]!.n);
+      },
+    );
 
     it('rejects stock changes at the virtual IN_TRANSIT location', async () => {
       await asAdmin

@@ -10,5 +10,7 @@ export interface TableColumn<Row> {
   headerAlign?: 'left' | 'right' | 'center'
   /** Optional styles applied to the header cell only. */
   headerClass?: string
+  /** Explicit width shared by the header and every body cell. */
+  width?: string
   class?: string
 }

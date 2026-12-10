@@ -7,7 +7,7 @@ The POS posts to the shop's Telegram group, which has three forum topics:
 | Topic | Messages | Written by |
 | --- | --- | --- |
 | **invoice** | 🧾 every receipt | the sales module at checkout |
-| **stock alert** | 📉 low stock at a location | the low-stock check (not built yet) |
+| **stock alert** | 📉 low stock at a location | the low-stock check in `StockService` |
 | **transfer** | 📝 requested, 🚚 sent, ✅ received, ⚠️ received short (with reason and note), ❌ cancelled | `TransfersService` |
 
 A sale or transfer never waits for Telegram, and never fails because of it. Messages are queued and sent in the background, with retries.
@@ -31,7 +31,7 @@ A sale or transfer never waits for Telegram, and never fails because of it. Mess
 
 **Payloads:** the interfaces in `telegram-messages.ts` are the contract: `TransferPayload`, `ReceiptPayload` and `LowStockPayload`.
 - Transfers write theirs already.
-- The sales and low-stock tasks must write exactly these shapes. The message text is already written and tested.
+- Sales and low-stock checks write these shapes through the transaction's outbox row. The low-stock check stores one active alert per product/location and queues only on activation.
 
 **Files:** `src/modules/telegram/`
 - `telegram.service.ts`: `enqueue`, `status`, `sendTest`, `retryFailed`.
@@ -115,7 +115,7 @@ sequenceDiagram
 - **No priority:** receipts, alerts and transfers share one queue. At shop volume that's fine. Telegram allows about 20 messages a minute in a group, so a big burst is spread out by the 429 handling.
 
 ## Limits
-- The sales and low-stock modules aren't built yet, so only transfer messages are sent today.
+- Receipt, transfer and low-stock messages are queued by their owning modules; all are delivered by the outbox worker.
 - Old `SENT` rows are never deleted; a cleanup job can come later.
 - There's no Settings page for Telegram; the values come from `.env`.
 - Message text is Khmer only.

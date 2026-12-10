@@ -15,6 +15,7 @@ import {
   toMoneyString,
 } from '../../common/money/money.js';
 import { AuditService } from '../audit/audit.service.js';
+import type { Location } from '../locations/entities/location.entity.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { Product } from '../products/entities/product.entity.js';
 import { ProductsService } from '../products/products.service.js';
@@ -39,6 +40,25 @@ import {
 } from './entities/stock-movement.entity.js';
 import { stockStatusOf, stockStatusSql } from './stock-status.js';
 import { NO_USAGE } from '../products/product-usage.js';
+import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
+import { TelegramService } from '../telegram/telegram.service.js';
+
+/**
+ * Stock enters and leaves the business by hand (stock in, stock out) only at Warehouse A.
+ * WH_B and SHOP_C get stock through transfers and lose it through sales and transfer
+ * shortages (docs/features/stock.md). Matched on the code, since the name can be edited.
+ */
+export const STOCK_ENTRY_LOCATION = 'WH_A';
+
+function assertStockEntryLocation(
+  location: Location,
+  change: 'in' | 'out',
+): void {
+  if (location.code !== STOCK_ENTRY_LOCATION)
+    throw new BadRequestException(
+      `Stock ${change} is only allowed at ${STOCK_ENTRY_LOCATION}, not ${location.code}. Other locations get stock through transfers.`,
+    );
+}
 
 /** One line of a stock change after validation, with the USD cost to record on the movement. */
 interface MovementLine {
@@ -93,6 +113,7 @@ export class StockService {
     private readonly suppliers: SuppliersService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly telegram: TelegramService,
   ) {}
 
   /** Current balance per product per location, sorted by product name then location. */
@@ -179,7 +200,10 @@ export class StockService {
         [location.id, ids],
       )) as Array<{ product_id: string; quantity: string }>;
       for (const row of levels) onHand.set(row.product_id, row.quantity);
-      const rows = (await manager.query(HELD_SQL, [location.id, ids])) as Array<{
+      const rows = (await manager.query(HELD_SQL, [
+        location.id,
+        ids,
+      ])) as Array<{
         product_id: string;
         held: string;
       }>;
@@ -279,6 +303,7 @@ export class StockService {
       userId: move.userId,
       note: move.note ?? null,
     });
+    await this.checkLowStock(manager, move.locationId, move.product.id, balance);
     return balance;
   }
 
@@ -312,6 +337,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'in');
       const products = await this.products.findForStockChange(
         manager,
         productIds,
@@ -397,6 +423,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'out');
       // Inactive products may still be written off.
       const products = await this.products.findForStockChange(
         manager,
@@ -441,6 +468,7 @@ export class StockService {
           qtyChange: toQuantityString(movement.qtyChange),
           balance,
         });
+        await this.checkLowStock(manager, location.id, line.productId, balance);
       }
 
       await this.audit.record(manager, {
@@ -560,6 +588,7 @@ export class StockService {
         qtyChange: toQuantityString(saved.qtyChange),
         balance: row!.quantity,
       });
+      await this.checkLowStock(manager, locationId, line.productId, row!.quantity);
     }
     return result;
   }
@@ -590,6 +619,58 @@ export class StockService {
       `Not enough stock for ${product.code}: ${current?.quantity ?? '0'} available, ${quantity} requested`,
     );
   }
+
+  /** Re-arm on recovery and enqueue one message when a balance first becomes low. */
+  private async checkLowStock(
+    manager: EntityManager,
+    locationId: string,
+    productId: string,
+    quantity: string,
+  ): Promise<void> {
+    const [context] = (await manager.query(
+      `SELECT l."code" AS "locationCode", l."name" AS "locationName", p."code" AS "productCode",
+              p."name_km" AS "productName"
+       FROM "locations" l CROSS JOIN "products" p
+       WHERE l."id" = $1 AND p."id" = $2`,
+      [locationId, productId],
+    )) as Array<{
+      locationCode: string;
+      locationName: string;
+      productCode: string;
+      productName: string;
+    }>;
+    if (!context || context.locationCode === 'IN_TRANSIT') return;
+
+    const threshold = await this.settings.getLowStockThreshold(manager);
+    if (stockStatusOf(quantity, threshold) === 'IN_STOCK') {
+      await manager.query(
+        `UPDATE "low_stock_alerts" SET "cleared_at" = now()
+         WHERE "location_id" = $1 AND "product_id" = $2 AND "cleared_at" IS NULL`,
+        [locationId, productId],
+      );
+      return;
+    }
+
+    const reactivated = (await manager.query(
+      `INSERT INTO "low_stock_alerts" ("location_id", "product_id", "alerted_at", "cleared_at")
+       VALUES ($1, $2, now(), NULL)
+       ON CONFLICT ("location_id", "product_id") DO UPDATE
+       SET "alerted_at" = now(), "cleared_at" = NULL
+       WHERE "low_stock_alerts"."cleared_at" IS NOT NULL
+       RETURNING "location_id"`,
+      [locationId, productId],
+    )) as Array<{ location_id: string }>;
+    if (reactivated.length) {
+      await this.telegram.enqueue(manager, OutboxKind.LOW_STOCK, {
+        location: context.locationName,
+        product: context.productName,
+        code: context.productCode,
+        quantity,
+        threshold,
+        time: new Date().toISOString(),
+      });
+    }
+  }
 }
 
 /** Quantities as Postgres returns them, e.g. "10" -> "10.000". */
@@ -598,7 +679,9 @@ function toQuantityString(value: string): string {
 }
 
 /** Rejects a product listed twice in one request; returns the ids. */
-export function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
+export function uniqueProductIds(
+  lines: Array<{ productId: string }>,
+): string[] {
   const ids = lines.map((line) => line.productId);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) {

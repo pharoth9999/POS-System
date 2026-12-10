@@ -68,15 +68,17 @@ describe('Sales (e2e)', () => {
       [`SALE-${run}-${suffix}`, sellPrice],
     );
     const productId = product!.id;
-    await admin
-      .post('/api/stock/in')
-      .send({
-        locationId: shop,
-        type: 'ADJUSTMENT',
-        reason: 'Sales test fixture',
-        lines: [{ productId, quantity }],
-      })
-      .expect(201);
+    // Stock in is only allowed at WH_A, and the shop gets stock through transfers. Walking a
+    // transfer through WH_B for every fixture would be slow, so write the ledger row and the
+    // balance directly, as StockService.move() would.
+    await db.query(
+      `WITH movement AS (
+         INSERT INTO stock_movements(product_id, location_id, qty_change, type, note)
+         VALUES ($1, $2, $3, 'ADJUSTMENT', 'Sales test fixture')
+       )
+       INSERT INTO stock_levels(location_id, product_id, quantity) VALUES ($2, $1, $3)`,
+      [productId, shop, quantity],
+    );
     return productId;
   }
 

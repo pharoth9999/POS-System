@@ -1,10 +1,43 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
 import MemberLevelsForm from '@/components/settings/MemberLevelsForm.vue'
 
 const { t } = useI18n()
+const toast = useToast()
+const threshold = ref('10')
+const loadingThreshold = ref(true)
+const savingThreshold = ref(false)
+const thresholdError = ref('')
+const validThreshold = computed(() => /^\d{1,9}(\.\d{1,3})?$/.test(threshold.value))
+
+onMounted(async () => {
+  try {
+    threshold.value = (await settingsService.lowStockThreshold()).threshold
+  } catch (error) {
+    const apiError = toApiError(error)
+    thresholdError.value = t(apiError.isNetworkError ? 'errors.network' : 'settings.thresholdLoadFailed')
+  } finally {
+    loadingThreshold.value = false
+  }
+})
+
+async function saveThreshold() {
+  if (!validThreshold.value) return
+  savingThreshold.value = true
+  thresholdError.value = ''
+  try {
+    threshold.value = (await settingsService.updateLowStockThreshold(threshold.value)).threshold
+    toast.success(t('settings.thresholdSaved'))
+  } catch (error) {
+    const apiError = toApiError(error)
+    thresholdError.value = t(apiError.isNetworkError ? 'errors.network' : 'settings.thresholdSaveFailed')
+  } finally {
+    savingThreshold.value = false
+  }
+}
 </script>
 
 <template>

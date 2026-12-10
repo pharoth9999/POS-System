@@ -19,13 +19,19 @@ import {
 import type { CreateExchangeRateDto } from './dto/exchange-rate.dto.js';
 import { Setting } from './entities/setting.entity.js';
 import { ExchangeRate } from './entities/exchange-rate.entity.js';
+import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
+import { TelegramService } from '../telegram/telegram.service.js';
+import { stockStatusOf } from '../stock/stock-status.js';
 
 /** Used while `settings.low_stock_threshold` isn't set (or isn't a number >= 0). */
 export const DEFAULT_LOW_STOCK_THRESHOLD = '10';
 
 @Injectable()
 export class SettingsService {
-  constructor(@InjectDataSource() private readonly db: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly telegram: TelegramService,
+  ) {}
 
   async listRates(query: PaginationQueryDto) {
     return paginate(
@@ -37,6 +43,11 @@ export class SettingsService {
       }),
       query,
     );
+  }
+
+  async currentRate() {
+    const rate = await this.getCurrentRate(this.db.manager);
+    return { rate: rate.rate };
   }
 
   async appendRate(dto: CreateExchangeRateDto, actorId: string) {
@@ -113,5 +124,80 @@ export class SettingsService {
       // Not a number: use the default.
     }
     return DEFAULT_LOW_STOCK_THRESHOLD;
+  }
+
+  async getLowStockThresholdSetting(): Promise<{ threshold: string }> {
+    return {
+      threshold: await this.getLowStockThreshold(this.db.manager),
+    };
+  }
+
+  async setLowStockThreshold(
+    threshold: string,
+    actorId: string,
+  ): Promise<{ threshold: string }> {
+    const normalized = new Decimal(threshold).toFixed();
+    await this.db.transaction(async (manager) => {
+      await manager.getRepository(Setting).upsert(
+        { key: 'low_stock_threshold', value: normalized, updatedBy: actorId },
+        ['key'],
+      );
+      await this.syncLowStockAlerts(manager, normalized);
+    });
+    return { threshold: normalized };
+  }
+
+  /** Re-evaluate existing balances when the global threshold changes. */
+  private async syncLowStockAlerts(
+    manager: EntityManager,
+    threshold: string,
+  ): Promise<void> {
+    const balances = (await manager.query(
+      `SELECT sl."location_id" AS "locationId", l."code" AS "locationCode", l."name" AS "locationName",
+              sl."product_id" AS "productId", p."code" AS "productCode", p."name_km" AS "productName", sl."quantity"
+       FROM "stock_levels" sl
+       JOIN "locations" l ON l."id" = sl."location_id"
+       JOIN "products" p ON p."id" = sl."product_id"
+       WHERE l."code" <> 'IN_TRANSIT'`,
+    )) as Array<{
+      locationId: string;
+      locationCode: string;
+      locationName: string;
+      productId: string;
+      productCode: string;
+      productName: string;
+      quantity: string;
+    }>;
+
+    for (const balance of balances) {
+      if (stockStatusOf(balance.quantity, threshold) === 'IN_STOCK') {
+        await manager.query(
+          `UPDATE "low_stock_alerts" SET "cleared_at" = now()
+           WHERE "location_id" = $1 AND "product_id" = $2 AND "cleared_at" IS NULL`,
+          [balance.locationId, balance.productId],
+        );
+        continue;
+      }
+
+      const activated = (await manager.query(
+        `INSERT INTO "low_stock_alerts" ("location_id", "product_id", "alerted_at", "cleared_at")
+         VALUES ($1, $2, now(), NULL)
+         ON CONFLICT ("location_id", "product_id") DO UPDATE
+         SET "alerted_at" = now(), "cleared_at" = NULL
+         WHERE "low_stock_alerts"."cleared_at" IS NOT NULL
+         RETURNING "location_id"`,
+        [balance.locationId, balance.productId],
+      )) as Array<{ location_id: string }>;
+      if (activated.length) {
+        await this.telegram.enqueue(manager, OutboxKind.LOW_STOCK, {
+          location: balance.locationName,
+          product: balance.productName,
+          code: balance.productCode,
+          quantity: balance.quantity,
+          threshold,
+          time: new Date().toISOString(),
+        });
+      }
+    }
   }
 }

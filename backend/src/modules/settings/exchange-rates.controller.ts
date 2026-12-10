@@ -23,6 +23,12 @@ import { SettingsService } from './settings.service.js';
 export class ExchangeRatesController {
   constructor(private readonly settings: SettingsService) {}
 
+  @Get('current')
+  @Roles(Role.ADMIN, Role.CASHIER)
+  current() {
+    return this.settings.currentRate();
+  }
+
   @Get()
   @ApiPaginatedResponse(
     ExchangeRateResponseDto,
