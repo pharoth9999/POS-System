@@ -2,6 +2,11 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-10: e2e tests use their own database, rebuilt every run
+**Decision:** `npm run test:e2e` runs against `<DB_NAME>_e2e` (`pos_e2e` locally, `pos_ci_e2e` in CI) on the same Postgres server, never the development database. A Vitest global setup (`test/e2e-global-setup.ts`) drops it (`WITH (FORCE)`), creates it, runs `migration:run` and `seed` on it, and `vitest.config.e2e.ts` points the test workers at it through `env`. It refuses to run against a non-local host or with `NODE_ENV=production`.
+**Reason:** the suites create products, categories, units, sales, transfers and suppliers and don't remove them, so every run (required before each backend commit) filled the development database with test data that showed up in the app. A fresh database per run also makes the tests independent of what's in the developer's data.
+**Cost:** each run spends a few seconds on two builds, the migrations and the seed. Product image tests still upload to the shared MinIO bucket (they delete their own files).
+
 ## 2026-12-09: Stock in and stock out only at WH_A
 **Decision:** `POST /stock/in` (purchases and adjustments) and `POST /stock/out` (write-offs) are allowed only at the location with code `WH_A` (named ឃ្លាំងពូជា locally). WH_B and SHOP_C return 400 "Stock in is only allowed at WH_A, not WH_B. Other locations get stock through transfers." They get stock through transfers and lose it through sales and transfer shortages. The check matches the code, not the name, because names can be edited.
 **Reason:** the owner's request: goods enter the business at Warehouse A only, so every unit at B and C can be traced to a transfer.

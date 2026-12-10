@@ -29,7 +29,7 @@ Swagger UI: <http://localhost:3000/api/docs>.
 | `db:up` / `db:down` | Start (and wait until healthy) or stop Postgres. `db:down` keeps the data |
 | `db:logs` | Follow the container logs |
 | `db:reset` | **Destructive:** drop and recreate the schema, then migrate + seed (asks for confirmation) |
-| `test` / `test:e2e` | Unit tests / e2e tests (e2e needs the DB running) |
+| `test` / `test:e2e` | Unit tests / e2e tests. e2e needs the DB running and uses its own database, `<DB_NAME>_e2e` (`pos_e2e`), dropped and rebuilt (migrations + seed) on every run, so your `pos` data is never touched |
 
 The TypeORM CLI and the seed run against compiled `dist/`, because this is an ESM project with decorator metadata. Those scripts run `nest build` first.
 
