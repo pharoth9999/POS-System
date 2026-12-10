@@ -65,6 +65,7 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Seeds and scripts: a script that must follow the app's rules boots `NestFactory.createApplicationContext(AppModule)`
   and calls the services (see `import-products.ts`).
 - Products: `ProductsService` `create()`, `setImage()`, `findForStockChange()`, `usage(manager, ids)` (what references each product: sales, purchases, transfers, stock) and `remove()` (hard delete, only when unused). Prices change only through it, so `product_price_history` stays complete.
+  `ProductsService.applyPurchaseCosts(manager, costs, actorId, purchaseId)` sets buy prices from a purchase (price history + audit); `StockService.stockIn` calls it unless `updateCost: false`.
   `ProductsService.listQuery(filters)` is the product list's query builder (alias `p`, search/category/active filters, order): join onto it instead of copying the filters (see `StockService.findProducts()`).
 - Low stock: `SettingsService.getLowStockThreshold(manager)` (the global threshold, `10` while unset) and `stockStatusOf(quantity, threshold)` / `stockStatusSql(expr, status)`
   in `stock/stock-status.ts` (OUT / LOW at or below the threshold / IN_STOCK). The low-stock alert must use these so it agrees with the products page.

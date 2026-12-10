@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan } from '@/utils/quantity'
+import {
+  formatQuantity,
+  formatQuantityGrouped,
+  isQuantity,
+  quantityGreaterThan,
+  quantityLessThan,
+} from '@/utils/quantity'
 
 describe('quantity', () => {
   it('accepts decimal strings like the backend (> 0, max 3 decimals)', () => {
@@ -26,5 +32,12 @@ describe('quantity', () => {
     expect(formatQuantity('30.000')).toBe('30')
     expect(formatQuantity('2.500')).toBe('2.5')
     expect(formatQuantity(null)).toBe('–')
+  })
+
+  it('groups thousands with commas for display', () => {
+    expect(formatQuantityGrouped('6240.000', 'en-US')).toBe('6,240')
+    expect(formatQuantityGrouped('1234567.500', 'en-US')).toBe('1,234,567.5')
+    expect(formatQuantityGrouped('9.000', 'en-US')).toBe('9')
+    expect(formatQuantityGrouped(null, 'en-US')).toBe('–')
   })
 })

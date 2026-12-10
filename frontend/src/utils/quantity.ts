@@ -35,7 +35,20 @@ export function sumQuantities(values: QuantityString[]): QuantityString {
   return values.reduce((total, value) => total.plus(value), new Decimal(0)).toString()
 }
 
-/** "30.000" → "30", "2.500" → "2.5". For display only. */
+/**
+ * "6240.500" → "6,240.5": grouped digits, up to 3 decimals, for display only (never put it in an input).
+ * The decimal string is formatted as is, not through a float.
+ */
+export function formatQuantityGrouped(
+  value: QuantityString | null | undefined,
+  locale: string,
+): string {
+  return value == null
+    ? '–'
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value as `${number}`)
+}
+
+/** "30.000" → "30", "2.500" → "2.5". For display, and for prefilling an input (no grouping). */
 export function formatQuantity(value: QuantityString | null | undefined): string {
   return value == null ? '–' : new Decimal(value).toString()
 }

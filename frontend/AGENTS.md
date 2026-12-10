@@ -38,7 +38,7 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder (shown in the empty box, left out of the list); `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; `add-label` adds a "+ Add …" first row that emits `add` (e.g. create a category from the product form); the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal` (`#title-extra` slot for a badge after the title, `#footer` for buttons, `placement="right"` for a drawer; modals can stack: Escape closes only the top one), `BaseTable` (`max-height` prop: rows scroll, header stays;
+- UI: `BaseButton` (variants `primary`, `secondary`, `danger`, `ghost`, `ghost-danger` = red text, e.g. Remove), `BaseInput` (`grouped`: shows thousands commas while typing, the model stays without them; for quantity and money inputs), `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder (shown in the empty box, left out of the list); `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; `add-label` adds a "+ Add …" first row that emits `add` (e.g. create a category from the product form); the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal` (`#title-extra` slot for a badge after the title, `#footer` for buttons, `placement="right"` for a drawer; modals can stack: Escape closes only the top one), `BaseTable` (`max-height` prop: rows scroll, header stays; `nowrap`: every cell on one line, the table scrolls sideways (the Stock table);
   `flush`: no border, for a table inside a card; `fill`: grow inside a flex-column card and scroll the rows, see `TransfersView` for a page that fills the screen), `BaseSearchInput` (search box with icon), `BaseImageDropzone` (dashed drop box with "browse" and a preview; emits `pick(file)` / `remove`, the parent checks type and size), `BaseImageViewer` (`v-model:open`, `src`, `alt`: one image full screen on a dark backdrop; Escape, ✕ or a click outside closes; shares the modal stack), `BaseActionMenu` (the ⋮ row-actions menu: `items` with `key`, `label`, `tone`, `disabled`; emits `select`; `text` + `icon` turn the ⋮ into a text button, e.g. the products Export menu), `PagePlaceholder`, `ReceiptPrint`.
   Table pages follow the card layout in `CatalogManagement.vue`: toolbar (count text `text-sm text-slate-500` like UsersView, `BaseSearchInput`, filters) → `BaseTable flush` →
   `<BasePagination>` footer (range text, page size, numbered pages; wire it to `usePagination()` `goTo` / `setLimit`).
@@ -51,14 +51,16 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
   Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
 - Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend), `stockService.summary()` (per location: products held and units on hand), `stockService.allProducts(locationId)` (every product a location holds, all pages),
-  `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`.
+  `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`,
+  `supplierService` (`list`, `active()` = every active supplier, `create`, `update`; a supplier is only `code` + `name`).
 - Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
+- `components/catalog/CategoryPicker.vue`: the "ប្រភេទទំនិញ ⌄" button that opens a searchable category list (`v-model` = id, `''` = all; `options` with `id`, `label`, optional `searchText` and `count`; `v-model:open` to pause page shortcuts). Used by the cashier Sell screen and Request stock. Tests open it with `[data-testid="category-picker"]` and click `button[data-value="…"]`.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
   `CatalogEntryForm.vue` is the add/edit form alone (names, unit abbreviation, validation; emits `save` with trimmed values), also used by the product form's quick add.
 - Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
   The admin sidebar is the `NAV` list in `AdminLayout.vue`: a `link`, or a `group` that opens a list of links and has no page of its own
-  (Catalog = products, categories, units). A group opens by itself on one of its pages. A new page goes in `NAV` and gets a `nav.<name>` key.
+  (Catalog = products, categories, units, suppliers). A group opens by itself on one of its pages. A new page goes in `NAV` and gets a `nav.<name>` key.
   Both layouts are built from `components/layout/`: `AppSidebar` (dark sidebar, mobile drawer `v-model:open`, desktop icons-only
   `v-model:collapsed` with its toggle; slots get `{ collapsed }`, `#footer` for the green bottom button), `SidebarLink` (icon + label,
   `active`, `collapsed`, `cta` for the green button) and `AppHeader` (☰, "Role / Page" breadcrumb, right-side slot).
@@ -101,7 +103,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 ## Money (no exceptions)
 - Money comes from the API as strings ("12.50") and stays `MoneyString` in types and stores.
 - All money math goes through `src/utils/money.ts` (decimal.js, mirrors `backend/src/common/money/money.ts`):
-  `sumMoney`, `lineTotal`, `percentDiscount`, `applyPercentDiscount`, `money(x).plus/minus/times`.
+  `sumMoney`, `lineTotal`, `percentDiscount`, `applyPercentDiscount`, `money(x).plus/minus/times`, `moneyAtLeast(a, b)` (exact a ≥ b, false if invalid).
 - Never use `+ - * /`, `Number()`, `parseFloat()`, `toFixed()` or `Math.*` on money.
 - **No money math in components.** Totals come from `cartStore` or the API. Components only format with `useMoney().format()`.
 - Keep intermediate values unrounded. Round half-up to 2 decimals only at the end with `toMoneyString()`.

@@ -32,7 +32,7 @@ POST /api/stock/in
 
 **Flow for one request**, all in one database transaction:
 1. Check the location (`LocationsService.getForStockChange`) and the products (`ProductsService.findForStockChange`).
-2. PURCHASE only: check the supplier, read the current USD/KHR rate (`SettingsService.getCurrentRate`), then insert `purchases` and `purchase_lines`.
+2. PURCHASE only: check the supplier, read the current USD/KHR rate (`SettingsService.getCurrentRate`), then insert `purchases` and `purchase_lines`. Unless `updateCost: false`, `ProductsService.applyPurchaseCosts()` then sets each product's `buy_price` to the line's `unit_cost_usd` (row locked FOR UPDATE, a `product_price_history` row and a `CHANGE_PRICE` audit row with the `purchaseId`, only when the price really changes); the response's `costUpdates` lists `{ productId, before, after }`. Adjustments never change the cost (see decisions.md, 2026-12-10).
 3. For each line, sorted by product id: insert a `stock_movements` row, then raise or lower `stock_levels`.
 4. Insert one `audit_log` row (`STOCK_IN` / `STOCK_OUT`) listing every movement and the new balances.
 
@@ -160,7 +160,18 @@ The filter runs in SQL, so the total and the pages count only the matching produ
 
 **`stocked`** (2026-12-09): `true` keeps only products the location holds (`sl.productId IS NOT NULL`: a stock row, even at 0), the same ones `GET /stock/summary` counts; the stock page uses it. `false` keeps only products it has never held. Left out, every product is listed (the products page).
 
-**Errors:** 400 without `locationId`, for an unknown `stockStatus` or `stocked` value, or for an inactive or IN_TRANSIT location; 404 for an unknown location.
+**`lastSupplier`** (2026-12-10): each row carries `{ id, code, name }` of the supplier of the product's **newest purchase at this location**, or `null` when it never came in by purchase there (adjustments and transfers have no supplier). It's one extra query per page, for the page's product ids only:
+```sql
+SELECT DISTINCT ON (pl."product_id") pl."product_id", s."id"::text AS "id", s."code", s."name"
+FROM "purchase_lines" pl
+JOIN "purchases" pu ON pu."id" = pl."purchase_id"
+JOIN "suppliers" s ON s."id" = pu."supplier_id"
+WHERE pu."location_id" = $1 AND pl."product_id" = ANY($2::bigint[])
+ORDER BY pl."product_id", pu."created_at" DESC, pu."id" DESC
+```
+`DISTINCT ON` keeps the first row per product in that order, i.e. the latest purchase; ties on `created_at` go to the higher purchase id. No schema change: the product has no supplier of its own. **`supplierId`** filters to products whose newest purchase here was from that supplier (a correlated subquery with the same order, `LIMIT 1`). Purchases happen only at WH_A, so at WH_B and SHOP_C `lastSupplier` is always `null`.
+
+**Errors:** 400 without `locationId`, for an unknown `stockStatus` or `stocked` value, for a malformed `supplierId`, or for an inactive or IN_TRANSIT location; 404 for an unknown location.
 
 ## Location summary (2026-12-09)
 `GET /stock/summary` gives the stock page's location cards their numbers in one small request, instead of the page downloading every `stock_levels` row of every location and counting in the browser. `StockService.summary()` runs one grouped query:

@@ -57,6 +57,8 @@ export interface StockInRequest {
   supplierId?: string
   currency?: 'USD' | 'KHR'
   reason?: string
+  /** PURCHASE only (default true): set each product's buy price to its line's unit cost. */
+  updateCost?: boolean
   lines: StockInLineRequest[]
 }
 
@@ -75,6 +77,12 @@ export interface StockOutRequest {
 export interface StockChangeResult {
   locationId: string
   purchaseId: string | null
-  movements: Array<{ id: string; productId: string; qtyChange: QuantityString; balance: QuantityString }>
+  movements: Array<{
+    id: string
+    productId: string
+    qtyChange: QuantityString
+    balance: QuantityString
+  }>
+  /** Products whose buy price this purchase changed (empty for adjustments and stock out). */
+  costUpdates: Array<{ productId: string; before: MoneyString; after: MoneyString }>
 }
-

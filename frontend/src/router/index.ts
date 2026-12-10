@@ -90,6 +90,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.units' },
       },
       {
+        path: 'suppliers',
+        name: 'suppliers',
+        component: () => import('@/views/SuppliersView.vue'),
+        meta: { title: 'nav.suppliers' },
+      },
+      {
         path: 'stock',
         name: 'stock',
         component: () => import('@/views/StockView.vue'),

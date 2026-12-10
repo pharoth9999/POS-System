@@ -20,6 +20,7 @@ type NavName =
   | 'products'
   | 'categories'
   | 'units'
+  | 'suppliers'
   | 'stock'
   | 'transfers'
   | 'members'
@@ -33,7 +34,12 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
-  { kind: 'group', key: 'catalog', icon: 'product', children: ['products', 'categories', 'units'] },
+  {
+    kind: 'group',
+    key: 'catalog',
+    icon: 'product',
+    children: ['products', 'categories', 'units', 'suppliers'],
+  },
   { kind: 'link', name: 'stock', icon: 'stock' },
   { kind: 'link', name: 'transfers', icon: 'transfer' },
   { kind: 'link', name: 'members', icon: 'member' },

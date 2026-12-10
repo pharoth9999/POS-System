@@ -24,4 +24,25 @@ describe('locales', () => {
       Object.fromEntries(keys(en).map((key) => [key, placeholders(lookup(messages, key))]))
     expect(byKey(km)).toEqual(byKey(en))
   })
+
+  it('has every key the code uses', () => {
+    const sources = import.meta.glob<string>(
+      ['/src/**/*.vue', '/src/**/*.ts', '!/src/**/__tests__/**'],
+      {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      },
+    )
+    const known = new Set(keys(en))
+    const isBranch = (key: string) =>
+      known.has(key) || [...known].some((k) => k.startsWith(`${key}.`))
+    const missing: string[] = []
+    for (const [file, text] of Object.entries(sources)) {
+      // Literal keys only: t('a.b'), te('a.b'), $t('a.b'). Keys built at runtime can't be checked here.
+      for (const [, key] of text.matchAll(/\b(?:t|te|\$t)\(\s*['"]([\w]+(?:\.[\w]+)+)['"]/g))
+        if (!isBranch(key!)) missing.push(`${key} (${file})`)
+    }
+    expect(missing).toEqual([])
+  })
 })

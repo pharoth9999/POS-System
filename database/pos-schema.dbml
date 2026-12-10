@@ -287,20 +287,12 @@ Table transfer_lines {
 
 Table suppliers {
   id bigserial [pk]
+  code varchar(50) [not null, unique, note: 'Typed by the admin, e.g. ABV']
   name varchar(200) [not null, unique]
-  contact_name varchar(150) [note: 'Contact person']
-  phone varchar(30)
-  telegram varchar(100) [note: 'Telegram username or number']
-  email varchar(150)
-  address text
-  note text
   is_active boolean [not null, default: true]
   created_at timestamptz [not null, default: `now()`]
 
-  indexes {
-    phone
-  }
-  Note: 'Deactivate, never delete.'
+  Note: 'Only a code and a name (no contact details). Deactivate, never delete.'
 }
 
 Table purchases {

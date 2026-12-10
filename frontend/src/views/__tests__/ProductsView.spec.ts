@@ -78,6 +78,7 @@ const product = (id: string, overrides: Partial<ProductStock>): ProductStock => 
   available: '120.000',
   stockStatus: 'IN_STOCK',
   usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 0, stockLevels: 0 },
+  lastSupplier: null,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
   ...overrides,

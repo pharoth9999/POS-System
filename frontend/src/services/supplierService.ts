@@ -1,21 +1,39 @@
-import type { Paginated, Supplier, SupplierQuery } from '@/types'
+import type {
+  CreateSupplierRequest,
+  Paginated,
+  Supplier,
+  SupplierQuery,
+  UpdateSupplierRequest,
+} from '@/types'
 
 import { api } from './api'
 
-/** backend: modules/suppliers/suppliers.controller.ts. Used to select a purchase supplier. */
+/** backend: modules/suppliers/suppliers.controller.ts. The Suppliers page and the stock-in supplier list. */
 export const supplierService = {
   async list(query: SupplierQuery = {}): Promise<Paginated<Supplier>> {
     const { data } = await api.get<Paginated<Supplier>>('/suppliers', { params: query })
     return data
   },
 
+  /** Every active supplier (all pages), for the stock-in purchase dropdown. */
   async active(): Promise<Supplier[]> {
-    const first = await this.list({ page: 1, limit: 100 })
+    const query = { isActive: true, limit: 100 }
+    const first = await this.list({ ...query, page: 1 })
     const rest = await Promise.all(
       Array.from({ length: first.meta.totalPages - 1 }, (_, index) =>
-        this.list({ page: index + 2, limit: 100 }),
+        this.list({ ...query, page: index + 2 }),
       ),
     )
-    return [first, ...rest].flatMap((page) => page.items).filter((supplier) => supplier.isActive)
+    return [first, ...rest].flatMap((page) => page.items)
+  },
+
+  async create(body: CreateSupplierRequest): Promise<Supplier> {
+    const { data } = await api.post<Supplier>('/suppliers', body)
+    return data
+  },
+
+  async update(id: string, body: UpdateSupplierRequest): Promise<Supplier> {
+    const { data } = await api.patch<Supplier>(`/suppliers/${id}`, body)
+    return data
   },
 }

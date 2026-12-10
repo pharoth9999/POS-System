@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  moneyAtLeast,
   applyPercentDiscount,
   lineTotal,
   percentDiscount,
@@ -38,5 +39,12 @@ describe('money', () => {
   it('rejects discounts outside 0-100%', () => {
     expect(() => percentDiscount('10.00', -1)).toThrow(RangeError)
     expect(() => percentDiscount('10.00', '100.01')).toThrow(RangeError)
+  })
+
+  it('compares amounts exactly, and is false for an invalid one', () => {
+    expect(moneyAtLeast('69.00', '69')).toBe(true)
+    expect(moneyAtLeast('68.99', '69.00')).toBe(false)
+    expect(moneyAtLeast('0.30', '0.3')).toBe(true)
+    expect(moneyAtLeast('abc', '1.00')).toBe(false)
   })
 })

@@ -59,6 +59,15 @@ export interface ProductStock extends Product {
   stockStatus: StockStatus
   /** What uses it; DELETE /products/:id works only when every count is 0. */
   usage: ProductUsage
+  /** Who it was last bought from at this location; null if it never came in by purchase there. */
+  lastSupplier: LastSupplier | null
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (LastSupplierDto) */
+export interface LastSupplier {
+  id: string
+  code: string
+  name: string
 }
 
 /** backend: modules/stock/dto/stock-response.dto.ts (ProductUsageDto) */
@@ -78,4 +87,6 @@ export interface ProductStockQuery extends ProductQuery {
   stockStatus?: StockStatus
   /** true: only products the location holds (a stock row, even at 0). */
   stocked?: boolean
+  /** Only products whose newest purchase at the location was from this supplier. */
+  supplierId?: string
 }

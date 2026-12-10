@@ -37,6 +37,7 @@
     "catalog": "Catalog",
     "categories": "Categories",
     "units": "Units",
+    "suppliers": "Suppliers",
     "dashboard": "Dashboard",
     "products": "Products",
     "stock": "Stock",
@@ -56,10 +57,10 @@
     "title": "Inventory",
     "subtitle": "Track stock balances across your locations.",
       "location1": "Warehouse A", "location2": "Warehouse B", "location3": "Shop C", "locationProducts": "Products: {count}", "locationUnits": "units in stock",
-    "search": "Search stock", "searchPlaceholder": "Search product name or SKU...", "allCategories": "All categories",
+    "search": "Search stock", "searchPlaceholder": "Search product name or SKU...", "allCategories": "All categories", "allSuppliers": "All suppliers", "noSupplier": "Never bought from a supplier here",
     "product": "Product", "sku": "SKU", "category": "Category", "buyPrice": "Buy price", "sellPrice": "Sell price", "quantity": "Quantity", "updated": "Updated", "status": "Status", "actions": "Actions",
     "outOfStock": "Out of stock", "lowStock": "Low stock", "inStock": "In stock", "showing": "Showing {count} of {total} products", "lowStockRule": "Low stock is highlighted at each product's minimum level.",
-      "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.", "supplier": "Supplier", "selectSupplier": "Select a supplier", "adjustmentReason": "Adjustment reason", "reasonDamaged": "Damaged", "reasonLost": "Lost", "reasonOther": "Other", "note": "Note (optional)", "notePlaceholder": "Add details", "loadError": "Could not load stock data.", "invalid": "Check the stock-in details and try again.",
+      "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "updateCost": "Update each product's cost to this price", "updateCostHint": "The Products and Stock tables then show the new cost, and the change is kept in the price history. Untick it for a one-off price.", "costAboveSell": "Cost {cost} is at or above the sell price {sell}.", "costUpdated": "Cost updated for {count} product. | Cost updated for {count} products.", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.", "supplier": "Supplier", "selectSupplier": "Select a supplier", "adjustmentReason": "Adjustment reason", "reasonDamaged": "Damaged", "reasonLost": "Lost", "reasonOther": "Other", "note": "Note (optional)", "notePlaceholder": "Add details", "loadError": "Could not load stock data.", "invalid": "Check the stock-in details and try again.",
     "categories": { "drinks": "Drinks", "grocery": "Grocery" },
     "units": { "piece": "pcs", "bottle": "btl" }
   },
@@ -147,6 +148,17 @@
     "label": "Language",
     "km": "ខ្មែរ",
     "en": "English"
+  },
+  "suppliers": {
+    "add": "Add supplier",
+    "edit": "Edit supplier",
+    "code": "Code",
+    "name": "Name",
+    "codePlaceholder": "e.g. ABV",
+    "namePlaceholder": "e.g. Angkor Beverages Co.",
+    "searchPlaceholder": "Search by code or name…",
+    "duplicate": "Another supplier already uses that code or name.",
+    "invalid": "Enter a code (up to 50 characters) and a name (up to 200)."
   },
   "catalog": {
     "nameKm": "Khmer name",
@@ -278,12 +290,13 @@
   "pos": {
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
-    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",
     "noData": "No data",
     "save": "Save",
+    "remove": "Remove",
     "cancel": "Cancel",
     "yes": "Yes",
     "no": "No",
@@ -433,9 +446,7 @@
       "titleSend": "Send without request",
       "from": "From:",
       "to": "To:",
-      "categories": "Categories",
       "searchPlaceholder": "Search products…",
-      "all": "All ({count})",
       "stock": "Stock: {qty}",
       "outOfStock": "Out of stock",
       "noProducts": "No products to transfer here.",
