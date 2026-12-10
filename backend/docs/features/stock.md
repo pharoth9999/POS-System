@@ -8,6 +8,7 @@ An admin can put stock into a warehouse or shop in one of two ways: as a **purch
 | Endpoint (writes ADMIN only; `GET /stock` any logged-in user) | Body / query | Result |
 | --- | --- | --- |
 | `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`, `imageUrl`, `thumbnailUrl`), `location`, and `held` / `available` (on hand − held for transfer requests) |
+| `GET /api/stock/summary` | | Per active location: `products` (stock rows there, including those at 0) and `quantity` (every unit on hand, as a 3-decimal string). For the stock page's location cards |
 | `POST /api/stock/in` | `{ type: "PURCHASE" \| "ADJUSTMENT", locationId, supplierId?, currency?, reason?, lines: [{ productId, quantity, unitCost? }] }` | `201 { locationId, purchaseId, movements: [{ id, productId, qtyChange, balance }] }` |
 | `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note?, lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
 | `GET /api/locations` | | All locations, so the client can find ids (e.g. `WH_A`) |
@@ -157,7 +158,30 @@ SELECT l."product_id", SUM(l."qty_requested")::text AS "held" … (HELD_SQL, the
 `stock_levels` has one row per (location, product), so the left join never duplicates a product and `LIMIT/OFFSET` is safe.
 The filter runs in SQL, so the total and the pages count only the matching products. No locks: it's a read.
 
-**Errors:** 400 without `locationId`, for an unknown `stockStatus`, or for an inactive or IN_TRANSIT location; 404 for an unknown location.
+**`stocked`** (2026-12-09): `true` keeps only products the location holds (`sl.productId IS NOT NULL`: a stock row, even at 0), the same ones `GET /stock/summary` counts; the stock page uses it. `false` keeps only products it has never held. Left out, every product is listed (the products page).
+
+**Errors:** 400 without `locationId`, for an unknown `stockStatus` or `stocked` value, or for an inactive or IN_TRANSIT location; 404 for an unknown location.
+
+## Location summary (2026-12-09)
+`GET /stock/summary` gives the stock page's location cards their numbers in one small request, instead of the page downloading every `stock_levels` row of every location and counting in the browser. `StockService.summary()` runs one grouped query:
+
+```sql
+SELECT l."id"::text AS "locationId",
+       COUNT(sl."product_id")::int AS "products",
+       COALESCE(SUM(sl."quantity"), 0)::text AS "quantity"
+FROM "locations" l
+LEFT JOIN "stock_levels" sl ON sl."location_id" = l."id"
+WHERE l."is_active"
+GROUP BY l."id"
+ORDER BY l."id"
+```
+
+- The `LEFT JOIN` keeps a location with no stock rows, at 0 products and `0.000`.
+- `products` counts rows, so a product that was stocked and is now at 0 still counts; one never stocked there doesn't.
+- `quantity` adds up different units of measure (pieces, boxes) as plain numbers, so it's a rough size, not a count of items. The sum is a Postgres `numeric`, returned as text and padded to 3 decimals: no float.
+- Every active location is listed, `IN_TRANSIT` included (what's on the road). The page shows the three it has cards for.
+- No transaction or lock: it's a read for display, a snapshot that may be a moment old.
+- It's a full scan of `stock_levels` grouped by location: one row per product per location, a few thousand rows here.
 
 ## Why this way
 - **The ledger is the truth; `stock_levels` is a cache.** Every change inserts a `stock_movements` row and updates `stock_levels` in the same transaction, so `stock_levels.quantity` always equals `SUM(qty_change)` for that product and location. The DBML specifies this.
@@ -186,7 +210,7 @@ The filter runs in SQL, so the total and the pages count only the matching produ
 - **Error messages are English.** The frontend should translate them by status code and show the message only as a detail.
 
 ## How to test
-- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (29 tests). It needs a migrated, seeded database. It covers:
+- **Automated:** `npm run test:e2e` runs `test/stock.e2e-spec.ts` (32 tests). It needs a migrated, seeded database. It covers:
   - opening stock at WH_A,
   - a KHR purchase with exact USD conversion,
   - stock out lowering the balance,

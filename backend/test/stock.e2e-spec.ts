@@ -15,6 +15,7 @@ const cookieHeader = (setCookie: string | string[] | undefined): string =>
 interface Location {
   id: string;
   code: string;
+  isActive: boolean;
 }
 
 // Requires the migrated + seeded database (see backend/db/README.md).
@@ -397,7 +398,10 @@ describe('Stock (e2e)', () => {
       const res = await list('').expect(200);
       expect(res.body.meta.total).toBe(3);
       const byId = new Map(
-        (res.body.items as Array<{ id: string }>).map((item) => [item.id, item]),
+        (res.body.items as Array<{ id: string }>).map((item) => [
+          item.id,
+          item,
+        ]),
       );
       expect(byId.get(ids.out)).toMatchObject({
         quantity: '0.000',
@@ -407,7 +411,13 @@ describe('Stock (e2e)', () => {
         category: expect.any(Object),
         unit: expect.any(Object),
         imageUrl: null,
-        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 0, stockLevels: 0 },
+        usage: {
+          sales: 0,
+          purchases: 0,
+          transfers: 0,
+          stockMovements: 0,
+          stockLevels: 0,
+        },
       });
       expect(byId.get(ids.low)).toMatchObject({
         quantity: '0.001',
@@ -418,8 +428,39 @@ describe('Stock (e2e)', () => {
         available: '1000000.000',
         stockStatus: 'IN_STOCK',
         // The opening-stock adjustment: one ledger row and one balance row.
-        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 1, stockLevels: 1 },
+        usage: {
+          sales: 0,
+          purchases: 0,
+          transfers: 0,
+          stockMovements: 1,
+          stockLevels: 1,
+        },
       });
+    });
+
+    it('stocked=true lists only what the location holds, stocked=false only the rest', async () => {
+      const held = await list('&stocked=true').expect(200);
+      expect(held.body.meta.total).toBe(2);
+      expect(
+        (held.body.items as Array<{ id: string }>)
+          .map((item) => item.id)
+          .sort(),
+      ).toEqual([ids.low, ids.plenty].sort());
+
+      const notHeld = await list('&stocked=false').expect(200);
+      expect(notHeld.body.meta.total).toBe(1);
+      expect(notHeld.body.items[0].id).toBe(ids.out);
+
+      // Another location holds none of them.
+      const shop = locations.find((l) => l.code === 'SHOP_C')!;
+      const atShop = await asAdmin
+        .get(
+          `/api/stock/products?locationId=${shop.id}&search=${search}&stocked=true`,
+        )
+        .expect(200);
+      expect(atShop.body.meta.total).toBe(0);
+
+      await list('&stocked=maybe').expect(400);
     });
 
     it('filters by stock status in SQL, so the total counts only matches', async () => {
@@ -441,6 +482,52 @@ describe('Stock (e2e)', () => {
         .expect(400);
       await list('&stockStatus=EMPTY').expect(400);
       await asAdmin.get('/api/stock/products?locationId=999999').expect(404);
+    });
+  });
+
+  describe('GET /stock/summary', () => {
+    type Summary = { locationId: string; products: number; quantity: string };
+    const summary = async () =>
+      (await asAdmin.get('/api/stock/summary').expect(200)).body as Summary[];
+    const at = (rows: Summary[], id: string) =>
+      rows.find((row) => row.locationId === id)!;
+
+    it('lists every active location, with 0 where nothing is stocked', async () => {
+      const rows = await summary();
+      expect(rows.map((row) => row.locationId).sort()).toEqual(
+        locations
+          .filter((l) => l.isActive)
+          .map((l) => l.id)
+          .sort(),
+      );
+      for (const row of rows) {
+        expect(row.products).toEqual(expect.any(Number));
+        expect(row.quantity).toMatch(/^\d+\.\d{3}$/);
+      }
+    });
+
+    it('counts a newly stocked product and adds its units, only at that location', async () => {
+      const shop = locations.find((l) => l.code === 'SHOP_C')!;
+      const before = await summary();
+      const productId = await createProduct('summary');
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Summary e2e',
+          lines: [{ productId, quantity: '7.5' }],
+        })
+        .expect(201);
+
+      const after = await summary();
+      expect(at(after, warehouseA.id).products).toBe(
+        at(before, warehouseA.id).products + 1,
+      );
+      expect(at(after, warehouseA.id).quantity).toBe(
+        new Decimal(at(before, warehouseA.id).quantity).plus('7.5').toFixed(3),
+      );
+      expect(at(after, shop.id)).toEqual(at(before, shop.id));
     });
   });
 

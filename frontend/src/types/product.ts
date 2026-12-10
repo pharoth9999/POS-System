@@ -76,4 +76,6 @@ export interface ProductUsage {
 export interface ProductStockQuery extends ProductQuery {
   locationId: string
   stockStatus?: StockStatus
+  /** true: only products the location holds (a stock row, even at 0). */
+  stocked?: boolean
 }
