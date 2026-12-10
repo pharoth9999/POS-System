@@ -1,0 +1,39 @@
+import type { IsoDateString, MoneyString } from './api'
+
+export type SaleCurrency = 'USD' | 'KHR'
+export type SaleMethod = 'CASH' | 'KHQR' | 'BANK'
+
+export interface SaleTender {
+  method: SaleMethod
+  currency: SaleCurrency
+  amount: MoneyString
+}
+
+export interface SaleCreateRequest {
+  locationId: string
+  memberId?: string
+  customerName?: string
+  customerPhone?: string
+  lines: { productId: string; quantity: string }[]
+  payments: SaleTender[]
+}
+
+export interface SaleReceipt {
+  id: string
+  receiptNo: string
+  locationId: string
+  cashierId: string
+  memberId: string | null
+  customerName: string | null
+  customerPhone: string | null
+  total: MoneyString
+  paidAmount: MoneyString
+  creditAmount: MoneyString
+  rate: string
+  totalKhr: string
+  roundingUsd: MoneyString
+  status: 'COMPLETED' | 'VOIDED'
+  createdAt: IsoDateString
+  items: { productName: string; quantity: string; unitPrice: MoneyString; lineTotal: MoneyString }[]
+  payments: { direction: 'IN' | 'CHANGE'; currency: SaleCurrency; amount: MoneyString; amountUsd: MoneyString }[]
+}
