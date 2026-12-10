@@ -43,11 +43,12 @@
     "transfers": "Transfers",
     "pos": "Sell",
     "members": "Members",
-    "debts": "Debts",
     "reports": "Reports",
     "users": "Users",
     "settings": "Settings",
     "openPos": "Open POS",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
     "backOffice": "Back office",
     "menu": "Menu"
   },
@@ -277,7 +278,7 @@
   "pos": {
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
-    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopLocation": "Chea Ny / Shop C", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
@@ -14,7 +14,6 @@ const PAGES = [
   'stock',
   'transfers',
   'members',
-  'debts',
   'users',
   'settings',
   'pos',
@@ -97,5 +96,62 @@ describe('AdminLayout sidebar', () => {
     await router.push('/categories')
     await wrapper.vm.$nextTick()
     expect(groupButton(wrapper).attributes('aria-expanded')).toBe('true')
+  })
+})
+
+describe('AdminLayout collapsed sidebar', () => {
+  beforeEach(() => localStorage.clear())
+
+  const sidebar = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
+    wrapper.get('[data-testid="sidebar"]')
+  const toggle = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
+    wrapper.get('[data-testid="sidebar-toggle"]')
+
+  it('closes to icons only, keeps the names for screen readers and hover, and opens again', async () => {
+    const { wrapper } = await mountAt('/stock')
+    expect(sidebar(wrapper).attributes('data-collapsed')).toBe('false')
+    expect(toggle(wrapper).attributes('aria-label')).toBe('Collapse sidebar')
+
+    await toggle(wrapper).trigger('click')
+
+    expect(sidebar(wrapper).attributes('data-collapsed')).toBe('true')
+    expect(sidebar(wrapper).classes()).toContain('lg:w-18')
+    expect(toggle(wrapper).attributes('aria-label')).toBe('Expand sidebar')
+    const stock = wrapper.findAll('nav a').find((a) => a.text() === 'Stock')
+    expect(stock?.attributes('title')).toBe('Stock')
+    expect(stock?.get('span').classes()).toContain('lg:sr-only')
+    expect(groupList(wrapper).classes()).toContain('lg:hidden')
+
+    await toggle(wrapper).trigger('click')
+    expect(sidebar(wrapper).attributes('data-collapsed')).toBe('false')
+    expect(stock?.attributes('title')).toBeUndefined()
+  })
+
+  it('remembers the choice after a reload', async () => {
+    const first = await mountAt('/stock')
+    await toggle(first.wrapper).trigger('click')
+    expect(localStorage.getItem('pos.sidebarCollapsed')).toBe('true')
+    first.wrapper.unmount()
+
+    const { wrapper } = await mountAt('/dashboard')
+    expect(sidebar(wrapper).attributes('data-collapsed')).toBe('true')
+  })
+
+  it('opens the sidebar and the Catalog group when Catalog is clicked while closed', async () => {
+    localStorage.setItem('pos.sidebarCollapsed', 'true')
+    const { wrapper } = await mountAt('/dashboard')
+
+    await groupButton(wrapper).trigger('click')
+
+    expect(sidebar(wrapper).attributes('data-collapsed')).toBe('false')
+    expect(groupButton(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(listShown(wrapper)).toBe(true)
+  })
+
+  it('highlights Catalog while closed when you are on one of its pages', async () => {
+    localStorage.setItem('pos.sidebarCollapsed', 'true')
+    const { wrapper } = await mountAt('/products')
+
+    expect(groupButton(wrapper).classes()).toContain('lg:bg-brand-600')
   })
 })
