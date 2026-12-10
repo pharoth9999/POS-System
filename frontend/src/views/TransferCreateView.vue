@@ -357,14 +357,14 @@ async function send() {
             @click="add(level)"
           >
             <span
-              class="mb-3 grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-slate-50"
+              class="relative mb-3 grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-slate-50"
             >
               <img
                 v-if="level.product.thumbnailUrl"
                 :src="level.product.thumbnailUrl"
                 alt=""
                 loading="lazy"
-                class="size-full object-contain"
+                class="absolute inset-0 size-full object-contain"
               />
               <BaseIcon v-else name="stock" class="size-10 text-slate-300" />
             </span>
@@ -450,13 +450,13 @@ async function send() {
           class="flex gap-3 rounded-xl border border-slate-200 p-3"
         >
           <span
-            class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50"
+            class="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50"
           >
             <img
               v-if="line.level.product.thumbnailUrl"
               :src="line.level.product.thumbnailUrl"
               alt=""
-              class="size-full object-contain"
+              class="absolute inset-0 size-full object-contain"
             />
             <BaseIcon v-else name="stock" class="size-7 text-slate-300" />
           </span>
