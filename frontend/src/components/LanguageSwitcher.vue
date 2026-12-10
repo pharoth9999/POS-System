@@ -24,7 +24,9 @@ const { t } = useI18n()
       :aria-pressed="locale === code"
       class="min-h-8 rounded-md px-3 transition-colors"
       :class="
-        locale === code ? 'bg-white font-medium shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        locale === code
+          ? 'bg-white font-medium text-slate-900 shadow-sm'
+          : 'text-slate-300 hover:text-white'
       "
       @click="settings.setLocale(code)"
     >

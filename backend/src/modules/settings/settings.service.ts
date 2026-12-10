@@ -45,6 +45,11 @@ export class SettingsService {
     );
   }
 
+  async currentRate() {
+    const rate = await this.getCurrentRate(this.db.manager);
+    return { rate: rate.rate };
+  }
+
   async appendRate(dto: CreateExchangeRateDto, actorId: string) {
     const effectiveFrom = dto.effectiveFrom
       ? new Date(dto.effectiveFrom)
