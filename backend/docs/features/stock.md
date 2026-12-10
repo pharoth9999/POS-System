@@ -135,7 +135,7 @@ It's the `GET /products` list (same filters, same order) with four fields added 
 - `LOW`: on hand > 0 and **at or below** the low-stock threshold;
 - `IN_STOCK`: above the threshold.
 
-The threshold is the one global `settings.low_stock_threshold`, read with `SettingsService.getLowStockThreshold()`. It's `10` while the row isn't set (see `decisions.md`). The status uses **on hand**, not available, because "low stock" means what is physically on the shelf. The low-stock alert task should reuse `stockStatusOf()` so the page and the Telegram alert agree.
+The threshold is the one global `settings.low_stock_threshold`, read with `SettingsService.getLowStockThreshold()`. It's `10` while the row isn't set (see `decisions.md`). The status uses **on hand**, not available, because "low stock" means what is physically on the shelf. Stock alerts reuse `stockStatusOf()` so the page and Telegram agree.
 
 **Why in the stock module:** `StockModule` already imports `ProductsModule`, so the products module can't read stock without a circular import. `ProductsService.listQuery()` is public, and `StockService.findProducts()` adds a `LEFT JOIN` on `stock_levels` to it. Search, category and active filters stay in one place.
 
@@ -178,7 +178,8 @@ The filter runs in SQL, so the total and the pages count only the matching produ
 
 ## Limits
 - **Stock out uses available stock** (since 2026-12-04): it locks the rows with `StockService.lockAvailable()` and refuses to write off stock held for transfer requests (409 `Not enough available stock for <code>: 70.000 available (100.000 on hand, 30.000 held for transfer requests), 71 requested`). See `transfers.md`.
-- **Low-stock alerts** are not checked here yet (`low_stock_alerts`, `telegram_outbox`). They belong to the low-stock feature.
+- **Low-stock alerts:** after each balance change, the stock service compares the resulting quantity with the global threshold. Sales, stock in/out and transfers share the same check; `IN_TRANSIT` is excluded. One active `low_stock_alerts` row represents the current low period. The first low movement queues one `LOW_STOCK` outbox message; further movements do not duplicate it. Recovery above threshold clears the alert, and a later drop reactivates it and queues another message. Threshold edits re-evaluate existing balances.
+- `TelegramOutboxWorker` sends queued messages outside stock and sale requests, retries failed delivery with backoff, and marks rows FAILED after 10 attempts for manual retry.
 - **WH_B and SHOP_C can't record damage, loss or a count correction** after goods arrive: stock out is WH_A only. Damage on arrival goes on the transfer receive (`RECEIVED_SHORT`).
 - **No undo or void endpoint.** A wrong entry is corrected with an opposite movement, because the ledger is append-only.
 - **The response's `qtyChange` and `balance` are strings with 3 decimals**, the same as Postgres returns them.

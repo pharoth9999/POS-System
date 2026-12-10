@@ -78,16 +78,19 @@ const filtered = computed(() => items.value.filter((item) => {
 const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / limit.value)))
 const pageRows = computed(() => filtered.value.slice((page.value - 1) * limit.value, page.value * limit.value))
 const rows = computed<StockRow[]>(() => pageRows.value.map((item) => ({ ...item, actions: '' })))
+const columnWidths = computed(() => canEditStock.value
+  ? { product: '20%', code: '10%', category: '11%', buyPrice: '10%', sellPrice: '10%', quantity: '10%', updated: '10%', status: '10%', actions: '9%' }
+  : { product: '22%', code: '11%', category: '12%', buyPrice: '11%', sellPrice: '11%', quantity: '11%', updated: '11%', status: '11%' })
 const columns = computed<TableColumn<StockRow>[]>(() => [
-  { key: 'nameEn', label: t('stock.product'), class: '!px-6' },
-  { key: 'code', label: t('stock.sku'), class: '!px-6' },
-  { key: 'category', label: t('stock.category'), class: '!px-6' },
-  { key: 'buyPrice', label: t('stock.buyPrice'), align: 'right', class: '!px-6' },
-  { key: 'sellPrice', label: t('stock.sellPrice'), align: 'right', class: '!px-6' },
-  { key: 'quantity', label: t('stock.quantity'), align: 'right', class: '!px-6' },
-  { key: 'stockUpdatedAt', label: t('stock.updated'), class: '!px-6' },
-  { key: 'stockStatus', label: t('stock.status'), align: 'center', class: '!px-6' },
-  ...(canEditStock.value ? [{ key: 'actions' as const, label: t('stock.actions'), align: 'right' as const, class: '!px-6' }] : []),
+  { key: 'nameEn', label: t('stock.product'), width: columnWidths.value.product, headerClass: '!pl-[72px]', class: '!px-6' },
+  { key: 'code', label: t('stock.sku'), width: columnWidths.value.code, class: '!px-6' },
+  { key: 'category', label: t('stock.category'), width: columnWidths.value.category, class: '!px-6' },
+  { key: 'buyPrice', label: t('stock.buyPrice'), width: columnWidths.value.buyPrice, class: '!px-6' },
+  { key: 'sellPrice', label: t('stock.sellPrice'), width: columnWidths.value.sellPrice, class: '!px-6' },
+  { key: 'quantity', label: t('stock.quantity'), width: columnWidths.value.quantity, class: '!px-6' },
+  { key: 'stockUpdatedAt', label: t('stock.updated'), width: columnWidths.value.updated, class: '!px-6' },
+  { key: 'stockStatus', label: t('stock.status'), width: columnWidths.value.status, class: '!px-6' },
+  ...(canEditStock.value ? [{ key: 'actions' as const, label: t('stock.actions'), width: columnWidths.value.actions, headerClass: '!pl-9', class: '!px-6' }] : []),
 ])
 
 function locationName(location: Location) {
@@ -225,7 +228,7 @@ async function saveStockOut() {
         <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="min-w-40"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
       </div>
       <div v-if="loading && !items.length" class="grid flex-1 place-items-center text-sm text-slate-500">{{ t('common.loading') }}</div>
-      <BaseTable v-else :columns="columns" :rows="rows" row-key="id" min-width="1700px" flush fill>
+      <BaseTable v-else :columns="columns" :rows="rows" row-key="id" min-width="1700px" fixed-layout flush fill>
         <template #cell-nameEn="{ row }"><div class="flex items-center gap-3"><span class="grid size-9 place-items-center overflow-hidden rounded-lg bg-slate-50 text-xl"><img v-if="row.thumbnailUrl || row.imageUrl" :src="row.thumbnailUrl || row.imageUrl || ''" alt="" class="size-full object-contain" /><span v-else>📦</span></span><div><p class="font-semibold text-slate-800">{{ productName(row) }}</p><p class="text-xs text-slate-500">{{ row.unit.nameKm }} / {{ row.unit.nameEn || row.unit.abbreviation || row.unit.nameKm }}</p></div></div></template>
         <template #cell-category="{ row }">{{ productCategory(row) }}</template>
         <template #cell-buyPrice="{ row }">{{ formatMoney(row.buyPrice, { locale: settings.intlLocale }) }}</template>
@@ -233,7 +236,7 @@ async function saveStockOut() {
         <template #cell-quantity="{ row }"><span class="font-bold tabular" :class="isLow(row) ? 'text-red-600' : 'text-slate-900'">{{ formatQuantity(row.quantity) }} <span class="text-xs font-normal text-slate-400">{{ row.unit.abbreviation || row.unit.nameEn || row.unit.nameKm }}</span></span></template>
         <template #cell-stockUpdatedAt="{ row }"><span class="text-xs text-slate-500">{{ formatDate(row.stockUpdatedAt, 'date', settings.intlLocale) }}</span></template>
         <template #cell-stockStatus="{ row }"><span class="rounded-full px-3 py-1 text-xs font-semibold" :class="statusClass(row)">{{ statusLabel(row) }}</span></template>
-        <template #cell-actions="{ row }"><div v-if="canEditStock" class="flex justify-end"><BaseButton size="sm" variant="ghost" @click="beginStockOut(row)">{{ t('stock.stockOut') }}</BaseButton></div></template>
+        <template #cell-actions="{ row }"><div v-if="canEditStock"><BaseButton size="sm" variant="ghost" @click="beginStockOut(row)">{{ t('stock.stockOut') }}</BaseButton></div></template>
       </BaseTable>
       <BasePagination :page="page" :total-pages="totalPages" :total="filtered.length" :limit="limit" @update:page="page = $event" @update:limit="limit = $event" />
     </section>

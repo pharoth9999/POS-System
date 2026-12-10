@@ -9,6 +9,7 @@
 ## Data
 
 The page uses `locationService`, `stockService`, and `supplierService` to read live data. Stock changes use `POST /stock/in` and `POST /stock/out`; supplier lookup exists only to support the stock-in purchase form, with no supplier management screen.
+Threshold changes and later stock changes refresh the alert state; recovery above the threshold clears it.
 
 ## UI and locale
 

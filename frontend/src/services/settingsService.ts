@@ -1,12 +1,16 @@
-/**
- * Settings API: backend/src/modules/settings.
- *
- * Empty until that backend module has endpoints. Add one function per
- * endpoint, typed with @/types, calling `api` from './api', e.g.
- *
- *   async list(query: PaginationQuery = {}) {
- *     const { data } = await api.get<Paginated<X>>('/settings', { params: query })
- *     return data
- *   },
- */
-export const settingsService = {}
+import type { LowStockThreshold } from '@/types'
+
+import { api } from './api'
+
+/** backend: modules/settings/settings.controller.ts */
+export const settingsService = {
+  async lowStockThreshold(): Promise<LowStockThreshold> {
+    const { data } = await api.get<LowStockThreshold>('/settings/low-stock-threshold')
+    return data
+  },
+
+  async updateLowStockThreshold(threshold: string): Promise<LowStockThreshold> {
+    const { data } = await api.patch<LowStockThreshold>('/settings/low-stock-threshold', { threshold })
+    return data
+  },
+}

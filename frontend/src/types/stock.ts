@@ -68,3 +68,4 @@ export interface StockChangeResult {
   purchaseId: string | null
   movements: Array<{ id: string; productId: string; qtyChange: QuantityString; balance: QuantityString }>
 }
+
