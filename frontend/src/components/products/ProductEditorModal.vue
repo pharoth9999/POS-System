@@ -136,10 +136,7 @@ async function saveQuickAdd(values: CatalogEntryValues) {
       categories.value = [...categories.value, created]
       productForm.value?.choose('categoryId', created.id)
     } else {
-      const created = await unitService.create({
-        ...values,
-        abbreviation: values.abbreviation ?? '',
-      })
+      const created = await unitService.create(values)
       units.value = [...units.value, created]
       productForm.value?.choose('unitId', created.id)
     }

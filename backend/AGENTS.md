@@ -124,7 +124,8 @@ the module's own folder and other modules' exported services. Use what exists. I
   - Requests, direct sends and stock out may only use **available** stock (on hand − held). Only requests still `REQUESTED` from before 2026-12-11 hold stock;
     `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
-  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
+    (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. `resolve` (`LOSS` / `RETURNED`) remains only for older `PENDING` lines.
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).

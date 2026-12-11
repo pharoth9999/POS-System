@@ -155,6 +155,10 @@ describe('App (e2e)', () => {
       await patch(entry + '/active', { isActive: 'false' }).expect(400);
       await patch(entry + '/active', { isActive: false }).expect(200);
       await create({ ...payload, nameEn: 'unused-' + suffix }).expect(409);
+      if (collection === 'units') {
+        const plain = await create({ nameKm: `គ្មានអក្សរកាត់-${suffix}` }).expect(201);
+        expect(plain.body.abbreviation).toBeNull();
+      }
       await create({ ...payload, nameKm: 'unused-' + suffix, nameEn: renamed }).expect(409);
       const list = await http().get(path).query({ search: renamed }).set('Cookie', adminCookie).expect(200);
       expect(list.body.items).toMatchObject([{ id: res.body.id, nameEn: renamed, isActive: false }]);

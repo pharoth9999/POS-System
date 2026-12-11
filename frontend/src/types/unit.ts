@@ -11,7 +11,8 @@ export interface Unit {
 export interface CreateUnitRequest {
   nameKm: string
   nameEn?: string
-  abbreviation: string
+  /** Optional; the admin form no longer asks for it. */
+  abbreviation?: string
 }
 
 /** backend: modules/units/dto/unit.dto.ts (UpdateUnitDto) */

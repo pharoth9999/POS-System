@@ -120,30 +120,41 @@ describe('CatalogManagement', () => {
     expect(toast.toasts.value.at(-1)?.type).toBe('success')
   })
 
-  it('lists units without an Abbreviation column; the form still has the field', async () => {
+  it('has no Abbreviation column or field, and adds a unit with names only', async () => {
     await open('units')
     const headers = wrapper.findAll('thead th').map((th) => th.text())
     expect(headers).not.toContain('Abbreviation')
     expect(headers).toContain('English name')
 
     await rowAction('Edit')
-    expect(wrapper.find('input[maxlength="16"]').exists()).toBe(true)
+    expect(wrapper.find('input[maxlength="16"]').exists()).toBe(false)
+    expect(wrapper.get('form').text()).not.toContain('Abbreviation')
+    await button('Cancel', 'form').trigger('click')
+
+    await button('Add unit').trigger('click')
+    const inputs = wrapper.get('form').findAll('input')
+    expect(inputs).toHaveLength(2)
+    vi.mocked(unitService.create).mockResolvedValue({ ...unit, id: '9', nameKm: 'ដប', nameEn: 'Bottle' })
+    await inputs[0]!.setValue('ដប')
+    await inputs[1]!.setValue('Bottle')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(unitService.create).toHaveBeenCalledWith({ nameKm: 'ដប', nameEn: 'Bottle' })
   })
 
   it('edits a legacy unit and requires confirmation for each status change', async () => {
     await open('units')
     expect(wrapper.text()).toContain('Inactive')
     await rowAction('Edit')
-    await wrapper.get('input[maxlength="16"]').setValue('box')
-    const updated = { ...unit, abbreviation: 'box' }
+    await wrapper.get('form').findAll('input')[1]!.setValue('Box')
+    const updated = { ...unit, nameEn: 'Box' }
     vi.mocked(unitService.update).mockResolvedValue(updated)
     vi.mocked(unitService.list).mockResolvedValue(page(updated))
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(unitService.update).toHaveBeenCalledWith('2', {
       nameKm: unit.nameKm,
-      nameEn: unit.nameEn,
-      abbreviation: 'box',
+      nameEn: 'Box',
     })
 
     await rowAction('Activate')

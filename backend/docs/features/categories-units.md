@@ -10,7 +10,7 @@ An administrator can add new categories and units at any time. Both administrato
 | --- | --- | --- | --- |
 | GET | `/categories`, `/units` | Optional `page`, `limit`, `search` across both names, `isActive` (`true` / `false`, left out = both; anything else 400) | 200 with `items` (each with `productCount`) and `meta` |
 | POST | `/categories` | Required `nameKm`, optional `nameEn` | 201 with created category |
-| POST | `/units` | Required `nameKm` and `abbreviation`, optional `nameEn` | 201 with created unit |
+| POST | `/units` | Required `nameKm`, optional `nameEn` and `abbreviation` (optional since 2026-12-11; the admin form no longer shows it) | 201 with created unit |
 | PATCH | `/categories/:id`, `/units/:id` | One or more editable fields from the corresponding POST body | 200 with updated entry |
 | PATCH | `/categories/:id/active`, `/units/:id/active` | `{"isActive": false}` to deactivate or `true` to reactivate | 200 with updated entry |
 | DELETE | `/categories/:id`, `/units/:id` | ADMIN. Only an entry no product uses | 204; 409 `This unit is used by 12 products. Deactivate it instead.`; 404 unknown |

@@ -335,6 +335,9 @@ async function send() {
             <span class="line-clamp-2 text-sm font-semibold leading-relaxed text-slate-900">{{
               level.product.nameKm
             }}</span>
+            <span class="truncate text-xs font-medium text-slate-600" data-testid="card-code">{{
+              level.product.code
+            }}</span>
             <span class="mt-0.5 text-xs text-slate-500">
               {{
                 canAdd(level)
@@ -423,6 +426,7 @@ async function send() {
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate font-semibold text-slate-900">{{ line.level.product.nameKm }}</p>
+            <p class="truncate text-xs text-slate-500" data-testid="line-code">{{ line.level.product.code }}</p>
             <div class="mt-2 flex items-center gap-2">
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
                 <button
@@ -533,7 +537,7 @@ async function send() {
             :key="line.level.productId"
             class="flex items-center justify-between gap-3 px-4 py-2.5"
           >
-            <span class="min-w-0 truncate text-slate-800" data-testid="confirm-line-name">
+            <span class="min-w-0 truncate text-slate-800 font-semibold" data-testid="confirm-line-name">
               <span class="font-medium">{{ line.level.product.nameKm }}</span> • {{ line.level.product.code }}
             </span>
             <span class="shrink-0 font-semibold tabular-nums text-slate-900"
