@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  capQuantity,
   formatQuantity,
   formatQuantityGrouped,
   isQuantity,
@@ -39,5 +40,14 @@ describe('quantity', () => {
     expect(formatQuantityGrouped('1234567.500', 'en-US')).toBe('1,234,567.5')
     expect(formatQuantityGrouped('9.000', 'en-US')).toBe('9')
     expect(formatQuantityGrouped(null, 'en-US')).toBe('–')
+  })
+
+  it('capQuantity holds a typed quantity to the stock', () => {
+    expect(capQuantity('3', '5.000')).toEqual({ quantity: '3', capped: false })
+    expect(capQuantity('1000', '5.000')).toEqual({ quantity: '5', capped: true })
+    expect(capQuantity('2.5', '2.000')).toEqual({ quantity: '2', capped: true })
+    expect(capQuantity('0', '5.000')).toEqual({ quantity: '0', capped: false })
+    expect(capQuantity('abc', '5.000')).toBeNull()
+    expect(capQuantity('-1', '5.000')).toBeNull()
   })
 })

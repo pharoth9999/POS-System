@@ -37,7 +37,8 @@ export function e2eDatabase(): E2eDatabase {
   }
   const name = `${devName}_e2e`;
 
-  const env: Record<string, string> = { DB_NAME: name };
+  // NBC_RATE_SYNC=false: tests must not fetch the real exchange rate (the NBC e2e test stubs fetch).
+  const env: Record<string, string> = { DB_NAME: name, NBC_RATE_SYNC: 'false' };
   if (url) {
     url.pathname = `/${name}`;
     env.DATABASE_URL = url.toString();

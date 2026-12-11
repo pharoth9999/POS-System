@@ -45,9 +45,15 @@ export class SettingsService {
     );
   }
 
+  /** The rate in force now, with where it came from (NBC or typed by an admin). */
   async currentRate() {
     const rate = await this.getCurrentRate(this.db.manager);
-    return { rate: rate.rate };
+    return {
+      rate: rate.rate,
+      source: rate.source,
+      sourceRate: rate.sourceRate,
+      effectiveFrom: rate.effectiveFrom,
+    };
   }
 
   async appendRate(dto: CreateExchangeRateDto, actorId: string) {

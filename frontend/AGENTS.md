@@ -48,7 +48,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   Don't style a raw `<button>` or `<table>` when a Base component exists.
 - Logic: `useMoney`, `usePagination` (`setLimit()` resets to page 1), `useToast` (success/info close after 3.5 s, errors after 6 s, with a progress bar; hover pauses; pass `0` to keep a toast until closed), `utils/pagination.ts` `pageItems()`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
-  `addQuantity`, `sumQuantities` too.
+  `addQuantity`, `sumQuantities`, `capQuantity(value, max)` (a typed quantity held to the stock; the POS cart) too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
   `utils/listImage.ts` `renderListImage({ title, subtitle, meta, columns, rows, footer })`: a list drawn on a canvas as a PNG blob in the app's font (the transfer details' Save as image); save it with `saveFile()`.
   Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
@@ -57,6 +57,8 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   `supplierService` (`list`, `active()` = every active supplier, `create`, `update`; a supplier is only `code` + `name`).
 - Products UI: `<ProductEditorModal v-model:open v-model:categories v-model:units :product @saved>` is the whole Add / Edit product drawer (ProductForm, "+ Add category / unit", save then image upload); the parent loads categories and units (`fetchAllPages()` in `utils/pagination.ts`) and reloads on `saved(product, created)`. Used by the Products page and Stock in's "+ Create product". Error keys: `utils/productErrors.ts` (`productErrorKey`, `productImageErrorKey`).
 - Audit entries (user page Activity / Account history): `userService.activity(id, query)`, types in `types/audit.ts` (`AuditEntry`, `AUDIT_AREAS`), helpers in `utils/audit.ts` (`actionTone` + `AUDIT_TONE_CLASS`, `fieldChanges`, `auditSummary`, `auditValue`, `periodStart` = midnight in Phnom Penh, `humanize`). `BaseTable` `row-class` highlights rows.
+- POS payment: `<PaymentModal v-model:open :total :rate :member @submit>` (`components/pos/`: method Cash/KHQR → currency → amount, change; a short amount goes on a member's debt by itself, no checkbox; emits the tender list) and `utils/paymentMath.ts` `tenderSummary()` for its numbers. See `docs/features/sales.md`.
+- Exchange rate: `exchangeRateService.current()` (`{ rate, source, sourceRate, effectiveFrom }`) and `syncNbc()`; `<ExchangeRateCard>` on Settings.
 - Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
 - `components/catalog/CategoryPicker.vue`: the "ប្រភេទទំនិញ ⌄" button that opens a searchable category list (`v-model` = id, `''` = all; `options` with `id`, `label`, optional `searchText` and `count`; `v-model:open` to pause page shortcuts). Used by the cashier Sell screen and Request stock. Tests open it with `[data-testid="category-picker"]` and click `button[data-value="…"]`.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
