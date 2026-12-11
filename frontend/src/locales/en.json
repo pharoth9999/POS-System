@@ -184,13 +184,11 @@
   "catalog": {
     "nameKm": "Khmer name",
     "nameEn": "English name",
-    "abbreviation": "Abbreviation",
     "placeholder": {
       "categoryKm": "e.g. ភេសជ្ជៈ",
       "categoryEn": "e.g. Drinks",
       "unitKm": "e.g. ដប",
-      "unitEn": "e.g. Bottle",
-      "abbreviation": "e.g. btl"
+      "unitEn": "e.g. Bottle"
     },
     "status": "Status",
     "actions": "Actions",
@@ -210,7 +208,6 @@
     "invalid": "Check the required fields and length limits.",
     "notFound": "This entry could not be found.",
     "keepEnglishName": "Leave blank to keep the existing English name.",
-    "keepAbbreviation": "Leave blank to keep the existing abbreviation.",
     "categories": {
       "add": "Add category",
       "edit": "Edit category"
@@ -378,7 +375,7 @@
       "sent": "Sent",
       "received": "Received",
       "short": "Short",
-      "reason": "Reason",
+      "reason": "Shortage reason",
       "note": "Note",
       "resolution": "Decision",
       "available": "Available",
@@ -399,20 +396,13 @@
       "MISCOUNT": "Miscount",
       "OTHER": "Other"
     },
-    "resolutions": {
-      "PENDING": "Waiting",
-      "LOSS": "Written off",
-      "RETURNED": "Returned to sender"
-    },
     "itemsCount": "{count} item | {count} items",
     "routeLabel": "{from} → {to}",
     "actions": {
       "view": "View",
       "send": "Send",
       "cancel": "Cancel request",
-      "receive": "Receive",
-      "loss": "Write off",
-      "returned": "Return to sender"
+      "receive": "Receive"
     },
     "receive": {
       "title": "Receive transfer No. {id}",
@@ -438,6 +428,8 @@
       "code": "Code",
       "quantity": "Quantity",
       "exportPng": "Save as image",
+      "notFound": "This transfer was not found.",
+      "loadError": "Could not load the transfer.",
       "exportError": "Could not create the image."
     },
     "confirm": {
@@ -445,10 +437,6 @@
       "sendBody": "Exactly the requested amounts leave {from} now.",
       "cancelTitle": "Cancel this request?",
       "cancelBody": "The held stock is released. Nothing has moved yet.",
-      "lossTitle": "Write off this shortage?",
-      "lossBody": "{qty} × {product} will be removed from stock in transit.",
-      "returnTitle": "Return this shortage to the sender?",
-      "returnBody": "{qty} × {product} goes back to {location}.",
       "back": "Back"
     },
     "toast": {
@@ -456,7 +444,7 @@
       "sent": "Transfer sent.",
       "cancelled": "Request cancelled.",
       "received": "Receipt confirmed.",
-      "receivedShort": "Receipt confirmed with a shortage. An admin will decide what happens to it.",
+      "receivedShort": "Receipt confirmed. The shortage was written off.",
       "resolved": "Shortage resolved."
     },
     "errors": {
@@ -474,7 +462,7 @@
       "titleSend": "Send without request",
       "from": "From:",
       "to": "To:",
-      "searchPlaceholder": "Search products…",
+      "searchPlaceholder": "Search name or code…",
       "stock": "Stock: {qty}",
       "outOfStock": "Out of stock",
       "noProducts": "No products to transfer here.",

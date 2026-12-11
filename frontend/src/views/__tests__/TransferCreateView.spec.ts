@@ -147,7 +147,15 @@ describe('TransferCreateView', () => {
 
   it('adds with a tap, steps up to the available amount, and totals the units', async () => {
     const { wrapper } = await mountPage()
+    expect(card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text()).toMatch(/^P\d+$/)
+    const abcCode = card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text()
+    await wrapper.get('input[type="search"]').setValue(abcCode.toLowerCase())
+    expect(wrapper.findAll('[data-testid="card-code"]').map((c) => c.text())).toEqual([abcCode])
+    await wrapper.get('input[type="search"]').setValue('')
     await card(wrapper, 'ABC Red').trigger('click')
+    expect(wrapper.findAll('[data-testid="line-code"]').map((p) => p.text())).toEqual([
+      card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text(),
+    ])
     await card(wrapper, 'ABC Red').trigger('click')
     await card(wrapper, 'Hanuman').trigger('click')
     expect(wrapper.text()).toContain('Total: 2 items • 3 units')

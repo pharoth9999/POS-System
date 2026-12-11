@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   capQuantity,
+  unitLabel,
   formatQuantity,
   formatQuantityGrouped,
   isQuantity,
@@ -49,5 +50,14 @@ describe('quantity', () => {
     expect(capQuantity('0', '5.000')).toEqual({ quantity: '0', capped: false })
     expect(capQuantity('abc', '5.000')).toBeNull()
     expect(capQuantity('-1', '5.000')).toBeNull()
+  })
+
+  it('unitLabel: the Khmer name in Khmer, the abbreviation (else a name) in English', () => {
+    const unit = { nameKm: 'គ្រឿង', nameEn: 'Item', abbreviation: 'item' }
+    expect(unitLabel(unit, 'km')).toBe('គ្រឿង')
+    expect(unitLabel(unit, 'en')).toBe('item')
+    expect(unitLabel({ ...unit, abbreviation: null }, 'en')).toBe('Item')
+    expect(unitLabel({ ...unit, abbreviation: null, nameEn: null }, 'en')).toBe('គ្រឿង')
+    expect(unitLabel(null, 'km')).toBe('')
   })
 })

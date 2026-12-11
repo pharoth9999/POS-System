@@ -52,6 +52,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'transfers.create.titleRequest', padded: true, nav: 'posTransfers' },
       },
       {
+        // A received transfer opens on its own page.
+        path: 'transfers/:id(\\d+)',
+        name: 'posTransferDetail',
+        component: () => import('@/views/TransferDetailView.vue'),
+        meta: { title: 'nav.transfers', padded: true, nav: 'posTransfers' },
+      },
+      {
         // Cashiers search and register members from the POS workspace.
         path: 'members',
         name: 'posMembers',
@@ -126,6 +133,13 @@ export const routes: RouteRecordRaw[] = [
         name: 'transferNew',
         component: () => import('@/views/TransferCreateView.vue'),
         meta: { title: 'transfers.create.titleRequest', nav: 'transfers' },
+      },
+      {
+        // A received transfer opens on its own page.
+        path: 'transfers/:id(\\d+)',
+        name: 'transferDetail',
+        component: () => import('@/views/TransferDetailView.vue'),
+        meta: { title: 'nav.transfers', nav: 'transfers' },
       },
       {
         path: 'members',

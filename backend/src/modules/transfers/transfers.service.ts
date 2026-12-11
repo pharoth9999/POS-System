@@ -265,16 +265,20 @@ export class TransfersService {
         },
       );
       const transit = await this.transitLocation(manager);
+      const now = new Date();
+      // Since 2026-12-11 a shortage is written off on receipt (LOSS): nothing waits in IN_TRANSIT
+      // for an admin. Older lines still PENDING can be resolved with resolveShortage().
       for (const { line, input, short } of received) {
         await manager.update(TransferLine, line.id, {
           qtyReceived: input.qtyReceived,
           reason: short.gt(0) ? input.reason! : null,
           receiveNote: short.gt(0) ? (input.receiveNote ?? null) : null,
-          resolution: short.gt(0) ? ShortageResolution.PENDING : null,
+          resolution: short.gt(0) ? ShortageResolution.LOSS : null,
+          resolvedBy: short.gt(0) ? actor.id : null,
+          resolvedAt: short.gt(0) ? now : null,
         });
       }
-      for (const { line, input } of sortByProduct(received)) {
-        if (new Decimal(input.qtyReceived).isZero()) continue;
+      for (const { line, input, short } of sortByProduct(received)) {
         const product = products.get(line.productId)!;
         const move = {
           product,
@@ -282,6 +286,14 @@ export class TransfersService {
           refId: id,
           userId: actor.id,
         };
+        if (short.gt(0))
+          await this.stock.move(manager, {
+            ...move,
+            locationId: transit.id,
+            qtyChange: short.negated().toFixed(),
+            type: MovementType.TRANSFER_LOSS,
+          });
+        if (new Decimal(input.qtyReceived).isZero()) continue;
         await this.stock.move(manager, {
           ...move,
           locationId: transit.id,
@@ -634,7 +646,9 @@ export class TransfersService {
       .innerJoinAndSelect('t.fromLocation', 'fromLocation')
       .innerJoinAndSelect('t.toLocation', 'toLocation')
       .innerJoinAndSelect('t.lines', 'line')
-      .innerJoinAndSelect('line.product', 'product');
+      .innerJoinAndSelect('line.product', 'product')
+      // The unit goes with each quantity in the transfer details ("4 គ្រឿង").
+      .leftJoinAndSelect('product.unit', 'unit');
     for (const [relation, alias] of [
       ['createdByUser', 'creator'],
       ['sentByUser', 'sender'],

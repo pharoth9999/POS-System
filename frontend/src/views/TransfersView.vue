@@ -26,7 +26,6 @@ import {
   type Role,
   type TableColumn,
   type Transfer,
-  type TransferLine,
   type TransferListQuery,
 } from '@/types'
 import { formatDate } from '@/utils/formatDate'
@@ -219,7 +218,15 @@ function onConflict() {
   void load()
 }
 
+/** A received transfer opens on its own page; the others (still to act on) in the drawer. */
 function showDetail(transfer: Transfer) {
+  if (transfer.status === 'RECEIVED' || transfer.status === 'RECEIVED_SHORT') {
+    void router.push({
+      name: route.name === 'posTransfers' ? 'posTransferDetail' : 'transferDetail',
+      params: { id: transfer.id },
+    })
+    return
+  }
   selected.value = transfer
   detailOpen.value = true
 }
@@ -255,27 +262,6 @@ function askCancel(transfer: Transfer) {
     variant: 'danger',
     run: () => transferService.cancel(transfer.id),
     done: t('transfers.toast.cancelled'),
-  })
-}
-
-function askResolve(transfer: Transfer, line: TransferLine, resolution: 'LOSS' | 'RETURNED') {
-  const values = {
-    qty: formatQuantity(line.qtyShort),
-    product: line.product.nameKm,
-    location: transfer.fromLocation.name,
-  }
-  ask({
-    title: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossTitle' : 'transfers.confirm.returnTitle',
-    ),
-    body: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossBody' : 'transfers.confirm.returnBody',
-      values,
-    ),
-    label: t(resolution === 'LOSS' ? 'transfers.actions.loss' : 'transfers.actions.returned'),
-    variant: resolution === 'LOSS' ? 'danger' : 'primary',
-    run: () => transferService.resolve(line.id, { resolution }),
-    done: t('transfers.toast.resolved'),
   })
 }
 
@@ -465,8 +451,6 @@ async function runConfirm() {
     <TransferDetailModal
       v-model:open="detailOpen"
       :transfer="selected"
-      :can-resolve="isAdmin"
-      @resolve="(line, resolution) => selected && askResolve(selected, line, resolution)"
     >
       <template
         v-if="

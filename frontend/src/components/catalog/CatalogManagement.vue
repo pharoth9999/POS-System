@@ -139,7 +139,7 @@ async function save(values: CatalogEntryValues) {
   await mutate(
     () =>
       isUnit.value
-        ? unitService.create({ ...values, abbreviation: values.abbreviation ?? '' })
+        ? unitService.create(values)
         : categoryService.create(values),
     'catalog.created',
     true,

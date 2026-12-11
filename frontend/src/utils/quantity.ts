@@ -44,6 +44,16 @@ export function capQuantity(
   return { quantity: typed.toString(), capped: false }
 }
 
+/** The unit shown after a quantity: the Khmer name in Khmer; in English the abbreviation, else a name. */
+export function unitLabel(
+  unit: { nameKm: string; nameEn: string | null; abbreviation: string | null } | null | undefined,
+  locale: string,
+): string {
+  if (!unit) return ''
+  if (locale !== 'en') return unit.nameKm
+  return unit.abbreviation || unit.nameEn || unit.nameKm
+}
+
 /** Sum of quantities, e.g. the units on a transfer. */
 export function sumQuantities(values: QuantityString[]): QuantityString {
   return values.reduce((total, value) => total.plus(value), new Decimal(0)).toString()

@@ -92,6 +92,12 @@ const short = transfer('3', whB, shopC, 'RECEIVED_SHORT', [
   }),
 ])
 
+let lastRouter: ReturnType<typeof createRouter>
+const currentRoute = () => ({
+  name: lastRouter.currentRoute.value.name,
+  params: lastRouter.currentRoute.value.params,
+})
+
 async function mountPage(role: 'ADMIN' | 'CASHIER' = 'ADMIN', path = '/transfers') {
   setActivePinia(createPinia())
   useAuthStore().user = { id: '1', username: 'u', full_name: 'U', role }
@@ -101,8 +107,12 @@ async function mountPage(role: 'ADMIN' | 'CASHIER' = 'ADMIN', path = '/transfers
     routes: [
       { path: '/transfers', name: 'transfers', component: TransfersView },
       { path: '/transfers/new', name: 'transferNew', component: { template: '<div />' } },
+      { path: '/transfers/:id', name: 'transferDetail', component: { template: '<div />' } },
+      { path: '/pos/transfers', name: 'posTransfers', component: TransfersView },
+      { path: '/pos/transfers/:id', name: 'posTransferDetail', component: { template: '<div />' } },
     ],
   })
+  lastRouter = router
   await router.push(path)
   const wrapper = mount(TransfersView, {
     global: { plugins: [i18n, router], stubs: { teleport: true } },
@@ -225,40 +235,24 @@ describe('TransfersView', () => {
     expect(buttons).not.toContain('Send')
   })
 
-  it('lets the admin resolve a short line from the details (no separate Shortages view)', async () => {
+  it('opens a received transfer on its own page, not in the drawer', async () => {
     const wrapper = await mountPage()
-    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false) // no separate Shortages view
     await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
-    const dialog = wrapper.get('[role="dialog"]')
-    expect(dialog.text()).toContain('Box crushed')
-    const writeOff = dialog.findAll('button').find((b) => b.text() === 'Write off')!
-    expect(dialog.findAll('button').map((b) => b.text())).toContain('Return to sender')
-
-    vi.mocked(transferService.resolve).mockResolvedValue(short)
-    await writeOff.trigger('click')
-    const confirm = wrapper.get('[role="dialog"]')
-    expect(confirm.text()).toContain('2 × ស្រាបៀរ')
-    await confirm
-      .findAll('button')
-      .find((b) => b.text() === 'Write off')!
-      .trigger('click')
     await flushPromises()
-    expect(transferService.resolve).toHaveBeenCalledWith('30', { resolution: 'LOSS' })
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(currentRoute()).toEqual({ name: 'transferDetail', params: { id: '3' } })
   })
 
-  it('shows the cashier short lines without the resolve buttons', async () => {
+  it('sends the cashier to the POS transfer page', async () => {
     vi.mocked(transferService.list).mockResolvedValue({
       items: [short],
       meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
     })
-    const wrapper = await mountPage('CASHIER')
+    const wrapper = await mountPage('CASHIER', '/pos/transfers')
     await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
-    const buttons = wrapper
-      .get('[role="dialog"]')
-      .findAll('button')
-      .map((b) => b.text())
-    expect(buttons).not.toContain('Write off')
-    expect(buttons).not.toContain('Return to sender')
+    await flushPromises()
+    expect(currentRoute()).toEqual({ name: 'posTransferDetail', params: { id: '3' } })
   })
 
   it('fills the screen: the card stretches and only the rows scroll', async () => {
