@@ -32,6 +32,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.pos' },
       },
       {
+        // The same Stock page, view only (StockView reads the route name): every location's stock.
+        path: 'stock',
+        name: 'posStock',
+        component: () => import('@/views/StockView.vue'),
+        meta: { title: 'nav.stock', padded: true },
+      },
+      {
         // The cashier requests, cancels and receives WH_B → SHOP_C transfers here.
         path: 'transfers',
         name: 'posTransfers',

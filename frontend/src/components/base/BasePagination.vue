@@ -8,6 +8,8 @@ import { pageItems } from '@/utils/pagination'
 
 /**
  * Table footer: "Showing 1–20 of 248", a page-size select, and numbered pages with "…".
+ * When every row fits on one page of the smallest size (e.g. 10 or fewer), only the
+ * "Showing" text is shown: the page size and page buttons would change nothing.
  * Works with usePagination():
  *   <BasePagination :page="pager.page.value" :total-pages="pager.totalPages.value"
  *     :total="pager.total.value" :limit="pager.limit.value"
@@ -30,6 +32,10 @@ const { t } = useI18n()
 const from = computed(() => (props.total ? (props.page - 1) * props.limit + 1 : 0))
 const to = computed(() => Math.min(props.page * props.limit, props.total))
 const items = computed(() => pageItems(props.page, props.totalPages))
+/** Hidden while the rows fit on one page at every size, and we're on that page. */
+const showControls = computed(
+  () => props.total > Math.min(...props.limitOptions, props.limit) || props.page > 1,
+)
 const options = computed(() =>
   props.limitOptions.includes(props.limit)
     ? props.limitOptions
@@ -47,7 +53,7 @@ const current = `${base} bg-brand-600 font-semibold text-white shadow-xs hover:b
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-500">
     <p aria-live="polite">{{ t('common.showing', { from, to, total }) }}</p>
-    <div class="flex flex-wrap items-center gap-2">
+    <div v-if="showControls" class="flex flex-wrap items-center gap-2" data-testid="pagination-controls">
       <div class="flex items-center gap-2">
         <span aria-hidden="true">{{ t('common.perPage') }}</span>
         <!-- Same dropdown as every BaseSelect; it opens upwards from the table footer. -->

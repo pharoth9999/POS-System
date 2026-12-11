@@ -878,8 +878,9 @@ describe('Stock (e2e)', () => {
   });
 
   describe('GET /stock/in-history', () => {
-    it('lists purchase and adjustment lines newest first, with supplier, cost and reason, and filters them', async () => {
+    it('lists one entry per purchase or adjustment, newest first, and opens it with all its lines', async () => {
       const bought = await createProduct('history-bought');
+      const second = await createProduct('history-second');
       const adjusted = await createProduct('history-adjusted');
       const { body: supplier } = await asAdmin
         .post('/api/suppliers')
@@ -902,7 +903,10 @@ describe('Stock (e2e)', () => {
           supplierId: supplier.id,
           currency: 'USD',
           updateCost: false,
-          lines: [{ productId: bought, quantity: '3', unitCost: '2.25' }],
+          lines: [
+            { productId: bought, quantity: '3', unitCost: '2.25' },
+            { productId: second, quantity: '2', unitCost: '1.10' },
+          ],
         })
         .expect(201);
 
@@ -915,42 +919,96 @@ describe('Stock (e2e)', () => {
 
       const all = (await history('')).body;
       expect(all.meta.total).toBe(2);
+      // 3 × 2.25 + 2 × 1.10 = 6.75 + 2.20
       expect(all.items).toEqual([
         expect.objectContaining({
           type: 'PURCHASE',
           locationId: warehouseA.id,
-          product: expect.objectContaining({ id: bought, code: `E2E-${run}-history-bought` }),
-          quantity: '3.000',
-          unitCost: '2.25',
-          lineTotal: '6.75',
           purchaseId: purchase.purchaseId,
-          supplier: { id: supplier.id, code: supplier.code, name: supplier.name },
+          supplier: {
+            id: supplier.id,
+            code: supplier.code,
+            name: supplier.name,
+          },
           reason: null,
           user: expect.objectContaining({ fullName: expect.any(String) }),
+          lineCount: 2,
+          totalCost: '8.95',
+          products: [
+            expect.objectContaining({
+              id: bought,
+              code: `E2E-${run}-history-bought`,
+            }),
+            expect.objectContaining({ id: second }),
+          ],
         }),
         expect.objectContaining({
           type: 'ADJUSTMENT',
-          product: expect.objectContaining({ id: adjusted }),
-          quantity: '4.000',
-          unitCost: '1.50',
-          lineTotal: '6.00',
           purchaseId: null,
           supplier: null,
           reason: 'Opening stock',
+          lineCount: 1,
+          totalCost: '6.00',
+          products: [expect.objectContaining({ id: adjusted })],
         }),
       ]);
       expect(all.items[0].user).not.toHaveProperty('passwordHash');
 
-      const ids = async (params: string) =>
-        ((await history(params)).body.items as Array<{ product: { id: string } }>).map(
-          (row) => row.product.id,
+      // One entry opens with every line.
+      const { body: detail } = await asAdmin
+        .get(`/api/stock/in-history/${all.items[0].id}`)
+        .expect(200);
+      expect(detail).toMatchObject({
+        id: all.items[0].id,
+        type: 'PURCHASE',
+        lineCount: 2,
+        totalCost: all.items[0].totalCost,
+      });
+      expect(detail.lines).toEqual([
+        expect.objectContaining({
+          product: expect.objectContaining({
+            id: bought,
+            unit: expect.any(Object),
+          }),
+          quantity: '3.000',
+          unitCost: '2.25',
+          lineTotal: '6.75',
+        }),
+        expect.objectContaining({
+          product: expect.objectContaining({ id: second }),
+          quantity: '2.000',
+        }),
+      ]);
+      // Any line id of the entry opens the same entry.
+      const { body: sameEntry } = await asAdmin
+        .get(`/api/stock/in-history/${detail.lines[1].id}`)
+        .expect(200);
+      expect(sameEntry.lines).toHaveLength(2);
+
+      const types = async (params: string) =>
+        ((await history(params)).body.items as Array<{ type: string }>).map(
+          (row) => row.type,
         );
-      expect(await ids('&type=ADJUSTMENT')).toEqual([adjusted]);
-      expect(await ids('&type=PURCHASE')).toEqual([bought]);
-      expect(await ids(`&supplierId=${supplier.id}`)).toEqual([bought]);
+      expect(await types('&type=ADJUSTMENT')).toEqual(['ADJUSTMENT']);
+      expect(await types('&type=PURCHASE')).toEqual(['PURCHASE']);
+      expect(await types(`&supplierId=${supplier.id}`)).toEqual(['PURCHASE']);
+      // Searching for one product of a purchase finds the whole purchase.
+      const { body: searched } = await asAdmin
+        .get(
+          `/api/stock/in-history?search=${encodeURIComponent(`E2E-${run}-history-second`)}`,
+        )
+        .expect(200);
+      expect(searched.items).toEqual([
+        expect.objectContaining({
+          purchaseId: purchase.purchaseId,
+          lineCount: 2,
+        }),
+      ]);
 
       await asAdmin.get('/api/stock/in-history?type=SALE').expect(400);
       await asAdmin.get('/api/stock/in-history?supplierId=abc').expect(400);
+      await asAdmin.get('/api/stock/in-history/abc').expect(400);
+      await asAdmin.get('/api/stock/in-history/999999999').expect(404);
     });
   });
 

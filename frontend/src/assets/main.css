@@ -15,6 +15,21 @@
   --color-ink: #1e3050;
 }
 
+/*
+ * A table page that fills the screen under the top bar: put it on the page root (a flex column),
+ * give the card `min-h-0 flex-1` and the table `fill`, and only the rows scroll. The heights
+ * subtract the top bar and the main area's padding at each breakpoint (AdminLayout).
+ */
+@utility h-page {
+  height: calc(100dvh - 6.25rem - 1px);
+  @variant sm {
+    height: calc(100dvh - 7.25rem - 1px);
+  }
+  @variant lg {
+    height: calc(100dvh - 8.25rem - 1px);
+  }
+}
+
 @layer base {
   html {
     /* Khmer has stacked vowels and subscripts above and below the line. */

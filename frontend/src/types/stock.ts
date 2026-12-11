@@ -94,26 +94,21 @@ export interface StockInHistoryQuery extends PaginationQuery {
   supplierId?: string
 }
 
-/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryItemDto): one product line of a stock in. */
-export interface StockInHistoryItem {
-  /** stock_movements.id */
+/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryProductDto) */
+export interface StockInHistoryProduct {
+  id: string
+  code: string
+  nameKm: string
+  nameEn: string | null
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryEntryDto): one purchase or adjustment. */
+export interface StockInHistoryEntry {
+  /** Pass to GET /stock/in-history/:id. */
   id: string
   createdAt: IsoDateString
   type: StockInRequest['type']
   locationId: string
-  product: {
-    id: string
-    code: string
-    nameKm: string
-    nameEn: string | null
-    unit: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null }
-  }
-  /** Units added. */
-  quantity: QuantityString
-  /** USD per unit. */
-  unitCost: MoneyString | null
-  /** quantity × unitCost in USD, computed by the backend. */
-  lineTotal: MoneyString | null
   /** PURCHASE only. */
   purchaseId: string | null
   /** PURCHASE only. */
@@ -121,4 +116,28 @@ export interface StockInHistoryItem {
   /** ADJUSTMENT only. */
   reason: string | null
   user: { id: string; fullName: string } | null
+  lineCount: number
+  /** USD, computed by the backend. */
+  totalCost: MoneyString
+  /** The first 3 products, for a preview. */
+  products: StockInHistoryProduct[]
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryLineDto) */
+export interface StockInHistoryLine {
+  /** stock_movements.id */
+  id: string
+  product: StockInHistoryProduct & {
+    unit: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null }
+  }
+  quantity: QuantityString
+  /** USD per unit. */
+  unitCost: MoneyString
+  /** quantity × unitCost in USD, computed by the backend. */
+  lineTotal: MoneyString
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryDetailDto), GET /stock/in-history/:id */
+export interface StockInHistoryDetail extends StockInHistoryEntry {
+  lines: StockInHistoryLine[]
 }

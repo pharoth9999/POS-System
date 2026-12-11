@@ -195,12 +195,14 @@ ORDER BY l."id"
 - It's a full scan of `stock_levels` grouped by location: one row per product per location, a few thousand rows here.
 
 ## Stock-in history (2026-12-11)
-`GET /stock/in-history?locationId=&type=&supplierId=&search=&page=&limit=` lists stock-in lines newest first, for the frontend's Stock → History page. `StockService.findStockInHistory()` reads the ledger, not `purchase_lines`, so purchases and adjustments come from one place:
+Two reads for the frontend's Stock → History page. Both read the ledger, not `purchase_lines`, so purchases and adjustments come from one place:
 
-- One row per `stock_movements` row of type `STOCK_IN` (a purchase line) or `ADJUSTMENT` (an adjustment line). `type=PURCHASE` / `ADJUSTMENT` picks one of them (the `StockInType` names, mapped by `STOCK_IN_MOVEMENT`). Stock out, sales and transfers are not included.
-- Each row has the product (code, names, unit), `quantity` (the positive `qty_change`), `unitCost` (USD, as saved on the movement), `lineTotal` (`lineTotal(unitCost, quantity)` rounded once), the `user` (id and full name only), and for a purchase `purchaseId` and `supplier` (code and name, looked up in one query for the page's purchases), for an adjustment its `reason` (the movement's note).
-- `supplierId` keeps the movements whose `ref_id` is a purchase from that supplier. `search` matches the product's code and names with the same `ILIKE` as `GET /stock`.
-- Paged with `skip`/`take` and ordered by `created_at DESC, id DESC`, so lines saved in one transaction keep a stable order. No schema change.
+- `GET /stock/in-history?locationId=&type=&supplierId=&search=&page=&limit=` (`StockService.findStockInHistory()`): one **entry** per stock in, newest first. Entry fields: `id` (its first movement id), date, `type`, `purchaseId` and `supplier` (purchase) or `reason` (adjustment), `user` (id and full name only), `lineCount`, `totalCost` and `products` (the first 3, for a preview).
+- `GET /stock/in-history/:id` (`findStockInEntry()`): the same entry plus every product line (`product` with unit, `quantity`, `unitCost`, `lineTotal`). Any movement id of the entry opens it; a movement that isn't a stock in is a 404.
+- **Grouping:** entries are `stock_movements` of type `STOCK_IN` (purchase) or `ADJUSTMENT`, grouped by type, location, `created_at`, user, `ref_id` and note (`STOCK_IN_GROUP`). One stock in is one transaction, so its rows share `created_at` (Postgres sets it to the transaction time) and the rest. An adjustment has no row of its own to group on (its `ref_id` is null), so this is how its lines are found. Two adjustments by the same user with the same reason would only merge if they committed with the very same microsecond timestamp.
+- `totalCost` is `SUM(qty_change × unit_cost)` in Postgres `numeric` (exact, unrounded), rounded once with `toMoneyString()`. Each `lineTotal` is rounded on its own for display.
+- `type=PURCHASE` / `ADJUSTMENT` picks one kind (`STOCK_IN_MOVEMENT` maps the names). `supplierId` keeps purchases from that supplier. `search` keeps an entry when **any** of its products matches code or names (`HAVING bool_or(… ILIKE …)`). The total counts entries, in a second `COUNT(*)` over the same grouped query.
+- Suppliers, users and preview products are loaded in one query each for the page. No schema change.
 - Open to any user, like the other stock reads. Covered in `test/stock.e2e-spec.ts` ("GET /stock/in-history").
 
 ## Why this way
