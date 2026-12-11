@@ -194,6 +194,15 @@ ORDER BY l."id"
 - No transaction or lock: it's a read for display, a snapshot that may be a moment old.
 - It's a full scan of `stock_levels` grouped by location: one row per product per location, a few thousand rows here.
 
+## Stock-in history (2026-12-11)
+`GET /stock/in-history?locationId=&type=&supplierId=&search=&page=&limit=` lists stock-in lines newest first, for the frontend's Stock → History page. `StockService.findStockInHistory()` reads the ledger, not `purchase_lines`, so purchases and adjustments come from one place:
+
+- One row per `stock_movements` row of type `STOCK_IN` (a purchase line) or `ADJUSTMENT` (an adjustment line). `type=PURCHASE` / `ADJUSTMENT` picks one of them (the `StockInType` names, mapped by `STOCK_IN_MOVEMENT`). Stock out, sales and transfers are not included.
+- Each row has the product (code, names, unit), `quantity` (the positive `qty_change`), `unitCost` (USD, as saved on the movement), `lineTotal` (`lineTotal(unitCost, quantity)` rounded once), the `user` (id and full name only), and for a purchase `purchaseId` and `supplier` (code and name, looked up in one query for the page's purchases), for an adjustment its `reason` (the movement's note).
+- `supplierId` keeps the movements whose `ref_id` is a purchase from that supplier. `search` matches the product's code and names with the same `ILIKE` as `GET /stock`.
+- Paged with `skip`/`take` and ordered by `created_at DESC, id DESC`, so lines saved in one transaction keep a stable order. No schema change.
+- Open to any user, like the other stock reads. Covered in `test/stock.e2e-spec.ts` ("GET /stock/in-history").
+
 ## Why this way
 - **The ledger is the truth; `stock_levels` is a cache.** Every change inserts a `stock_movements` row and updates `stock_levels` in the same transaction, so `stock_levels.quantity` always equals `SUM(qty_change)` for that product and location. The DBML specifies this.
 - **One `/stock/in` endpoint with a `type`**, as the task asked. Purchases need a supplier, a currency and a `purchases` row; adjustments need a reason. Conditional validation (`@ValidateIf`) keeps that in one DTO.

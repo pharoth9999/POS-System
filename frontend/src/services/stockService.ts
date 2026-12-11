@@ -4,6 +4,8 @@ import type {
   ProductStock,
   ProductStockQuery,
   StockChangeResult,
+  StockInHistoryItem,
+  StockInHistoryQuery,
   StockInRequest,
   StockLevel,
   StockOutRequest,
@@ -60,6 +62,12 @@ export const stockService = {
       ),
     )
     return [first, ...rest].flatMap((page) => page.items)
+  },
+
+  /** Stock-in lines (purchases and adjustments), newest first: GET /stock/in-history. */
+  async inHistory(query: StockInHistoryQuery = {}): Promise<Paginated<StockInHistoryItem>> {
+    const { data } = await api.get<Paginated<StockInHistoryItem>>('/stock/in-history', { params: query })
+    return data
   },
 
   async stockIn(body: StockInRequest): Promise<StockChangeResult> {

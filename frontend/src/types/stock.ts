@@ -86,3 +86,39 @@ export interface StockChangeResult {
   /** Products whose buy price this purchase changed (empty for adjustments and stock out). */
   costUpdates: Array<{ productId: string; before: MoneyString; after: MoneyString }>
 }
+
+/** backend: modules/stock/dto/stock-query.dto.ts (StockInHistoryQueryDto), GET /stock/in-history */
+export interface StockInHistoryQuery extends PaginationQuery {
+  locationId?: string
+  type?: StockInRequest['type']
+  supplierId?: string
+}
+
+/** backend: modules/stock/dto/stock-response.dto.ts (StockInHistoryItemDto): one product line of a stock in. */
+export interface StockInHistoryItem {
+  /** stock_movements.id */
+  id: string
+  createdAt: IsoDateString
+  type: StockInRequest['type']
+  locationId: string
+  product: {
+    id: string
+    code: string
+    nameKm: string
+    nameEn: string | null
+    unit: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null }
+  }
+  /** Units added. */
+  quantity: QuantityString
+  /** USD per unit. */
+  unitCost: MoneyString | null
+  /** quantity × unitCost in USD, computed by the backend. */
+  lineTotal: MoneyString | null
+  /** PURCHASE only. */
+  purchaseId: string | null
+  /** PURCHASE only. */
+  supplier: { id: string; code: string; name: string } | null
+  /** ADJUSTMENT only. */
+  reason: string | null
+  user: { id: string; fullName: string } | null
+}

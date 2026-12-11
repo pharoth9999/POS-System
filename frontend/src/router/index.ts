@@ -102,6 +102,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.stock', stickyPage: true },
       },
       {
+        path: 'stock/history',
+        name: 'stockHistory',
+        component: () => import('@/views/StockHistoryView.vue'),
+        meta: { title: 'nav.stockHistory', nav: 'stock', stickyPage: true },
+      },
+      {
         path: 'transfers',
         name: 'transfers',
         component: () => import('@/views/TransfersView.vue'),
