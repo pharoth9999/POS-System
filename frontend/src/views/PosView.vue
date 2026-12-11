@@ -188,7 +188,8 @@ async function pay() {
             <span v-else class="text-2xl font-semibold text-slate-300" aria-hidden="true">{{ displayName(p).slice(0, 1) }}</span>
           </div>
           <p class="truncate text-xs text-slate-500">{{ displayName(p.category) }}</p>
-          <strong class="mt-0.5 line-clamp-2 min-h-6 text-sm leading-6 text-slate-900" :title="`${displayName(p)} • ${p.code}`">{{ displayName(p) }} • {{ p.code }}</strong>
+          <strong class="mt-0.5 line-clamp-2 min-h-6 text-sm leading-6 text-slate-900" :title="`${displayName(p)} • ${p.code}`">{{ displayName(p) }}</strong>
+          <strong class="mt-0.5 line-clamp-2 min-h-6 text-sm leading-6 text-slate-900" :title="`${displayName(p)} • ${p.code}`">{{ p.code }}</strong>
           <div class="mt-1 flex items-baseline justify-between gap-2">
               <span class="min-w-0 truncate text-xs text-slate-500">{{ t('pos.available', { count: formatQuantity(available[p.id] ?? '0') }) }}</span>
               <span class="shrink-0 text-lg font-bold text-emerald-700">{{ format(p.sellPrice) }}</span>

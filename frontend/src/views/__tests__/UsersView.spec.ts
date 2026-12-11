@@ -98,6 +98,26 @@ describe('UsersView', () => {
     expect(sortedRows[1]).toContain('Zoe Inactive')
   })
 
+  it('picks the role in the user dialog with the BaseSelect dropdown', async () => {
+    await mountView()
+
+    const addButton = wrapper.findAll('button').find((b) => b.text().includes('Add user'))
+    await addButton!.trigger('click')
+    await flushPromises()
+
+    const form = wrapper.find('form')
+    expect(form.find('select').exists()).toBe(false)
+    const roleSelect = form.findComponent(BaseSelect)
+    expect(roleSelect.props('label')).toBe(i18n.global.t('users.role'))
+    expect(roleSelect.props('modelValue')).toBe(Role.CASHIER)
+
+    await roleSelect.find('[role="combobox"]').trigger('click')
+    await roleSelect.find(`[role="option"][data-value="${Role.ADMIN}"]`).trigger('click')
+
+    expect(roleSelect.props('modelValue')).toBe(Role.ADMIN)
+    expect(roleSelect.find('[role="combobox"]').text()).toContain(i18n.global.t('roles.ADMIN'))
+  })
+
   it('renders BasePagination in the footer and loads requested page and limit', async () => {
     await mountView()
 
