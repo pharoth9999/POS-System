@@ -239,7 +239,8 @@ async function send() {
     )
     await router.push({
       ...listRoute.value,
-      query: { status: mode.value === 'request' ? 'REQUESTED' : 'IN_TRANSIT' },
+      // A request ships at once too, so both land in In transit for the receiver to confirm.
+      query: { status: 'IN_TRANSIT' },
     })
   } catch (error: unknown) {
     const apiError = toApiError(error)
@@ -532,11 +533,8 @@ async function send() {
             :key="line.level.productId"
             class="flex items-center justify-between gap-3 px-4 py-2.5"
           >
-            <span class="min-w-0">
-              <span class="block truncate font-medium text-slate-800">{{
-                line.level.product.nameKm
-              }}</span>
-              <span class="text-xs text-slate-500">{{ line.level.product.code }}</span>
+            <span class="min-w-0 truncate text-slate-800" data-testid="confirm-line-name">
+              <span class="font-medium">{{ line.level.product.nameKm }}</span> • {{ line.level.product.code }}
             </span>
             <span class="shrink-0 font-semibold tabular-nums text-slate-900"
               >× {{ formatQuantity(line.quantity.trim()) }}</span

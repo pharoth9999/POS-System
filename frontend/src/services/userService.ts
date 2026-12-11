@@ -1,4 +1,5 @@
 import type {
+  AuditEntry,
   CreateUserRequest,
   Paginated,
   PaginationQuery,
@@ -6,6 +7,7 @@ import type {
   SetUserActiveRequest,
   UpdateUserRequest,
   User,
+  UserActivityQuery,
 } from '@/types'
 
 import { api } from './api'
@@ -39,6 +41,12 @@ export const userService = {
 
   async resetPassword(id: string, body: ResetUserPasswordRequest): Promise<void> {
     await api.post(`/users/${id}/reset-password`, body)
+  },
+
+  /** Audit entries newest first: `direction: 'by'` what the user did, `'on'` what was done to the account. */
+  async activity(id: string, query: UserActivityQuery = {}): Promise<Paginated<AuditEntry>> {
+    const { data } = await api.get<Paginated<AuditEntry>>(`/users/${id}/activity`, { params: query })
+    return data
   },
 
   async remove(id: string): Promise<void> {

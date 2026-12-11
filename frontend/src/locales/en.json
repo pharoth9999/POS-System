@@ -158,7 +158,7 @@
     "sortLastLoginDesc": "Last login (recent first)",
     "sortActiveFirst": "Status (active first)",
     "pageSummary": "Page {page} of {totalPages}",
-    "rowsPerPage": "Rows per page"
+    "rowsPerPage": "Rows per page", "detailTitle": "User", "openUser": "Open {name}"
   },
   "roles": {
     "ADMIN": "Admin",
@@ -310,7 +310,7 @@
   "pos": {
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
-    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",
@@ -349,6 +349,8 @@
     "date": "Date",
     "cashier": "Cashier",
     "member": "Member",
+    "customer": "Customer",
+    "general": "General",
     "item": "Item",
     "qty": "Qty",
     "price": "Price",
@@ -360,7 +362,7 @@
     "thanks": "Thank you!"
   },
   "transfers": {
-    "description": "Request stock from the warehouse before it moves, send it, and confirm what arrived.",
+    "description": "Request stock from the warehouse, then confirm what arrived.",
     "requestStock": "Request stock",
     "sendDirect": "Send without request",
     "columns": {
@@ -430,7 +432,12 @@
       "createdBy": "Created by {name}",
       "sentBy": "Sent by {name}",
       "receivedBy": "Received by {name}",
-      "cancelledBy": "Cancelled by {name}"
+      "cancelledBy": "Cancelled by {name}",
+      "no": "No.",
+      "code": "Code",
+      "quantity": "Quantity",
+      "exportPng": "Save as image",
+      "exportError": "Could not create the image."
     },
     "confirm": {
       "sendTitle": "Send this request?",
@@ -444,7 +451,7 @@
       "back": "Back"
     },
     "toast": {
-      "requested": "Request sent. The stock is held for you.",
+      "requested": "Request sent. The stock is on its way.",
       "sent": "Transfer sent.",
       "cancelled": "Request cancelled.",
       "received": "Receipt confirmed.",
@@ -492,7 +499,7 @@
       "availableHint": "stock shown is what can still be transferred",
       "confirmRequestTitle": "Send this request?",
       "confirmSendTitle": "Send this stock now?",
-      "confirmRequestBody": "These amounts will be held at {from} until they are sent or you cancel the request.",
+      "confirmRequestBody": "The stock leaves {from} now and stays in transit until {to} confirms what arrived.",
       "confirmSendBody": "The stock leaves {from} now and stays in transit until {to} confirms what arrived."
     },
     "list": {
@@ -569,5 +576,17 @@
     "paymentAmount": "Amount",
     "paymentUsd": "USD equivalent",
     "paymentNote": "Note"
+  },
+  "userActivity": {
+    "back": "Back to users", "createdAt": "Created", "notFound": "This user was not found.", "loadError": "Could not load the activity.", "tabsLabel": "User history", "tabActivity": "Activity",
+    "tabAccount": "Account history", "count": "{count} entry | {count} entries", "period": "Period", "periodAll": "All time", "periodToday": "Today", "period7d": "Last 7 days",
+    "period30d": "Last 30 days", "area": "Area", "allAreas": "All areas", "when": "Date and time", "action": "Action", "record": "Record",
+    "details": "Details", "by": "By", "system": "System", "view": "View details", "viewFor": "View {action} at {date}", "moreChanges": "+{count} more",
+    "productCount": "{count} product | {count} products", "items": "{count} item | {count} items", "yes": "Yes", "no": "No", "field": "Field", "before": "Before",
+    "after": "After", "value": "Value", "noFields": "No details were recorded.", "emptyActivity": "This user has not done anything yet.", "emptyAccount": "No changes to this account yet.", "emptyFiltered": "Nothing matches these filters.",
+    "areas": { "products": "Products", "stock": "Stock", "sales": "Sales", "transfers": "Transfers", "members": "Members", "suppliers": "Suppliers", "users": "Users", "signIn": "Sign-in" },
+    "actions": { "CREATE": "Created", "UPDATE": "Edited", "DELETE": "Deleted", "ACTIVATE": "Activated", "DEACTIVATE": "Deactivated", "CHANGE_PRICE": "Price changed", "SET_IMAGE": "Image set", "REMOVE_IMAGE": "Image removed", "STOCK_IN": "Stock in", "STOCK_OUT": "Stock out", "VOID": "Sale voided", "TRANSFER_REQUEST": "Transfer requested", "TRANSFER_SEND": "Transfer sent", "TRANSFER_RECEIVE": "Transfer received", "TRANSFER_CANCEL": "Transfer cancelled", "TRANSFER_RESOLVE": "Shortage resolved", "RESET_PASSWORD": "Password reset", "PASSWORD_CHANGE": "Password changed", "LOGIN": "Logged in", "LOGOUT": "Logged out" },
+    "entities": { "product": "Product", "purchase": "Purchase", "stock_movement": "Stock", "sale": "Sale", "transfer": "Transfer", "transfer_line": "Transfer line", "member": "Member", "member_level": "Member level", "supplier": "Supplier", "user": "User", "auth": "Sign-in" },
+    "fields": { "username": "Username", "fullName": "Full name", "role": "Role", "isActive": "Active", "deactivatedAt": "Deactivated at", "deletedAt": "Deleted at", "passwordReset": "Password reset", "code": "Code", "name": "Name", "nameKm": "Khmer name", "nameEn": "English name", "categoryId": "Category", "unitId": "Unit", "buyPrice": "Buy price", "sellPrice": "Sell price", "phone": "Phone", "minTotalSpend": "Minimum total spend", "status": "Status", "lines": "Lines", "movements": "Products", "costUpdates": "Cost updates", "type": "Type", "locationId": "Location", "supplierId": "Supplier", "reason": "Reason", "note": "Note", "currency": "Currency", "rate": "Exchange rate", "total": "Total", "totalUsd": "Total (USD)", "resolution": "Resolution", "qtyShort": "Short quantity", "transferId": "Transfer", "productId": "Product" }
   }
 }

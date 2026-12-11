@@ -10,6 +10,8 @@ import { ILike, Repository } from 'typeorm';
 import { BCRYPT_ROUNDS } from '../../common/constants.js';
 import { type Paginated, paginate, PaginationQueryDto } from '../../common/dto/pagination.dto.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuditEntryDto, UserActivityQueryDto } from '../audit/dto/user-activity.dto.js';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
@@ -22,7 +24,14 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly usersRepo: Repository<User>,
     @InjectRepository(AuditLog) private readonly auditRepo: Repository<AuditLog>,
+    private readonly audit: AuditService,
   ) {}
+
+  /** The user's audit trail (404 if there is no such user). See AuditService.findForUser. */
+  async activity(id: string, query: UserActivityQueryDto): Promise<Paginated<AuditEntryDto>> {
+    await this.findById(id);
+    return this.audit.findForUser(id, query);
+  }
 
   async create(dto: CreateUserDto, actorId: string): Promise<User> {
     if (await this.usersRepo.existsBy({ username: dto.username })) {

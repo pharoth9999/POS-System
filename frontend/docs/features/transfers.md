@@ -1,6 +1,10 @@
 # Stock transfers
 **Date:** 2026-12-04 · **Author:** POS team (with Claude)
 
+> **Update 2026-12-11: a request ships at once.** "Send request" now moves the stock straight to In transit (backend), the confirmation says so
+> ("The stock leaves {from} now … until {to} confirms"), and the page returns to the list filtered on In transit. The status filter has no Requested any more;
+> older requests still waiting show their Requested badge with Send / Cancel under All (`canDo` is unchanged for them).
+
 ## What it does
 One page, **Transfers**, moves stock Warehouse A → Warehouse B → Shop C.
 - The **admin** opens it from the sidebar (`/transfers`) and can:
@@ -38,6 +42,7 @@ The rules are in `backend/docs/features/transfers.md`.
     - status pill (amber requested, blue in transit, green received, orange short, grey cancelled);
     - a › button.
   - **›** opens `TransferDetailModal`. Its footer holds the actions this user may take now (`canDo`): Send, Receive, Cancel request.
+  - **Save as image** (2026-12-11, left of the footer, every transfer): an A4 portrait PNG `TRF-0004.png` (1588 × 2246 px; taller only for a list longer than one page) with the centred title (no status), route, who and when, the note, each product (No., name, code, Quantity = requested amount, or sent for a direct send) and the total, to send to the warehouse in a chat. Drawn on a canvas by `utils/listImage.ts` `renderListImage()` in the app's font (Khmer as on screen), saved with `saveFile()`; an error toast if the browser can't make it.
   - The page fills the screen below the top bar: the card stretches to the bottom, only the rows scroll (`BaseTable fill`, sticky header), and `BasePagination` (10 per page) stays at the bottom. On screens shorter than about 36rem the page scrolls instead.
   - **Short lines are resolved in the details.** There's no separate Shortages view (removed 2026-12-07). Filter by "Received short", open the transfer with ›, and each line still `PENDING` shows **Return to sender** / **Write off** (admin only, `canResolve`) with the usual confirmation. The details stay in step after the list reloads. `GET /transfers/shortages` still exists in the API, unused by the screen.
   - The cashier's list is limited to transfers to Shop C.
@@ -74,6 +79,7 @@ The rules are in `backend/docs/features/transfers.md`.
   - `utils/__tests__/quantity.spec.ts`;
   - `utils/__tests__/transferRules.spec.ts` (routes, status and role rules);
   - `components/transfers/__tests__/ReceiveTransferModal.spec.ts` (full receipt; reason, then note required for DAMAGED; more than sent refused; the exact request body);
+  - `components/transfers/__tests__/TransferDetailModal.spec.ts` (the PNG's title, route, rows, total and file name; error path) and `utils/__tests__/listImage.spec.ts` (drawn texts, canvas size, ellipsis). By hand: open a requested transfer, Save as image, check the Khmer names in the PNG.
   - `views/__tests__/TransfersView.spec.ts` (row cells: code, route pill, totals, short "98 (−2)"; status, route and search filters sent to the API; `?status=`; the detail's actions per role; resolving a short line from the details, and no resolve buttons for the cashier; the cashier limited to Shop C).
   - `views/__tests__/TransferCreateView.spec.ts` (available stock, category counts and search; tap, stepper limit and total; over-available blocked; the exact request body and the return to open requests; the cashier gets only Warehouse B → Shop C and no direct send).
 - **By hand:** start the backend and `npm run dev`.

@@ -157,7 +157,7 @@
     "sortLastLoginDesc": "ចូលចុងក្រោយ (ថ្មី–ចាស់)",
     "sortActiveFirst": "ស្ថានភាព (សកម្មមុនគេ)",
     "pageSummary": "ទំព័រ {page} នៃ {totalPages}",
-    "rowsPerPage": "ចំនួនជួរក្នុងមួយទំព័រ"
+    "rowsPerPage": "ចំនួនជួរក្នុងមួយទំព័រ", "detailTitle": "អ្នកប្រើប្រាស់", "openUser": "បើក {name}"
   },
   "roles": {
     "ADMIN": "អ្នកគ្រប់គ្រង",
@@ -309,7 +309,7 @@
   "pos": {
     "searchCategories": "ស្វែងរកប្រភេទទំនិញ…",
     "noMatchingCategories": "រកមិនឃើញប្រភេទទំនិញដែលត្រូវគ្នា។",
-    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "walkNameExample": "ឧ. សុខ ដារ៉ា", "walkPhoneExample": "ឧ. 012 345 678", "walkName": "ឈ្មោះភ្ញៀវ (មិនបាច់បំពេញ)", "walkPhone": "ទូរស័ព្ទ (មិនបាច់បំពេញ)", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
+    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
   },
   "common": {
     "loading": "កំពុងផ្ទុក…",
@@ -348,6 +348,8 @@
     "date": "កាលបរិច្ឆេទ",
     "cashier": "អ្នកគិតលុយ",
     "member": "សមាជិក",
+    "customer": "អតិថិជន",
+    "general": "ទូទៅ",
     "item": "មុខទំនិញ",
     "qty": "ចំនួន",
     "price": "តម្លៃ",
@@ -359,7 +361,7 @@
     "thanks": "សូមអរគុណ!"
   },
   "transfers": {
-    "description": "ស្នើសុំស្តុកពីឃ្លាំងមុនពេលផ្ទេរ ផ្ញើវា ហើយបញ្ជាក់អ្វីដែលបានមកដល់។",
+    "description": "ស្នើសុំស្តុកពីឃ្លាំង ហើយបញ្ជាក់អ្វីដែលបានមកដល់។",
     "requestStock": "ស្នើសុំស្តុក",
     "sendDirect": "ផ្ញើដោយគ្មានសំណើ",
     "columns": {
@@ -429,7 +431,12 @@
       "createdBy": "បង្កើតដោយ {name}",
       "sentBy": "ផ្ញើដោយ {name}",
       "receivedBy": "ទទួលដោយ {name}",
-      "cancelledBy": "បោះបង់ដោយ {name}"
+      "cancelledBy": "បោះបង់ដោយ {name}",
+      "no": "ល.រ",
+      "code": "លេខកូដ",
+      "quantity": "ចំនួន",
+      "exportPng": "រក្សាទុកជារូបភាព",
+      "exportError": "មិនអាចបង្កើតរូបភាពបានទេ។"
     },
     "confirm": {
       "sendTitle": "ផ្ញើសំណើនេះ?",
@@ -443,7 +450,7 @@
       "back": "ត្រឡប់ក្រោយ"
     },
     "toast": {
-      "requested": "បានផ្ញើសំណើ។ ស្តុកត្រូវបានរក្សាទុកសម្រាប់អ្នក។",
+      "requested": "បានផ្ញើសំណើ។ ស្តុកកំពុងដឹកជញ្ជូនមក។",
       "sent": "បានផ្ញើការផ្ទេរ។",
       "cancelled": "បានបោះបង់សំណើ។",
       "received": "បានបញ្ជាក់ការទទួល។",
@@ -491,7 +498,7 @@
       "availableHint": "ស្តុកបង្ហាញគឺចំនួនដែលអាចផ្ទេរបាន",
       "confirmRequestTitle": "បញ្ជូនការស្នើសុំនេះ?",
       "confirmSendTitle": "ផ្ញើស្តុកនេះឥឡូវនេះ?",
-      "confirmRequestBody": "បរិមាណទាំងនេះនឹងត្រូវរក្សាទុកនៅ {from} រហូតដល់ពេលផ្ញើ ឬអ្នកបោះបង់សំណើ។",
+      "confirmRequestBody": "ស្តុកចេញពី {from} ភ្លាមៗ ហើយស្ថិតក្នុងការដឹកជញ្ជូន រហូតដល់ {to} បញ្ជាក់អ្វីដែលបានមកដល់។",
       "confirmSendBody": "ស្តុកចេញពី {from} ឥឡូវនេះ ហើយកំពុងដឹកជញ្ជូនរហូតដល់ {to} បញ្ជាក់ការទទួល។"
     },
     "list": {
@@ -568,5 +575,17 @@
     "paymentAmount": "ចំនួនទឹកប្រាក់",
     "paymentUsd": "គិតជា USD",
     "paymentNote": "កំណត់ចំណាំ"
+  },
+  "userActivity": {
+    "back": "ត្រឡប់ទៅអ្នកប្រើប្រាស់", "createdAt": "បានបង្កើត", "notFound": "រកមិនឃើញអ្នកប្រើប្រាស់នេះទេ។", "loadError": "មិនអាចផ្ទុកសកម្មភាពបានទេ។", "tabsLabel": "ប្រវត្តិអ្នកប្រើប្រាស់", "tabActivity": "សកម្មភាព",
+    "tabAccount": "ប្រវត្តិគណនី", "count": "{count} កំណត់ត្រា | {count} កំណត់ត្រា", "period": "រយៈពេល", "periodAll": "គ្រប់ពេល", "periodToday": "ថ្ងៃនេះ", "period7d": "៧ ថ្ងៃចុងក្រោយ",
+    "period30d": "៣០ ថ្ងៃចុងក្រោយ", "area": "ផ្នែក", "allAreas": "គ្រប់ផ្នែក", "when": "កាលបរិច្ឆេទ និងម៉ោង", "action": "សកម្មភាព", "record": "កំណត់ត្រា",
+    "details": "ព័ត៌មានលម្អិត", "by": "ដោយ", "system": "ប្រព័ន្ធ", "view": "មើលព័ត៌មានលម្អិត", "viewFor": "មើល {action} នៅ {date}", "moreChanges": "+{count} ទៀត",
+    "productCount": "{count} ទំនិញ | {count} ទំនិញ", "items": "{count} ធាតុ | {count} ធាតុ", "yes": "បាទ/ចាស", "no": "ទេ", "field": "ព័ត៌មាន", "before": "មុន",
+    "after": "ក្រោយ", "value": "តម្លៃ", "noFields": "មិនមានព័ត៌មានលម្អិតបានកត់ត្រាទេ។", "emptyActivity": "អ្នកប្រើប្រាស់នេះមិនទាន់មានសកម្មភាពនៅឡើយទេ។", "emptyAccount": "គណនីនេះមិនទាន់មានការផ្លាស់ប្តូរនៅឡើយទេ។", "emptyFiltered": "គ្មានអ្វីត្រូវនឹងតម្រងទាំងនេះទេ។",
+    "areas": { "products": "ទំនិញ", "stock": "ស្តុក", "sales": "ការលក់", "transfers": "ការផ្ទេរ", "members": "សមាជិក", "suppliers": "អ្នកផ្គត់ផ្គង់", "users": "អ្នកប្រើប្រាស់", "signIn": "ការចូលប្រើ" },
+    "actions": { "CREATE": "បានបង្កើត", "UPDATE": "បានកែ", "DELETE": "បានលុប", "ACTIVATE": "បានបើកដំណើរការ", "DEACTIVATE": "បានបិទដំណើរការ", "CHANGE_PRICE": "បានប្តូរតម្លៃ", "SET_IMAGE": "បានដាក់រូបភាព", "REMOVE_IMAGE": "បានដករូបភាព", "STOCK_IN": "បញ្ចូលស្តុក", "STOCK_OUT": "ដកស្តុកចេញ", "VOID": "បានលុបចោលការលក់", "TRANSFER_REQUEST": "បានស្នើផ្ទេរ", "TRANSFER_SEND": "បានផ្ញើការផ្ទេរ", "TRANSFER_RECEIVE": "បានទទួលការផ្ទេរ", "TRANSFER_CANCEL": "បានបោះបង់ការផ្ទេរ", "TRANSFER_RESOLVE": "បានដោះស្រាយការខ្វះ", "RESET_PASSWORD": "បានកំណត់ពាក្យសម្ងាត់ឡើងវិញ", "PASSWORD_CHANGE": "បានប្តូរពាក្យសម្ងាត់", "LOGIN": "បានចូល", "LOGOUT": "បានចាកចេញ" },
+    "entities": { "product": "ទំនិញ", "purchase": "ការទិញ", "stock_movement": "ស្តុក", "sale": "ការលក់", "transfer": "ការផ្ទេរ", "transfer_line": "ជួរការផ្ទេរ", "member": "សមាជិក", "member_level": "កម្រិតសមាជិក", "supplier": "អ្នកផ្គត់ផ្គង់", "user": "អ្នកប្រើប្រាស់", "auth": "ការចូលប្រើ" },
+    "fields": { "username": "ឈ្មោះអ្នកប្រើ", "fullName": "ឈ្មោះពេញ", "role": "តួនាទី", "isActive": "សកម្ម", "deactivatedAt": "បានបិទនៅ", "deletedAt": "បានលុបនៅ", "passwordReset": "កំណត់ពាក្យសម្ងាត់ឡើងវិញ", "code": "លេខកូដ", "name": "ឈ្មោះ", "nameKm": "ឈ្មោះខ្មែរ", "nameEn": "ឈ្មោះអង់គ្លេស", "categoryId": "ប្រភេទ", "unitId": "ឯកតា", "buyPrice": "តម្លៃទិញ", "sellPrice": "តម្លៃលក់", "phone": "ទូរស័ព្ទ", "minTotalSpend": "ការចំណាយសរុបអប្បបរមា", "status": "ស្ថានភាព", "lines": "ជួរ", "movements": "ទំនិញ", "costUpdates": "ការប្តូរថ្លៃដើម", "type": "ប្រភេទ", "locationId": "ទីតាំង", "supplierId": "អ្នកផ្គត់ផ្គង់", "reason": "មូលហេតុ", "note": "កំណត់សម្គាល់", "currency": "រូបិយប័ណ្ណ", "rate": "អត្រាប្តូរប្រាក់", "total": "សរុប", "totalUsd": "សរុប (USD)", "resolution": "ដំណោះស្រាយ", "qtyShort": "បរិមាណខ្វះ", "transferId": "ការផ្ទេរ", "productId": "ទំនិញ" }
   }
 }

@@ -21,8 +21,10 @@ withDefaults(
     fixedLayout?: boolean
     /** Keep every header and cell on one line; the table grows wider and scrolls sideways. */
     nowrap?: boolean
+    /** Extra classes for one row, e.g. highlight changed fields. */
+    rowClass?: (row: T) => string | undefined
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false, rowClass: undefined },
 )
 
 defineSlots<
@@ -84,7 +86,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
           </td>
         </tr>
         <template v-else>
-          <tr v-for="row in rows" :key="String(row[rowKey])" class="hover:bg-slate-50">
+          <tr v-for="row in rows" :key="String(row[rowKey])" class="hover:bg-slate-50" :class="rowClass?.(row)">
             <td
               v-for="column in columns"
               :key="column.key"
