@@ -23,6 +23,7 @@ async function mountAt(path: string, role: 'ADMIN' | 'CASHIER' = 'CASHIER') {
         component: CashierLayout,
         children: [
           { path: '', name: 'pos', component: page },
+          { path: 'stock', name: 'posStock', component: page },
           { path: 'transfers', name: 'posTransfers', component: page },
           {
             path: 'transfers/new',
@@ -57,10 +58,10 @@ const link = (wrapper: Wrapper, label: string) => navLinks(wrapper).find((a) => 
 describe('CashierLayout sidebar', () => {
   beforeEach(() => localStorage.clear())
 
-  it('shows Sell, Transfers and Members with icons, the current one in blue, and "Cashier / page" on top', async () => {
+  it('shows Sell, Stock, Transfers and Members with icons, the current one in blue, and "Cashier / page" on top', async () => {
     const wrapper = await mountAt('/pos')
 
-    expect(navLinks(wrapper).map((a) => a.text())).toEqual(['Sell', 'Transfers', 'Members'])
+    expect(navLinks(wrapper).map((a) => a.text())).toEqual(['Sell', 'Stock', 'Transfers', 'Members'])
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)
     expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-600')
     expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-600')

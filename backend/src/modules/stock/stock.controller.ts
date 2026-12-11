@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -17,6 +18,7 @@ import {
 } from '../../common/decorators/api-docs.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { StockInDto } from './dto/stock-in.dto.js';
 import { StockOutDto } from './dto/stock-out.dto.js';
@@ -29,7 +31,8 @@ import {
   LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
-  StockInHistoryItemDto,
+  StockInHistoryDetailDto,
+  StockInHistoryEntryDto,
   StockLevelDto,
 } from './dto/stock-response.dto.js';
 import { StockService } from './stock.service.js';
@@ -75,17 +78,28 @@ export class StockController {
     return this.stockService.findProducts(query);
   }
 
-  /** Stock-in lines, newest first: ?locationId=&type=&supplierId=&search=&page=&limit= */
+  /** Stock ins, newest first: ?locationId=&type=&supplierId=&search=&page=&limit= */
   @Get('in-history')
   @ApiPaginatedResponse(
-    StockInHistoryItemDto,
-    'One row per product line of a purchase or adjustment, newest first',
+    StockInHistoryEntryDto,
+    'One row per purchase or adjustment, newest first. search matches any of its products.',
   )
   @ApiErrorResponses({
     400: 'Invalid locationId, type, supplierId, page or limit',
   })
   findStockInHistory(@Query() query: StockInHistoryQueryDto) {
     return this.stockService.findStockInHistory(query);
+  }
+
+  /** One stock in with every product line. :id is the entry id from GET /stock/in-history. */
+  @Get('in-history/:id')
+  @ApiOkResponse({ type: StockInHistoryDetailDto })
+  @ApiErrorResponses({
+    400: 'Invalid id',
+    404: 'No stock in with this id',
+  })
+  findStockInEntry(@Param('id', ParseIdPipe) id: string) {
+    return this.stockService.findStockInEntry(id);
   }
 
   /** Purchase from a supplier, or an adjustment (e.g. opening stock). */

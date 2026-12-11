@@ -80,6 +80,16 @@ describe('UsersView', () => {
     vi.clearAllMocks()
   })
 
+  it('fills the screen like the products table: the card stretches and only the rows scroll', async () => {
+    await mountView()
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
+    )
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+  })
+
   it('sorts users via the toolbar BaseSelect without clickable column headers', async () => {
     await mountView()
 

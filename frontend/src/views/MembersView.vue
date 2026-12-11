@@ -278,7 +278,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section class="flex min-h-[36rem] flex-col gap-3 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.members') }}</h1>
@@ -290,7 +290,7 @@ async function confirmDelete() {
       </BaseButton>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <p class="text-sm text-slate-500">
           {{ t('members.count', pager.total.value) }}
@@ -329,7 +329,7 @@ async function confirmDelete() {
         :loading="loading"
         row-key="id"
         flush
-        max-height="calc(100dvh - 22rem)"
+        fill
         :empty-text="search ? t('members.emptyFiltered') : t('members.empty')"
       >
         <template #cell-name="{ row }">
@@ -383,7 +383,7 @@ async function confirmDelete() {
       </BaseTable>
 
       <BasePagination
-        class="border-t border-slate-100"
+        class="shrink-0 border-t border-slate-100"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

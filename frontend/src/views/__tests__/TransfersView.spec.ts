@@ -260,7 +260,7 @@ describe('TransfersView', () => {
     expect(scroller.className).toContain('overflow-auto')
     expect(wrapper.get('thead').classes()).toContain('sticky')
     expect(wrapper.get('section').classes()).toEqual(
-      expect.arrayContaining(['flex', 'flex-col', 'lg:h-[calc(100dvh-8.25rem-1px)]']),
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
     )
   })
 })

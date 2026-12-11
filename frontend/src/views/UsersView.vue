@@ -345,7 +345,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section class="flex min-h-[36rem] flex-col gap-3 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.users') }}</h1>
@@ -357,7 +357,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       </BaseButton>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <p class="text-sm text-slate-500">
           {{ t('users.resultsCount', { count: pager.total.value }) }}
@@ -397,7 +397,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         row-key="id"
         :loading="loading"
         flush
-        max-height="calc(100dvh - 22rem)"
+        fill
       >
         <template #cell-username="{ row }">
           <div class="flex min-w-56 items-center justify-start gap-3 text-left">
@@ -447,7 +447,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       </BaseTable>
 
       <BasePagination
-        class="border-t border-slate-100"
+        class="shrink-0 border-t border-slate-100"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

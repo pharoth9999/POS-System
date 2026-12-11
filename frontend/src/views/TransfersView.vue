@@ -309,7 +309,7 @@ async function runConfirm() {
     screen it keeps 36rem and the page scrolls instead.
   -->
   <section
-    class="flex min-h-[36rem] flex-col gap-4 h-[calc(100dvh-6.25rem-1px)] sm:h-[calc(100dvh-7.25rem-1px)] lg:h-[calc(100dvh-8.25rem-1px)]"
+    class="flex min-h-[36rem] flex-col gap-4 h-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
