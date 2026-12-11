@@ -182,11 +182,37 @@ async function submitDialog() {
     return
   }
 
+  if (dialogMode.value === 'create') {
+    if (/\s/.test(form.value.username)) {
+      formError.value = t('users.usernameNoSpaces')
+      return
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(form.value.username)) {
+      formError.value = t('users.usernameInvalid')
+      return
+    }
+    if (form.value.username.trim().length < 3 || form.value.username.trim().length > 50) {
+      formError.value = t('users.usernameLength')
+      return
+    }
+    if (form.value.fullName.trim().length > 100) {
+      formError.value = t('users.fullNameInvalid')
+      return
+    }
+  } else if (dialogMode.value === 'edit' && form.value.fullName.trim().length > 100) {
+    formError.value = t('users.fullNameInvalid')
+    return
+  }
+
   const passwordToCheck = dialogMode.value === 'reset-password'
     ? form.value.newPassword
     : form.value.password
   if ((dialogMode.value === 'create' || dialogMode.value === 'reset-password') && passwordToCheck.length < 8) {
-    formError.value = t('users.passwordHint')
+    formError.value = t('users.passwordTooShort')
+    return
+  }
+  if ((dialogMode.value === 'create' || dialogMode.value === 'reset-password') && passwordToCheck.length > 72) {
+    formError.value = t('users.passwordTooLong')
     return
   }
 
@@ -231,7 +257,13 @@ async function submitDialog() {
   } catch (error: unknown) {
     const apiError = toApiError(error)
     if (apiError.status === 409) formError.value = t('users.duplicateUsername')
-    else if (apiError.status === 400) formError.value = t('users.validationError')
+    else if (apiError.status === 400) {
+      const messages = apiError.messages.join(' ').toLowerCase()
+      if (messages.includes('username')) formError.value = t('users.usernameInvalid')
+      else if (messages.includes('password')) formError.value = t('users.passwordInvalid')
+      else if (messages.includes('fullname')) formError.value = t('users.fullNameInvalid')
+      else formError.value = t('users.validationError')
+    }
     else formError.value = t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
   } finally {
     saving.value = false
@@ -436,14 +468,27 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         <p class="mb-6 text-sm text-slate-500">{{ t('users.description') }}</p>
         <div class="space-y-4">
         <template v-if="dialogMode === 'create'">
-          <BaseInput v-model="form.username" :label="t('users.username')" autocomplete="off" required />
-          <BaseInput v-model="form.fullName" :label="t('users.fullName')" autocomplete="name" required />
+          <BaseInput
+            v-model="form.username"
+            :label="t('users.username')"
+            :placeholder="t('users.usernamePlaceholder')"
+            autocomplete="off"
+            required
+          />
+          <BaseInput
+            v-model="form.fullName"
+            :label="t('users.fullName')"
+            :placeholder="t('users.fullNamePlaceholder')"
+            autocomplete="name"
+            required
+          />
           <BaseInput
             v-model="form.password"
             :label="t('auth.password')"
             type="password"
             autocomplete="new-password"
             :hint="t('users.passwordHint')"
+            :placeholder="t('users.passwordPlaceholder')"
             required
           />
           <BaseInput
@@ -451,6 +496,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
             :label="t('users.confirmPassword')"
             type="password"
             autocomplete="new-password"
+            :placeholder="t('users.confirmPasswordPlaceholder')"
             required
           />
         </template>
