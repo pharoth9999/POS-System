@@ -15,6 +15,7 @@ const cookieHeader = (setCookie: string | string[] | undefined): string =>
 interface Location {
   id: string;
   code: string;
+  isActive: boolean;
 }
 
 // Requires the migrated + seeded database (see backend/db/README.md).
@@ -165,7 +166,7 @@ describe('Stock (e2e)', () => {
       productId = await createProduct('main');
       const { body } = await asAdmin
         .post('/api/suppliers')
-        .send({ name: `E2E Supplier ${run}`, phone: '012345678' })
+        .send({ code: `E2E-SUP-${run}`, name: `E2E Supplier ${run}` })
         .expect(201);
       supplierId = body.id as string;
     });
@@ -397,7 +398,10 @@ describe('Stock (e2e)', () => {
       const res = await list('').expect(200);
       expect(res.body.meta.total).toBe(3);
       const byId = new Map(
-        (res.body.items as Array<{ id: string }>).map((item) => [item.id, item]),
+        (res.body.items as Array<{ id: string }>).map((item) => [
+          item.id,
+          item,
+        ]),
       );
       expect(byId.get(ids.out)).toMatchObject({
         quantity: '0.000',
@@ -407,7 +411,13 @@ describe('Stock (e2e)', () => {
         category: expect.any(Object),
         unit: expect.any(Object),
         imageUrl: null,
-        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 0, stockLevels: 0 },
+        usage: {
+          sales: 0,
+          purchases: 0,
+          transfers: 0,
+          stockMovements: 0,
+          stockLevels: 0,
+        },
       });
       expect(byId.get(ids.low)).toMatchObject({
         quantity: '0.001',
@@ -418,8 +428,39 @@ describe('Stock (e2e)', () => {
         available: '1000000.000',
         stockStatus: 'IN_STOCK',
         // The opening-stock adjustment: one ledger row and one balance row.
-        usage: { sales: 0, purchases: 0, transfers: 0, stockMovements: 1, stockLevels: 1 },
+        usage: {
+          sales: 0,
+          purchases: 0,
+          transfers: 0,
+          stockMovements: 1,
+          stockLevels: 1,
+        },
       });
+    });
+
+    it('stocked=true lists only what the location holds, stocked=false only the rest', async () => {
+      const held = await list('&stocked=true').expect(200);
+      expect(held.body.meta.total).toBe(2);
+      expect(
+        (held.body.items as Array<{ id: string }>)
+          .map((item) => item.id)
+          .sort(),
+      ).toEqual([ids.low, ids.plenty].sort());
+
+      const notHeld = await list('&stocked=false').expect(200);
+      expect(notHeld.body.meta.total).toBe(1);
+      expect(notHeld.body.items[0].id).toBe(ids.out);
+
+      // Another location holds none of them.
+      const shop = locations.find((l) => l.code === 'SHOP_C')!;
+      const atShop = await asAdmin
+        .get(
+          `/api/stock/products?locationId=${shop.id}&search=${search}&stocked=true`,
+        )
+        .expect(200);
+      expect(atShop.body.meta.total).toBe(0);
+
+      await list('&stocked=maybe').expect(400);
     });
 
     it('filters by stock status in SQL, so the total counts only matches', async () => {
@@ -441,6 +482,52 @@ describe('Stock (e2e)', () => {
         .expect(400);
       await list('&stockStatus=EMPTY').expect(400);
       await asAdmin.get('/api/stock/products?locationId=999999').expect(404);
+    });
+  });
+
+  describe('GET /stock/summary', () => {
+    type Summary = { locationId: string; products: number; quantity: string };
+    const summary = async () =>
+      (await asAdmin.get('/api/stock/summary').expect(200)).body as Summary[];
+    const at = (rows: Summary[], id: string) =>
+      rows.find((row) => row.locationId === id)!;
+
+    it('lists every active location, with 0 where nothing is stocked', async () => {
+      const rows = await summary();
+      expect(rows.map((row) => row.locationId).sort()).toEqual(
+        locations
+          .filter((l) => l.isActive)
+          .map((l) => l.id)
+          .sort(),
+      );
+      for (const row of rows) {
+        expect(row.products).toEqual(expect.any(Number));
+        expect(row.quantity).toMatch(/^\d+\.\d{3}$/);
+      }
+    });
+
+    it('counts a newly stocked product and adds its units, only at that location', async () => {
+      const shop = locations.find((l) => l.code === 'SHOP_C')!;
+      const before = await summary();
+      const productId = await createProduct('summary');
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Summary e2e',
+          lines: [{ productId, quantity: '7.5' }],
+        })
+        .expect(201);
+
+      const after = await summary();
+      expect(at(after, warehouseA.id).products).toBe(
+        at(before, warehouseA.id).products + 1,
+      );
+      expect(at(after, warehouseA.id).quantity).toBe(
+        new Decimal(at(before, warehouseA.id).quantity).plus('7.5').toFixed(3),
+      );
+      expect(at(after, shop.id)).toEqual(at(before, shop.id));
     });
   });
 
@@ -556,7 +643,7 @@ describe('Stock (e2e)', () => {
     it('rejects a purchase without unit costs', async () => {
       const { body } = await asAdmin
         .post('/api/suppliers')
-        .send({ name: `E2E No Cost ${run}` })
+        .send({ code: `E2E-NOCOST-${run}`, name: `E2E No Cost ${run}` })
         .expect(201);
       await asAdmin
         .post('/api/stock/in')
@@ -571,43 +658,121 @@ describe('Stock (e2e)', () => {
   });
 
   describe('suppliers', () => {
-    it('creates, lists, updates and deactivates a supplier', async () => {
+    it('creates, lists, updates and deactivates a supplier: code and name only', async () => {
+      const code = `E2E-CRUD-${run}`;
       const name = `E2E Crud Supplier ${run}`;
       const created = await asAdmin
         .post('/api/suppliers')
-        .send({ name, contactName: 'Dara' })
+        .send({ code: `  ${code} `, name })
         .expect(201);
-      expect(created.body).toMatchObject({
-        name,
-        contactName: 'Dara',
-        isActive: true,
-      });
+      expect(created.body).toMatchObject({ code, name, isActive: true });
+      expect(Object.keys(created.body).sort()).toEqual([
+        'code',
+        'createdAt',
+        'id',
+        'isActive',
+        'name',
+      ]);
 
-      const list = await asAdmin
+      const byCode = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(code.toLowerCase())}`)
+        .expect(200);
+      expect(byCode.body.items).toEqual([
+        expect.objectContaining({ id: created.body.id }),
+      ]);
+      const byName = await asAdmin
         .get(`/api/suppliers?search=${encodeURIComponent(name)}`)
         .expect(200);
-      expect(list.body.items).toEqual([
+      expect(byName.body.items).toEqual([
         expect.objectContaining({ id: created.body.id }),
       ]);
 
       const updated = await asAdmin
         .patch(`/api/suppliers/${created.body.id}`)
-        .send({ phone: '098765432', isActive: false })
+        .send({ code: `${code}-2`, isActive: false })
         .expect(200);
       expect(updated.body).toMatchObject({
-        phone: '098765432',
+        code: `${code}-2`,
+        name,
         isActive: false,
       });
 
       await asAdmin.get(`/api/suppliers/${created.body.id}`).expect(200);
+
+      const inactive = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(name)}&isActive=false`)
+        .expect(200);
+      expect(inactive.body.items).toHaveLength(1);
+      const active = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(name)}&isActive=true`)
+        .expect(200);
+      expect(active.body.items).toHaveLength(0);
+    });
+
+    it('rejects isActive sent as a string', async () => {
+      const { body } = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-STR-${run}`, name: `E2E Str ${run}` })
+        .expect(201);
+      await asAdmin
+        .patch(`/api/suppliers/${body.id}`)
+        .send({ isActive: 'false' })
+        .expect(400);
+    });
+
+    it('rejects the removed contact fields', async () => {
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-OLD-${run}`, name: `E2E Old ${run}`, phone: '012' })
+        .expect(400);
+    });
+
+    it('requires a code and a name', async () => {
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ name: `E2E No Code ${run}` })
+        .expect(400);
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-NONAME-${run}` })
+        .expect(400);
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ code: '   ', name: `E2E Blank Code ${run}` })
+        .expect(400);
     });
 
     it('rejects a duplicate name with 409, ignoring case', async () => {
       const name = `E2E Dup Supplier ${run}`;
-      await asAdmin.post('/api/suppliers').send({ name }).expect(201);
       await asAdmin
         .post('/api/suppliers')
-        .send({ name: name.toUpperCase() })
+        .send({ code: `E2E-DUP-${run}`, name })
+        .expect(201);
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-DUP2-${run}`, name: name.toUpperCase() })
+        .expect(409);
+    });
+
+    it('rejects a duplicate code with 409, ignoring case, on create and on rename', async () => {
+      const code = `E2E-DUPCODE-${run}`;
+      await asAdmin
+        .post('/api/suppliers')
+        .send({ code, name: `E2E Dup Code A ${run}` })
+        .expect(201);
+      const res = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: code.toLowerCase(), name: `E2E Dup Code B ${run}` })
+        .expect(409);
+      expect(res.body.message).toContain('already used');
+
+      const other = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `${code}-B`, name: `E2E Dup Code C ${run}` })
+        .expect(201);
+      await asAdmin
+        .patch(`/api/suppliers/${other.body.id}`)
+        .send({ code })
         .expect(409);
     });
 
@@ -615,7 +780,7 @@ describe('Stock (e2e)', () => {
       const productId = await createProduct('inactive-supplier');
       const { body } = await asAdmin
         .post('/api/suppliers')
-        .send({ name: `E2E Inactive ${run}` })
+        .send({ code: `E2E-INACT-${run}`, name: `E2E Inactive ${run}` })
         .expect(201);
       await asAdmin
         .patch(`/api/suppliers/${body.id}`)
@@ -627,6 +792,215 @@ describe('Stock (e2e)', () => {
           type: 'PURCHASE',
           locationId: warehouseA.id,
           supplierId: body.id,
+          lines: [{ productId, quantity: '1', unitCost: '1.00' }],
+        })
+        .expect(400);
+    });
+  });
+
+  describe('last supplier on GET /stock/products', () => {
+    it('shows who the product was last bought from at that location, and filters by it', async () => {
+      const shop = locations.find((l) => l.code === 'SHOP_C')!;
+      const bought = await createProduct('last-supplier');
+      const adjusted = await createProduct('no-supplier');
+      const [first, second] = await Promise.all(
+        ['FIRST', 'SECOND'].map(async (tag) => {
+          const { body } = await asAdmin
+            .post('/api/suppliers')
+            .send({ code: `E2E-${tag}-${run}`, name: `E2E ${tag} ${run}` })
+            .expect(201);
+          return body as { id: string; code: string; name: string };
+        }),
+      );
+      const purchase = (supplierId: string) =>
+        asAdmin
+          .post('/api/stock/in')
+          .send({
+            type: 'PURCHASE',
+            locationId: warehouseA.id,
+            supplierId,
+            currency: 'USD',
+            lines: [{ productId: bought, quantity: '1', unitCost: '1.00' }],
+          })
+          .expect(201);
+      await purchase(first!.id);
+      await purchase(second!.id);
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Opening stock',
+          lines: [{ productId: adjusted, quantity: '1' }],
+        })
+        .expect(201);
+
+      const list = (params = '') =>
+        asAdmin
+          .get(
+            `/api/stock/products?locationId=${warehouseA.id}&search=${encodeURIComponent(`E2E-${run}-`)}${params}`,
+          )
+          .expect(200);
+      const rows = (await list()).body.items as Array<{
+        id: string;
+        lastSupplier: unknown;
+      }>;
+      expect(rows.find((row) => row.id === bought)?.lastSupplier).toEqual({
+        id: second!.id,
+        code: second!.code,
+        name: second!.name,
+      });
+      expect(rows.find((row) => row.id === adjusted)?.lastSupplier).toBeNull();
+
+      const ids = async (supplierId: string) =>
+        (
+          (await list(`&supplierId=${supplierId}`)).body.items as Array<{
+            id: string;
+          }>
+        ).map((row) => row.id);
+      expect(await ids(second!.id)).toEqual([bought]);
+      expect(await ids(first!.id)).toEqual([]);
+
+      // Another location never bought it: no supplier there.
+      const shopRows = (
+        await asAdmin
+          .get(
+            `/api/stock/products?locationId=${shop.id}&search=${encodeURIComponent(`E2E-${run}-last-supplier`)}`,
+          )
+          .expect(200)
+      ).body.items as Array<{ lastSupplier: unknown }>;
+      expect(shopRows[0]?.lastSupplier).toBeNull();
+
+      await asAdmin
+        .get(`/api/stock/products?locationId=${warehouseA.id}&supplierId=abc`)
+        .expect(400);
+    });
+  });
+
+  describe('a purchase updates the product cost', () => {
+    let supplierId: string;
+    const product = async (id: string) =>
+      (
+        (await db.query(
+          `SELECT buy_price, sell_price FROM products WHERE id = $1`,
+          [id],
+        )) as Array<{ buy_price: string; sell_price: string }>
+      )[0]!;
+    const history = async (id: string) =>
+      (await db.query(
+        `SELECT buy_price, sell_price FROM product_price_history WHERE product_id = $1 ORDER BY id`,
+        [id],
+      )) as Array<{ buy_price: string; sell_price: string }>;
+    const purchase = (
+      productId: string,
+      unitCost: string,
+      extra: Record<string, unknown> = {},
+    ) =>
+      asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId,
+          lines: [{ productId, quantity: '1', unitCost }],
+          ...extra,
+        })
+        .expect(201);
+
+    beforeAll(async () => {
+      const { body } = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-COST-${run}`, name: `E2E Cost ${run}` })
+        .expect(201);
+      supplierId = body.id as string;
+    });
+
+    it('sets the buy price to the purchase cost, keeps the sell price, and records it', async () => {
+      const productId = await createProduct('cost-update');
+      const res = await purchase(productId, '60.00');
+
+      expect(res.body.costUpdates).toEqual([
+        { productId, before: '1.50', after: '60.00' },
+      ]);
+      expect(await product(productId)).toEqual({
+        buy_price: '60.00',
+        sell_price: '2.00',
+      });
+      expect(await history(productId)).toEqual([
+        { buy_price: '60.00', sell_price: '2.00' },
+      ]);
+      const [audit] = (await db.query(
+        `SELECT before, after FROM audit_log
+         WHERE entity = 'product' AND entity_id = $1 AND action = 'CHANGE_PRICE'`,
+        [productId],
+      )) as Array<{ before: unknown; after: unknown }>;
+      expect(audit).toEqual({
+        before: { buyPrice: '1.50', sellPrice: '2.00' },
+        after: {
+          buyPrice: '60.00',
+          sellPrice: '2.00',
+          purchaseId: res.body.purchaseId,
+        },
+      });
+
+      // The products and stock lists show the new cost.
+      const list = await asAdmin
+        .get(
+          `/api/stock/products?locationId=${warehouseA.id}&search=${encodeURIComponent(`E2E-${run}-cost-update`)}`,
+        )
+        .expect(200);
+      expect(list.body.items[0].buyPrice).toBe('60.00');
+    });
+
+    it('writes nothing when the cost is unchanged', async () => {
+      const productId = await createProduct('cost-same');
+      const res = await purchase(productId, '1.5');
+      expect(res.body.costUpdates).toEqual([]);
+      expect(await history(productId)).toEqual([]);
+    });
+
+    it('leaves the product alone with updateCost: false', async () => {
+      const productId = await createProduct('cost-oneoff');
+      const res = await purchase(productId, '99.00', { updateCost: false });
+      expect(res.body.costUpdates).toEqual([]);
+      expect((await product(productId)).buy_price).toBe('1.50');
+      expect(await history(productId)).toEqual([]);
+    });
+
+    it('uses the USD cost of a KHR purchase', async () => {
+      const productId = await createProduct('cost-khr');
+      const res = await purchase(productId, '41000', { currency: 'KHR' });
+      const [line] = (await db.query(
+        `SELECT unit_cost_usd FROM purchase_lines WHERE purchase_id = $1`,
+        [res.body.purchaseId],
+      )) as Array<{ unit_cost_usd: string }>;
+      expect((await product(productId)).buy_price).toBe(line!.unit_cost_usd);
+    });
+
+    it('never changes the cost on an adjustment', async () => {
+      const productId = await createProduct('cost-adjust');
+      const res = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Count',
+          lines: [{ productId, quantity: '1', unitCost: '80.00' }],
+        })
+        .expect(201);
+      expect(res.body.costUpdates).toEqual([]);
+      expect((await product(productId)).buy_price).toBe('1.50');
+    });
+
+    it('rejects a non-boolean updateCost', async () => {
+      const productId = await createProduct('cost-bad');
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId,
+          updateCost: 'no',
           lines: [{ productId, quantity: '1', unitCost: '1.00' }],
         })
         .expect(400);

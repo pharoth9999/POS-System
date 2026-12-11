@@ -19,8 +19,10 @@ withDefaults(
     fill?: boolean
     /** Use fixed column sizing when columns provide explicit widths. */
     fixedLayout?: boolean
+    /** Keep every header and cell on one line; the table grows wider and scrolls sideways. */
+    nowrap?: boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false },
 )
 
 defineSlots<
@@ -48,7 +50,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
     ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
-    <table class="w-full text-sm" :class="{ 'table-fixed': fixedLayout }" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
+    <table class="w-full text-sm" :class="{ 'table-fixed': fixedLayout, 'whitespace-nowrap': nowrap }" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
       <thead
         class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"

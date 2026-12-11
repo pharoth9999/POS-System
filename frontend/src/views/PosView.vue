@@ -1,26 +1,27 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import CategoryPicker from '@/components/catalog/CategoryPicker.vue'
+import MemberPicker from '@/components/members/MemberPicker.vue'
 import ReceiptPrint from '@/components/receipt/ReceiptPrint.vue'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
 import { categoryService } from '@/services/categoryService'
-import { memberService } from '@/services/memberService'
-import { productService } from '@/services/productService'
 import { saleService } from '@/services/saleService'
 import { stockService } from '@/services/stockService'
 import { locationService } from '@/services/locationService'
 import { exchangeRateService } from '@/services/exchangeRateService'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
-import type { Category, Member, PaperFormat, Product, Receipt, SaleCreateRequest, StockLevel } from '@/types'
+import type { Category, Member, PaperFormat, Product, Receipt, SaleCreateRequest } from '@/types'
 import { toApiError } from '@/services/api'
 import { printReceipt } from '@/utils/print'
 import { paymentPreview } from '@/utils/paymentMath'
+import { formatQuantity } from '@/utils/quantity'
 
 const { t, locale } = useI18n()
 const { format } = useMoney()
@@ -29,13 +30,12 @@ const cart = useCartStore()
 const auth = useAuthStore()
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
-const members = ref<Member[]>([])
 const available = ref<Record<string, string>>({})
 const locationId = ref('')
 const search = ref('')
-const memberSearch = ref('')
 const memberSearchOpen = ref(false)
 const selectedCategory = ref('')
+const categoryPickerOpen = ref(false)
 const selectedMember = ref<Member | null>(null)
 const walkName = ref('')
 const walkPhone = ref('')
@@ -49,13 +49,23 @@ const receipt = ref<Receipt | null>(null)
 const receiptOpen = computed({ get: () => !!receipt.value, set: (open: boolean) => { if (!open) receipt.value = null } })
 const paper = ref<PaperFormat>('80mm')
 const exchangeRate = ref('4100')
-let debounce: ReturnType<typeof setTimeout> | undefined
 const preview = computed(() => paymentPreview(cart.total, usd.value, khr.value, exchangeRate.value))
+const skuByProductId = computed(() => new Map(products.value.map(product => [product.id, product.code])))
 const cartItemCount = computed(() => cart.lines.reduce((count, line) => count + Number(line.quantity), 0))
+const matchesProduct = (product: Product, query: string) =>
+  `${product.code} ${product.nameKm} ${product.nameEn ?? ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
 const visibleProducts = computed(() => products.value.filter(p =>
   (!selectedCategory.value || p.categoryId === selectedCategory.value) &&
-  (!search.value || `${p.code} ${p.nameKm} ${p.nameEn ?? ''}`.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))))
+  matchesProduct(p, search.value)))
 const displayName = (p: {nameKm:string;nameEn:string|null}) => locale.value === 'en' ? p.nameEn || p.nameKm : p.nameKm
+const categoryOptions = computed(() => [
+  { id: '', label: t('products.allCategories'), searchText: t('products.allCategories') },
+  ...categories.value.map(category => ({
+    id: category.id,
+    label: displayName(category),
+    searchText: `${category.nameKm} ${category.nameEn ?? ''}`,
+  })),
+])
 const errorText = (e: unknown) => {
   const apiError = toApiError(e)
   if (apiError.status === 409) return t('pos.stockError')
@@ -64,45 +74,56 @@ const errorText = (e: unknown) => {
 
 async function loadProducts() {
   try {
-    const [list, cats, locations] = await Promise.all([
-      productService.list({ page: 1, limit: 100, isActive: true }),
+    const [cats, locations] = await Promise.all([
       categoryService.list({ page: 1, limit: 100, isActive: true }),
       locationService.list(),
     ])
-    products.value = list.items
     categories.value = cats.items
     const shop = locations.find(l => l.canSell && l.isActive)
     if (!shop) throw new Error('shop')
     locationId.value = shop.id
-    const levels = await stockService.allLevels(shop.id)
-    available.value = Object.fromEntries(levels.map((level: StockLevel) => [level.productId, level.available]))
+    const catalog = await stockService.allProducts(shop.id)
+    products.value = catalog
+    available.value = Object.fromEntries(catalog.map(product => [product.id, product.available]))
   } catch (e) { error.value = errorText(e) }
 }
 async function loadRate() {
   try { exchangeRate.value = (await exchangeRateService.current()).rate }
   catch (e) { error.value = errorText(e) }
 }
-watch(memberSearch, value => {
-  clearTimeout(debounce)
-  debounce = setTimeout(async () => {
-    if (!value.trim()) { members.value = []; return }
-    try { members.value = (await memberService.list({ search: value.trim(), page: 1, limit: 10 })).items }
-    catch (e) { toast.error(errorText(e)) }
-  }, 250)
-})
-function add(p: Product) {
+function add(p: Product, event?: MouseEvent) {
   const remaining = Number(available.value[p.id] ?? '0')
   const inCart = Number(cart.lines.find(line => line.productId === p.id)?.quantity ?? '0')
   if (remaining <= inCart) { toast.error(t('pos.stockError')); return }
   cart.addItem({ productId: p.id, name: displayName(p), unitPrice: p.sellPrice })
+
+  const card = event?.currentTarget
+  if (!(card instanceof HTMLButtonElement)) return
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  card.animate(
+    [
+      { transform: reducedMotion ? 'none' : 'scale(0.96)', backgroundColor: 'var(--color-brand-100)' },
+      { transform: reducedMotion ? 'none' : 'scale(1.02)', backgroundColor: 'var(--color-brand-50)', offset: 0.55 },
+      { transform: 'none', backgroundColor: 'var(--color-white)' },
+    ],
+    { duration: 280, easing: 'ease-out' },
+  )
 }
 function keydown(event: KeyboardEvent) {
+  if (categoryPickerOpen.value || memberSearchOpen.value) return // the picker handles its own keys (Escape closes it)
   if (event.key === 'F2') { event.preventDefault(); paymentOpen.value = true }
   if (event.key === 'F4') { event.preventDefault(); cart.clear() }
   if (event.key === 'Enter' && search.value && visibleProducts.value.length === 1) { event.preventDefault(); add(visibleProducts.value[0]!) }
 }
-onMounted(() => { void loadProducts(); void loadRate(); window.addEventListener('keydown', keydown) })
-onBeforeUnmount(() => { window.removeEventListener('keydown', keydown); clearTimeout(debounce) })
+onMounted(() => {
+  void loadProducts()
+  void loadRate()
+  window.addEventListener('keydown', keydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keydown)
+})
 async function pay() {
   if (busy.value || cart.isEmpty) return
   if (credit.value && !selectedMember.value) { toast.error(t('pos.creditMemberRequired')); return }
@@ -146,66 +167,48 @@ async function pay() {
         <h1 class="text-2xl font-bold leading-tight text-slate-900">{{ t('pos.saleHeading') }}</h1>
         <p class="mt-1 text-sm text-slate-500">{{ t('pos.saleSubtitle') }}</p>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <div class="relative z-10 flex shrink-0 flex-wrap items-center gap-2">
         <BaseSearchInput v-model="search" autofocus :label="t('pos.search')" class="min-w-48 flex-1" />
-        <button
-          class="min-h-10 shrink-0 rounded-lg border px-4 text-sm font-semibold transition-colors"
-          :class="selectedCategory === '' ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-brand-500'"
-          @click="selectedCategory = ''"
-        >{{ t('pos.allCategories') }}</button>
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          class="min-h-10 shrink-0 rounded-lg border px-4 text-sm font-medium transition-colors hover:border-brand-500"
-          :class="selectedCategory === category.id ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600'"
-          @click="selectedCategory = selectedCategory === category.id ? '' : category.id"
-        >{{ displayName(category) }}</button>
+        <CategoryPicker v-model="selectedCategory" v-model:open="categoryPickerOpen" :options="categoryOptions" class="ml-auto" />
       </div>
       <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
-      <div class="grid min-h-0 flex-1 content-start grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-        <article v-for="p in visibleProducts" :key="p.id" class="rounded-xl border border-slate-200 bg-white p-2.5 transition-shadow hover:shadow-md">
-          <div class="mb-2 grid h-24 place-items-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
-            <img v-if="p.thumbnailUrl" :src="p.thumbnailUrl" class="h-full w-full object-contain p-2" :alt="displayName(p)" />
+      <div class="grid min-h-0 min-w-0 flex-1 content-start grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto p-1">
+        <button
+          v-for="p in visibleProducts"
+          :key="p.id"
+          type="button"
+          class="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-600"
+          :disabled="Number(available[p.id] ?? '0') <= Number(cart.lines.find(line => line.productId === p.id)?.quantity ?? '0')"
+          :aria-label="t('pos.addItem') + ': ' + displayName(p)"
+          @click.stop="add(p, $event)"
+          @keydown.enter.stop
+        >
+          <div class="mb-2 grid h-40 place-items-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
+            <img v-if="p.thumbnailUrl" :src="p.thumbnailUrl" class="h-40 w-full object-contain p-1" :alt="displayName(p)" />
             <span v-else class="text-2xl font-semibold text-slate-300" aria-hidden="true">{{ displayName(p).slice(0, 1) }}</span>
           </div>
           <p class="truncate text-xs text-slate-500">{{ displayName(p.category) }}</p>
-          <strong class="mt-0.5 block min-h-6 truncate text-sm leading-6 text-slate-900">{{ displayName(p) }}</strong>
-          <div class="mt-1 flex items-end justify-between gap-2">
-            <div class="min-w-0">
-              <span class="block truncate text-xs text-slate-500">{{ p.code }} · {{ t('pos.available', { count: available[p.id] ?? '0' }) }}</span>
-              <span class="mt-1 block font-bold text-emerald-700">{{ format(p.sellPrice) }}</span>
-            </div>
-            <button
-              type="button"
-              class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-lg font-semibold text-white transition-colors hover:bg-brand-700 disabled:bg-slate-300"
-              :disabled="Number(available[p.id] ?? '0') <= Number(cart.lines.find(line => line.productId === p.id)?.quantity ?? '0')"
-              :aria-label="`${t('pos.addItem')}: ${displayName(p)}`"
-              @click="add(p)"
-            >+</button>
+          <strong class="mt-0.5 line-clamp-2 min-h-6 text-sm leading-6 text-slate-900" :title="`${displayName(p)} • ${p.code}`">{{ displayName(p) }} • {{ p.code }}</strong>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="min-w-0 truncate text-xs text-slate-500">{{ t('pos.available', { count: formatQuantity(available[p.id] ?? '0') }) }}</span>
+              <span class="shrink-0 text-lg font-bold text-emerald-700">{{ format(p.sellPrice) }}</span>
           </div>
-        </article>
+        </button>
         <p v-if="!visibleProducts.length && !error" class="col-span-full py-10 text-center text-sm text-slate-500">{{ t('common.noData') }}</p>
       </div>
     </section>
     <section class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
       <div class="mb-4">
         <div class="mb-2 flex items-center justify-between"><p class="text-sm font-semibold text-slate-800">{{ t('pos.memberSearch') }}</p><BaseButton v-if="selectedMember" size="sm" variant="secondary" @click="selectedMember=null">{{ t('common.remove') }}</BaseButton></div>
-        <button
-          v-if="!selectedMember && !memberSearchOpen"
-          type="button"
-          class="min-h-10 w-full rounded-lg bg-brand-50 px-3 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100"
-          @click="memberSearchOpen = true"
-        >+ {{ t('pos.findMember') }}</button>
-        <BaseSearchInput v-else-if="!selectedMember" v-model="memberSearch" :label="t('pos.memberSearch')" class="w-full" />
+        <MemberPicker v-if="!selectedMember" v-model="selectedMember" v-model:open="memberSearchOpen" />
         <p v-else class="rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-900">{{ selectedMember.name }} · {{ selectedMember.code }}</p>
       </div>
-      <header class="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2"><h2 class="text-xl font-bold text-slate-900">{{ t('pos.cart') }}</h2><div class="flex items-center gap-2"><span class="text-xs text-slate-500">{{ t('pos.itemCount', { count: cartItemCount }) }}</span><BaseButton size="sm" variant="ghost" @click="cart.clear">{{ t('pos.clear') }} <kbd>F4</kbd></BaseButton></div></header>
-      <div v-if="members.length&&!selectedMember" class="mb-3 max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-white"><button v-for="member in members" :key="member.id" class="block min-h-11 w-full px-3 py-2 text-left hover:bg-slate-50" @click="selectedMember=member;members=[];memberSearch='';memberSearchOpen=false">{{ member.name }} · {{ member.phone??member.code }}</button></div>
-      <div v-if="!selectedMember" class="mb-3 grid grid-cols-2 gap-2"><BaseInput v-model="walkName" :label="t('pos.walkName')"/><BaseInput v-model="walkPhone" :label="t('pos.walkPhone')"/></div>
+      <header class="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2"><h2 class="text-xl font-bold text-slate-900">{{ t('pos.cart') }}</h2><div class="flex items-center gap-2"><span class="text-xs text-slate-500">{{ t('pos.itemCount', { count: cartItemCount }) }}</span><BaseButton size="sm" variant="danger" @click="cart.clear">{{ t('pos.clear') }} <kbd>F4</kbd></BaseButton></div></header>
+      <div v-if="!selectedMember" class="mb-3 grid grid-cols-2 gap-2"><BaseInput v-model="walkName" :placeholder="t('pos.walkNameExample')" :label="t('pos.walkName')"/><BaseInput v-model="walkPhone" type="tel" :placeholder="t('pos.walkPhoneExample')" :label="t('pos.walkPhone')"/></div>
       <div class="min-h-0 flex-1 space-y-1 overflow-y-auto">
         <article v-for="line in cart.lines" :key="line.productId" class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-100 py-3">
-          <div class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ line.name }}</strong><div class="mt-1 text-xs text-slate-500">{{ format(line.unitPrice) }} × {{ line.quantity }} = {{ format(cart.lineTotals[line.productId]!) }}</div></div>
-          <div class="flex items-center gap-1"><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.decreaseQuantity')" @click="cart.setQuantity(line.productId,String(Math.max(0,Number(line.quantity)-1)))">−</button><input class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular" type="number" min="0.001" step="0.001" :aria-label="t('pos.quantity')" :value="line.quantity" @change="cart.setQuantity(line.productId,($event.target as HTMLInputElement).value)"/><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.increaseQuantity')" @click="cart.setQuantity(line.productId,String(Number(line.quantity)+1))">+</button><button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)">×</button></div>
+          <div class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ line.name }}<span v-if="skuByProductId.has(line.productId)" class="font-bold"> • {{ skuByProductId.get(line.productId) }}</span></strong><div class="mt-1 text-xs text-slate-500">{{ format(line.unitPrice) }} × {{ line.quantity }} = {{ format(cart.lineTotals[line.productId]!) }}</div></div>
+          <div class="flex items-center gap-1"><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.decreaseQuantity')" @click="cart.setQuantity(line.productId,String(Math.max(0,Number(line.quantity)-1)))">−</button><input class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0.001" step="0.001" :aria-label="t('pos.quantity')" :value="line.quantity" @change="cart.setQuantity(line.productId,($event.target as HTMLInputElement).value)"/><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.increaseQuantity')" @click="cart.setQuantity(line.productId,String(Number(line.quantity)+1))">+</button><button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)">×</button></div>
         </article>
       </div>
       <footer class="mt-3 space-y-2">

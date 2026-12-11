@@ -16,8 +16,8 @@ The rules are in `backend/docs/features/transfers.md`.
 - **Request page** `views/TransferCreateView.vue`: **Request stock** opens it at `/transfers/new` (admin) or `/pos/transfers/new` (cashier). **Send without request** opens it with `?mode=send` (admin only).
   - **Left:**
     - a line naming the sender ("ផលិតផលនៅ **ឃ្លាំងពូជា** · ស្តុកបង្ហាញគឺចំនួនដែលអាចផ្ទេរបាន"), which follows the route dropdown;
-    - a search box, and category chips with counts;
-    - a grid of product cards with photo, name, **available** stock and price.
+    - a search box and the shared category picker (`CategoryPicker`, the same one as the cashier's Sell screen), whose list shows each category's product count for the current search (chips replaced 2026-12-10);
+    - a grid of small product cards (square photo, name, **available** stock; at least 8.5rem wide, so 4–5 fit per row on a laptop). No price: a transfer moves stock, it isn't a sale (price removed 2026-12-10).
     Out-of-stock cards are disabled. Tapping a card adds 1, or one more if it's already chosen.
   - **Right:**
     - the route at the top: for the admin a dropdown ("ពី: ឃ្លាំងពូជា → ទៅ: ផ្ទះ" / "ពី: ផ្ទះ → ទៅ: ផ្សារ"; changing it reloads the product grid for that sender and clears the chosen lines); for the cashier, who has only B → C, plain text. Shop C never sends. (The sender tabs on the left were removed 2026-12-07.)

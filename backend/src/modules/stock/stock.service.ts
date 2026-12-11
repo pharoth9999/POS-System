@@ -24,6 +24,8 @@ import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { type StockInDto, StockInType } from './dto/stock-in.dto.js';
 import type { StockOutDto } from './dto/stock-out.dto.js';
 import type {
+  LastSupplierDto,
+  LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
 } from './dto/stock-response.dto.js';
@@ -104,6 +106,35 @@ const HELD_SQL = `
   WHERE t."status" = 'REQUESTED' AND t."from_location_id" = $1 AND l."product_id" = ANY($2::bigint[])
   GROUP BY l."product_id"`;
 
+/**
+ * Per active location: products with a stock row and the units on hand. One grouped query
+ * (the LEFT JOIN keeps a location with no rows, at 0), so the stock page doesn't download
+ * every balance to count them.
+ */
+/**
+ * Per product: the supplier of its newest purchase at one location ($1) for these products ($2).
+ * DISTINCT ON keeps the first row per product in the ORDER BY, i.e. the latest purchase.
+ */
+const LAST_SUPPLIER_SQL = `
+  SELECT DISTINCT ON (pl."product_id")
+    pl."product_id", s."id"::text AS "id", s."code", s."name"
+  FROM "purchase_lines" pl
+  JOIN "purchases" pu ON pu."id" = pl."purchase_id"
+  JOIN "suppliers" s ON s."id" = pu."supplier_id"
+  WHERE pu."location_id" = $1 AND pl."product_id" = ANY($2::bigint[])
+  ORDER BY pl."product_id", pu."created_at" DESC, pu."id" DESC
+`;
+
+const SUMMARY_SQL = `
+  SELECT l."id"::text AS "locationId",
+         COUNT(sl."product_id")::int AS "products",
+         COALESCE(SUM(sl."quantity"), 0)::text AS "quantity"
+  FROM "locations" l
+  LEFT JOIN "stock_levels" sl ON sl."location_id" = l."id"
+  WHERE l."is_active"
+  GROUP BY l."id"
+  ORDER BY l."id"`;
+
 @Injectable()
 export class StockService {
   constructor(
@@ -115,6 +146,19 @@ export class StockService {
     private readonly audit: AuditService,
     private readonly telegram: TelegramService,
   ) {}
+
+  /** Per active location (IN_TRANSIT included): products with a stock row and the units on hand. */
+  async summary(): Promise<LocationStockSummaryDto[]> {
+    const rows = (await this.dataSource.query(SUMMARY_SQL)) as Array<{
+      locationId: string;
+      products: number;
+      quantity: string;
+    }>;
+    return rows.map((row) => ({
+      ...row,
+      quantity: toQuantityString(row.quantity),
+    }));
+  }
 
   /** Current balance per product per location, sorted by product name then location. */
   async findLevels(query: StockQueryDto): Promise<Paginated<StockLevel>> {
@@ -179,10 +223,23 @@ export class StockService {
         'sl.productId = p.id AND sl.locationId = :locationId',
         { locationId: location.id },
       );
+    if (query.stocked !== undefined)
+      qb.andWhere(
+        query.stocked ? 'sl.productId IS NOT NULL' : 'sl.productId IS NULL',
+      );
     if (query.stockStatus)
       qb.andWhere(
         stockStatusSql('COALESCE(sl.quantity, 0)', query.stockStatus),
         { threshold },
+      );
+    if (query.supplierId)
+      // Same "newest purchase at this location" rule as LAST_SUPPLIER_SQL.
+      qb.andWhere(
+        `(SELECT pu."supplier_id" FROM "purchase_lines" pl
+          JOIN "purchases" pu ON pu."id" = pl."purchase_id"
+          WHERE pl."product_id" = p.id AND pu."location_id" = :locationId
+          ORDER BY pu."created_at" DESC, pu."id" DESC LIMIT 1) = :supplierId`,
+        { supplierId: query.supplierId },
       );
     const [products, total] = await qb
       .offset(query.skip)
@@ -193,6 +250,7 @@ export class StockService {
     const usage = await this.products.usage(manager, ids);
     const onHand = new Map<string, string>();
     const held = new Map<string, string>();
+    const lastSupplier = new Map<string, LastSupplierDto>();
     if (ids.length) {
       const levels = (await manager.query(
         `SELECT "product_id", "quantity" FROM "stock_levels"
@@ -208,6 +266,12 @@ export class StockService {
         held: string;
       }>;
       for (const row of rows) held.set(row.product_id, row.held);
+      const suppliers = (await manager.query(LAST_SUPPLIER_SQL, [
+        location.id,
+        ids,
+      ])) as Array<LastSupplierDto & { product_id: string }>;
+      for (const { product_id, ...supplier } of suppliers)
+        lastSupplier.set(product_id, supplier);
     }
 
     const items = products.map((product) => {
@@ -219,6 +283,7 @@ export class StockService {
         available: quantity.minus(reserved).toFixed(3),
         stockStatus: stockStatusOf(quantity.toFixed(), threshold),
         usage: usage.get(product.id) ?? { ...NO_USAGE },
+        lastSupplier: lastSupplier.get(product.id) ?? null,
       });
     });
     return paginate([items, total], query);
@@ -303,7 +368,12 @@ export class StockService {
       userId: move.userId,
       note: move.note ?? null,
     });
-    await this.checkLowStock(manager, move.locationId, move.product.id, balance);
+    await this.checkLowStock(
+      manager,
+      move.locationId,
+      move.product.id,
+      balance,
+    );
     return balance;
   }
 
@@ -363,6 +433,18 @@ export class StockService {
             note: null,
           },
         );
+        const costUpdates =
+          dto.updateCost === false
+            ? []
+            : await this.products.applyPurchaseCosts(
+                manager,
+                purchase.lines.map((line) => ({
+                  productId: line.productId,
+                  buyPrice: line.unitCostUsd,
+                })),
+                actorId,
+                purchase.id,
+              );
         await this.audit.record(manager, {
           userId: actorId,
           action: 'STOCK_IN',
@@ -377,9 +459,15 @@ export class StockService {
             total: purchase.total,
             totalUsd: purchase.totalUsd,
             movements,
+            costUpdates,
           },
         });
-        return { locationId: location.id, purchaseId: purchase.id, movements };
+        return {
+          locationId: location.id,
+          purchaseId: purchase.id,
+          movements,
+          costUpdates,
+        };
       }
 
       const lines = dto.lines.map((line) => ({
@@ -411,7 +499,12 @@ export class StockService {
           movements,
         },
       });
-      return { locationId: location.id, purchaseId: null, movements };
+      return {
+        locationId: location.id,
+        purchaseId: null,
+        movements,
+        costUpdates: [],
+      };
     });
   }
 
@@ -483,7 +576,12 @@ export class StockService {
           movements,
         },
       });
-      return { locationId: location.id, purchaseId: null, movements };
+      return {
+        locationId: location.id,
+        purchaseId: null,
+        movements,
+        costUpdates: [],
+      };
     });
   }
 
@@ -588,7 +686,12 @@ export class StockService {
         qtyChange: toQuantityString(saved.qtyChange),
         balance: row!.quantity,
       });
-      await this.checkLowStock(manager, locationId, line.productId, row!.quantity);
+      await this.checkLowStock(
+        manager,
+        locationId,
+        line.productId,
+        row!.quantity,
+      );
     }
     return result;
   }

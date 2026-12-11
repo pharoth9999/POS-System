@@ -7,6 +7,10 @@ import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import UserMenu from '@/components/auth/UserMenu.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
+import AppHeader from '@/components/layout/AppHeader.vue'
+import AppSidebar from '@/components/layout/AppSidebar.vue'
+import SidebarLink from '@/components/layout/SidebarLink.vue'
+import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -16,10 +20,10 @@ type NavName =
   | 'products'
   | 'categories'
   | 'units'
+  | 'suppliers'
   | 'stock'
   | 'transfers'
   | 'members'
-  | 'debts'
   | 'users'
   | 'settings'
 
@@ -30,11 +34,15 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
-  { kind: 'group', key: 'catalog', icon: 'product', children: ['products', 'categories', 'units'] },
+  {
+    kind: 'group',
+    key: 'catalog',
+    icon: 'product',
+    children: ['products', 'categories', 'units', 'suppliers'],
+  },
   { kind: 'link', name: 'stock', icon: 'stock' },
   { kind: 'link', name: 'transfers', icon: 'transfer' },
   { kind: 'link', name: 'members', icon: 'member' },
-  { kind: 'link', name: 'debts', icon: 'debt' },
   { kind: 'link', name: 'users', icon: 'user' },
   { kind: 'link', name: 'settings', icon: 'setting' },
 ]
@@ -72,112 +80,97 @@ watch(
   () => route.fullPath,
   () => (sidebarOpen.value = false),
 )
+
+const { collapsed } = useSidebarCollapse()
+
+/** A closed sidebar has no room for a group's list: clicking the group opens the sidebar and the group. */
+function onGroupClick(key: string) {
+  if (collapsed.value) {
+    collapsed.value = false
+    openGroups.value.add(key)
+  } else {
+    toggleGroup(key)
+  }
+}
 </script>
 
 <template>
   <div class="min-h-dvh lg:flex" :class="stickyPage && 'h-dvh overflow-hidden'">
-    <!-- Mobile backdrop -->
-    <div
-      v-if="sidebarOpen"
-      class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
-      aria-hidden="true"
-      @click="sidebarOpen = false"
-    />
-
-    <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-100 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
-      :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-    >
-      <div class="px-5 py-5 text-lg font-semibold">{{ t('app.name') }}</div>
-      <nav class="flex-1 space-y-1 overflow-y-auto px-3" :aria-label="t('nav.menu')">
-        <template v-for="entry in NAV" :key="entry.kind === 'link' ? entry.name : entry.key">
-          <RouterLink
-            v-if="entry.kind === 'link'"
-            :to="{ name: entry.name }"
-            class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
-            active-class="!bg-brand-600 !text-white"
-            :class="navName === entry.name && '!bg-brand-600 !text-white'"
+    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed">
+      <template v-for="entry in NAV" :key="entry.kind === 'link' ? entry.name : entry.key">
+        <SidebarLink
+          v-if="entry.kind === 'link'"
+          :to="{ name: entry.name }"
+          :icon="entry.icon"
+          :label="t(`nav.${entry.name}`)"
+          :active="navName === entry.name"
+          :collapsed="collapsed"
+        />
+        <div v-else>
+          <button
+            type="button"
+            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-800 hover:text-white"
+            :class="[
+              groupActive(entry.children) ? 'text-white' : 'text-slate-300',
+              collapsed && 'lg:justify-center',
+              collapsed && groupActive(entry.children) && 'lg:bg-brand-600',
+            ]"
+            :aria-expanded="openGroups.has(entry.key)"
+            :aria-controls="`nav-group-${entry.key}`"
+            :title="collapsed ? t(`nav.${entry.key}`) : undefined"
+            @click="onGroupClick(entry.key)"
           >
-            <BaseIcon :name="entry.icon" class="mr-3 size-5 shrink-0" />
-            {{ t(`nav.${entry.name}`) }}
-          </RouterLink>
-          <div v-else>
-            <button
-              type="button"
-              class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-800 hover:text-white"
-              :class="groupActive(entry.children) ? 'text-white' : 'text-slate-300'"
-              :aria-expanded="openGroups.has(entry.key)"
-              :aria-controls="`nav-group-${entry.key}`"
-              @click="toggleGroup(entry.key)"
+            <BaseIcon
+              :name="entry.icon"
+              class="mr-3 size-5 shrink-0"
+              :class="collapsed && 'lg:mr-0'"
+            />
+            <span class="flex-1 text-left" :class="collapsed && 'lg:sr-only'">
+              {{ t(`nav.${entry.key}`) }}
+            </span>
+            <BaseIcon
+              name="chevron-down"
+              class="size-4 shrink-0 transition-transform"
+              :class="[openGroups.has(entry.key) && 'rotate-180', collapsed && 'lg:hidden']"
+            />
+          </button>
+          <div
+            v-show="openGroups.has(entry.key)"
+            :id="`nav-group-${entry.key}`"
+            class="mt-1 space-y-1"
+            :class="collapsed && 'lg:hidden'"
+          >
+            <RouterLink
+              v-for="child in entry.children"
+              :key="child"
+              :to="{ name: child }"
+              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+              :class="navName === child && '!bg-brand-600 !text-white'"
             >
-              <BaseIcon :name="entry.icon" class="mr-3 size-5 shrink-0" />
-              <span class="flex-1 text-left">{{ t(`nav.${entry.key}`) }}</span>
-              <BaseIcon
-                name="chevron-down"
-                class="size-4 shrink-0 transition-transform"
-                :class="openGroups.has(entry.key) && 'rotate-180'"
-              />
-            </button>
-            <div
-              v-show="openGroups.has(entry.key)"
-              :id="`nav-group-${entry.key}`"
-              class="mt-1 space-y-1"
-            >
-              <RouterLink
-                v-for="child in entry.children"
-                :key="child"
-                :to="{ name: child }"
-                class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
-                active-class="!bg-brand-600 !text-white"
-                :class="navName === child && '!bg-brand-600 !text-white'"
-              >
-                {{ t(`nav.${child}`) }}
-              </RouterLink>
-            </div>
+              {{ t(`nav.${child}`) }}
+            </RouterLink>
           </div>
-        </template>
-      </nav>
-      <div class="border-t-2 border-black p-3">
-        <RouterLink
+        </div>
+      </template>
+      <template #footer>
+        <SidebarLink
           :to="{ name: 'pos' }"
-          class="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 font-medium text-white hover:bg-emerald-700"
-        >
-          {{ t('nav.openPos') }}
-        </RouterLink>
-      </div>
-    </aside>
+          icon="cart"
+          :label="t('nav.openPos')"
+          :collapsed="collapsed"
+          cta
+        />
+      </template>
+    </AppSidebar>
 
     <div
       class="flex min-w-0 flex-1 flex-col"
       :class="stickyPage && 'h-full min-h-0 overflow-hidden'"
     >
-      <header
-        class="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur"
-      >
-        <button
-          type="button"
-          class="grid size-11 place-items-center rounded-lg text-2xl hover:bg-slate-100 lg:hidden"
-          :aria-label="t('nav.menu')"
-          :aria-expanded="sidebarOpen"
-          @click="sidebarOpen = !sidebarOpen"
-        >
-          ☰
-        </button>
-        <div
-          class="flex min-w-0 flex-1 items-center gap-2 truncate text-sm text-slate-500"
-          :aria-label="`${t('roles.ADMIN')} / ${currentView}`"
-        >
-          <span
-            class="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700"
-          >
-            {{ t('roles.ADMIN') }}
-          </span>
-          <span aria-hidden="true">/</span>
-          <span class="truncate font-bold text-slate-800">{{ currentView }}</span>
-        </div>
+      <AppHeader v-model:menu-open="sidebarOpen" :role="t('roles.ADMIN')" :page="currentView">
         <LanguageSwitcher />
         <UserMenu profile-to-settings />
-      </header>
+      </AppHeader>
 
       <main
         class="flex-1 p-4 sm:p-6 lg:p-8"

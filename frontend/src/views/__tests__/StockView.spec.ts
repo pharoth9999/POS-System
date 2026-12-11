@@ -1,0 +1,355 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { i18n } from '@/locales'
+import { stockService } from '@/services/stockService'
+import { supplierService } from '@/services/supplierService'
+import { useToast } from '@/composables/useToast'
+import type { Location, LocationStockSummary, ProductStock } from '@/types'
+import StockView from '@/views/StockView.vue'
+
+const locations: Location[] = [
+  { id: '1', code: 'WH_A', name: 'ឃ្លាំងពូជា', type: 'WAREHOUSE', canSell: false, isActive: true },
+  { id: '2', code: 'WH_B', name: 'ផ្ទះ', type: 'WAREHOUSE', canSell: false, isActive: true },
+  { id: '3', code: 'SHOP_C', name: 'ផ្សារ', type: 'SHOP', canSell: true, isActive: true },
+  {
+    id: '4',
+    code: 'IN_TRANSIT',
+    name: 'In Transit',
+    type: 'TRANSIT',
+    canSell: false,
+    isActive: true,
+  },
+]
+const SUMMARY: LocationStockSummary[] = [
+  { locationId: '1', products: 3, quantity: '6150.500' },
+  { locationId: '2', products: 1, quantity: '1.000' },
+  { locationId: '3', products: 0, quantity: '0.000' },
+  { locationId: '4', products: 0, quantity: '0.000' },
+]
+
+const category = { id: 'c1', nameKm: 'គ្រឿងអេឡិចត្រូនិច', nameEn: 'Electronics' }
+const unit = { id: 'u1', nameKm: 'គ្រឿង', nameEn: 'Item' }
+const product = (id: string, overrides: Partial<ProductStock>) =>
+  ({
+    id,
+    code: `LB-${id}`,
+    nameKm: `ម៉ាស៊ីន ${id}`,
+    nameEn: `Blender ${id}`,
+    category,
+    unit,
+    buyPrice: '49.00',
+    sellPrice: '69.00',
+    isActive: true,
+    imageUrl: null,
+    thumbnailUrl: null,
+    quantity: '10.000',
+    held: '0.000',
+    available: '10.000',
+    stockStatus: 'LOW',
+    updatedAt: '2026-12-09T00:00:00.000Z',
+    lastSupplier: null,
+    ...overrides,
+  }) as ProductStock
+const NEVER_STOCKED = product('3', { nameEn: 'Juicer 3', quantity: '0.000', stockStatus: 'OUT' })
+const PRODUCTS = [
+  product('1', {
+    imageUrl: 'http://img/1.webp',
+    thumbnailUrl: 'http://img/1-thumb.webp',
+    lastSupplier: { id: 's4', code: 'ABV', name: 'Angkor Beverages' },
+  }),
+  product('2', { quantity: '0.000', available: '0.000', stockStatus: 'OUT' }),
+]
+
+vi.mock('@/services/locationService', () => ({
+  locationService: { list: vi.fn<() => Promise<Location[]>>(async () => locations) },
+}))
+vi.mock('@/services/supplierService', () => ({
+  supplierService: { active: vi.fn<typeof supplierService.active>(async () => []) },
+}))
+vi.mock('@/services/stockService', () => ({
+  stockService: {
+    // The table asks for what the location holds; Stock in asks for every active product.
+    allProducts: vi.fn<typeof stockService.allProducts>(async (_id, filters) =>
+      filters?.isActive ? [...PRODUCTS, NEVER_STOCKED] : PRODUCTS,
+    ),
+    allLevels: vi.fn<typeof stockService.allLevels>(async () => []),
+    summary: vi.fn<typeof stockService.summary>(async () => SUMMARY),
+    stockIn: vi.fn<typeof stockService.stockIn>(),
+  },
+}))
+
+async function mountPage(locale: 'en' | 'km' = 'en') {
+  setActivePinia(createPinia())
+  i18n.global.locale.value = locale
+  const wrapper = mount(StockView, { global: { plugins: [i18n], stubs: { teleport: true } } })
+  await flushPromises()
+  return wrapper
+}
+
+const cards = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
+  wrapper.findAll('button[aria-pressed]')
+
+describe('StockView location cards', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows each location by its own name, without the English nicknames', async () => {
+    const wrapper = await mountPage()
+
+    expect(cards(wrapper).map((card) => card.get('h2').text())).toEqual([
+      'ឃ្លាំងពូជា',
+      'ផ្ទះ',
+      'ផ្សារ',
+    ])
+    expect(wrapper.text()).not.toMatch(/Uncle Chea|Home Market/)
+    // The table's count text names the selected location the same way.
+    expect(wrapper.get('[data-testid="stock-count"]').text()).toBe('ឃ្លាំងពូជា • 2 products')
+  })
+
+  it('shows the backend summary: all stock as the blue number, then the products held', async () => {
+    const wrapper = await mountPage()
+    const read = (testId: string) =>
+      cards(wrapper).map((card) => card.get(`[data-testid="${testId}"]`).text())
+
+    // Every unit on hand, grouped; the hidden label is for screen readers.
+    expect(read('location-units')).toEqual([
+      '6,150.5 units in stock',
+      '1 units in stock',
+      '0 units in stock',
+    ])
+    // Products held there, as the backend counts them.
+    expect(read('location-summary')).toEqual(['Products: 3', 'Products: 1', 'Products: 0'])
+    // One request for all the cards, counted by the backend.
+    expect(stockService.summary).toHaveBeenCalledOnce()
+  })
+
+  it('says it in Khmer too', async () => {
+    const wrapper = await mountPage('km')
+    expect(cards(wrapper)[0]!.get('[data-testid="location-summary"]').text()).toBe('ផលិតផល: 3 មុខ')
+    expect(cards(wrapper)[0]!.get('[data-testid="location-units"]').text()).toMatch(/^6,150\.5 /)
+  })
+})
+
+describe('StockView stock in', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('opens as a drawer from the right, like Add user, with Cancel and Save at the bottom', async () => {
+    const wrapper = await mountPage()
+    await wrapper
+      .findAll('header button')
+      .find((b) => b.text() === 'Stock in')!
+      .trigger('click')
+
+    const drawer = wrapper.get('.drawer-panel')
+    expect(drawer.get('h2').text()).toBe('Record stock in')
+    const footer = drawer.get('form > div.sticky')
+    expect(footer.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Save stock in'])
+
+    await footer.get('button').trigger('click')
+    expect(wrapper.find('.drawer-panel').exists()).toBe(false)
+  })
+})
+
+describe('StockView table', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('looks like the products table: photo, name, SKU, unit, prices, stock, status, ⋮', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
+      'Product',
+      'SKU',
+      'Unit',
+      'Supplier',
+      'Cost',
+      'Sell price',
+      'Stock',
+      'Updated',
+      'Status',
+      'Actions',
+    ])
+    const [first, second] = wrapper.findAll('tbody tr')
+    expect(first!.text()).toContain('Blender 1')
+    expect(first!.text()).toContain('Electronics')
+    expect(first!.get('img').attributes('src')).toBe('http://img/1-thumb.webp')
+    expect(second!.text()).toContain('Out of stock')
+  })
+
+  it('keeps each row on one line and scrolls sideways instead of wrapping', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.get('table').classes()).toContain('whitespace-nowrap')
+    expect(wrapper.get('table').element.parentElement!.classList).toContain('overflow-auto')
+  })
+
+  it('shows the last purchase supplier, or a dash, and filters by it', async () => {
+    const wrapper = await mountPage()
+    const [first, second] = wrapper.findAll('tbody tr')
+    expect(first!.text()).toContain('Angkor Beverages')
+    expect(first!.text()).toContain('ABV')
+    expect(second!.get('[title="Never bought from a supplier here"]').text()).toBe('—')
+
+    await wrapper
+      .findAll('button[role="combobox"]')
+      .find((b) => b.text() === 'All suppliers')!
+      .trigger('click')
+    await wrapper.get('[role="option"][data-value="s4"]').trigger('click')
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.get('tbody tr').text()).toContain('Blender 1')
+  })
+
+  it('filters by stock status on the page', async () => {
+    const wrapper = await mountPage()
+    const select = wrapper
+      .findAll('button[role="combobox"]')
+      .find((b) => b.text() === 'All statuses')!
+    await select.trigger('click')
+    await wrapper.get('[role="option"][data-value="OUT"]').trigger('click')
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="stock-count"]').text()).toBe('ឃ្លាំងពូជា • 1 product')
+  })
+
+  it('opens the full image from a thumbnail', async () => {
+    const wrapper = await mountPage()
+    await wrapper.get('button[aria-label="View the image of Blender 1"]').trigger('click')
+    expect(wrapper.get('[data-testid="image-viewer"] img').attributes('src')).toBe(
+      'http://img/1.webp',
+    )
+  })
+
+  it('has no actions column away from WH_A', async () => {
+    const wrapper = await mountPage()
+    await wrapper.findAll('button[aria-pressed]')[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
+  })
+})
+
+describe('StockView stock in products', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('offers every active product, also one the warehouse has never held', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.text()).not.toContain('Juicer 3') // not in the table
+
+    await wrapper
+      .findAll('header button')
+      .find((b) => b.text() === 'Stock in')!
+      .trigger('click')
+    await flushPromises()
+    expect(stockService.allProducts).toHaveBeenLastCalledWith('1', { isActive: true })
+
+    // No product is chosen until the admin picks one, so Save waits.
+    const productSelect = wrapper
+      .get('.drawer-panel')
+      .findAll('button[role="combobox"]')
+      .find((b) => b.text() === 'Select a product')!
+    expect(
+      wrapper
+        .get('.drawer-panel')
+        .findAll('button')
+        .find((b) => b.text() === 'Save stock in')!
+        .attributes('disabled'),
+    ).toBeDefined()
+    await productSelect.trigger('click')
+    expect(wrapper.findAll('[role="option"]').map((o) => o.text())).toContain('Juicer 3 · LB-3')
+  })
+})
+
+describe('StockView purchase updates the product cost', () => {
+  const toast = useToast()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    for (const message of toast.toasts.value) toast.dismiss(message.id)
+    vi.mocked(supplierService.active).mockResolvedValue([
+      { id: 's1', code: 'ABV', name: 'Angkor Beverages', isActive: true, createdAt: '' },
+    ])
+    vi.mocked(stockService.stockIn).mockResolvedValue({
+      locationId: '1',
+      purchaseId: '9',
+      movements: [],
+      costUpdates: [{ productId: '1', before: '49.00', after: '52.00' }],
+    })
+  })
+
+  async function openStockIn() {
+    const wrapper = await mountPage()
+    await wrapper
+      .findAll('header button')
+      .find((b) => b.text() === 'Stock in')!
+      .trigger('click')
+    await flushPromises()
+    // Pick Blender 1 (cost 49.00) on the empty first line.
+    await wrapper
+      .get('.drawer-panel')
+      .findAll('button[role="combobox"]')
+      .find((b) => b.text() === 'Select a product')!
+      .trigger('click')
+    await wrapper.get('[role="option"][data-value="1"]').trigger('click')
+    return wrapper
+  }
+  const costInput = (wrapper: Awaited<ReturnType<typeof mountPage>>) => {
+    const label = wrapper
+      .get('.drawer-panel')
+      .findAll('label')
+      .find((candidate) => candidate.text().includes('Unit cost'))!
+    return wrapper.get(`#${label.attributes('for')}`)
+  }
+
+  it('is ticked by default, sends updateCost: true, and says how many costs changed', async () => {
+    const wrapper = await openStockIn()
+    const box = wrapper.get<HTMLInputElement>('[data-testid="update-cost"]')
+    expect(box.element.checked).toBe(true)
+
+    await costInput(wrapper).setValue('52.00')
+    await wrapper.get('.drawer-panel form').trigger('submit')
+    await flushPromises()
+
+    expect(stockService.stockIn).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PURCHASE', supplierId: 's1', updateCost: true }),
+    )
+    expect(toast.toasts.value.map((m) => m.message)).toContain('Cost updated for 1 product.')
+  })
+
+  it('sends updateCost: false when unticked', async () => {
+    const wrapper = await openStockIn()
+    await wrapper.get('[data-testid="update-cost"]').setValue(false)
+    await wrapper.get('.drawer-panel form').trigger('submit')
+    await flushPromises()
+
+    expect(stockService.stockIn).toHaveBeenCalledWith(
+      expect.objectContaining({ updateCost: false }),
+    )
+  })
+
+  it('warns when the new cost reaches the sell price, but still allows saving', async () => {
+    const wrapper = await openStockIn()
+    expect(wrapper.find('[data-testid="cost-warning"]').exists()).toBe(false)
+
+    await costInput(wrapper).setValue('69.00')
+    expect(wrapper.get('[data-testid="cost-warning"]').text()).toBe(
+      'Cost $69.00 is at or above the sell price $69.00.',
+    )
+    const save = wrapper
+      .get('.drawer-panel')
+      .findAll('button')
+      .find((b) => b.text() === 'Save stock in')!
+    expect(save.attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('[data-testid="update-cost"]').setValue(false)
+    expect(wrapper.find('[data-testid="cost-warning"]').exists()).toBe(false)
+  })
+
+  it('has no tickbox for an adjustment', async () => {
+    const wrapper = await openStockIn()
+    await wrapper
+      .get('.drawer-panel')
+      .findAll('button[role="combobox"]')
+      .find((b) => b.text() === 'Purchase')!
+      .trigger('click')
+    await wrapper.get('[role="option"][data-value="ADJUSTMENT"]').trigger('click')
+    expect(wrapper.find('[data-testid="update-cost"]').exists()).toBe(false)
+  })
+})

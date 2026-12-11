@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
+import { BooleanQuery } from '../../../common/decorators/boolean-query.decorator.js';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
 import { IsId } from '../../../common/validators/is-id.validator.js';
@@ -18,7 +19,7 @@ export class StockQueryDto extends PaginationQueryDto {
   location_id?: string;
 }
 
-/** GET /stock/products?locationId=&stockStatus=&search=&categoryId=&isActive=&page=&limit= */
+/** GET /stock/products?locationId=&stockStatus=&stocked=&supplierId=&search=&categoryId=&isActive=&page=&limit= */
 export class ProductStockQueryDto extends ProductListQueryDto {
   @ApiProperty({
     example: '1',
@@ -35,4 +36,21 @@ export class ProductStockQueryDto extends ProductListQueryDto {
   @Optional()
   @IsEnum(StockStatus)
   stockStatus?: StockStatus;
+
+  @ApiPropertyOptional({
+    description:
+      'true = only products this location holds (it has a stock row for them, even at 0), as GET /stock/summary counts them; false = only those it has never held. Left out = every product.',
+  })
+  @Optional()
+  @BooleanQuery()
+  stocked?: boolean;
+
+  @ApiPropertyOptional({
+    example: '4',
+    description:
+      'Only products whose most recent purchase at this location was from this supplier (see lastSupplier)',
+  })
+  @Optional()
+  @IsId()
+  supplierId?: string;
 }

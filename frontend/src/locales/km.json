@@ -37,27 +37,29 @@
     "catalog": "បញ្ជីទំនិញ",
     "categories": "ប្រភេទទំនិញ",
     "units": "ឯកតា",
+    "suppliers": "អ្នកផ្គត់ផ្គង់",
     "dashboard": "ផ្ទាំងគ្រប់គ្រង",
     "products": "ផលិតផល",
     "stock": "ស្តុក",
     "transfers": "ការផ្ទេរស្តុក",
     "pos": "លក់",
     "members": "សមាជិក",
-    "debts": "បំណុល",
     "reports": "របាយការណ៍",
     "users": "អ្នកប្រើប្រាស់",
     "settings": "ការកំណត់",
     "openPos": "បើកផ្ទាំងលក់",
+    "collapse": "បង្រួមម៉ឺនុយ",
+    "expand": "ពង្រីកម៉ឺនុយ",
     "backOffice": "ផ្នែកគ្រប់គ្រង",
     "menu": "ម៉ឺនុយ"
   },
   "stock": {
     "title": "សារពើភណ្ឌ", "subtitle": "តាមដានចំនួនស្តុកនៅតាមទីតាំងនីមួយៗ។",
-      "location1": "ឃ្លាំង A", "location2": "ឃ្លាំង B", "location3": "ហាង C", "locationUncleChea": "អ៊ុំជា", "locationHomeMarket": "ហូមម៉ាកេត", "locationShop": "ហាង",
-    "search": "ស្វែងរកស្តុក", "searchPlaceholder": "ស្វែងរកឈ្មោះផលិតផល ឬ SKU...", "allCategories": "គ្រប់ប្រភេទ",
+      "location1": "ឃ្លាំង A", "location2": "ឃ្លាំង B", "location3": "ហាង C", "locationProducts": "ផលិតផល: {count} មុខ", "locationUnits": "ឯកតាក្នុងស្តុក",
+    "search": "ស្វែងរកស្តុក", "searchPlaceholder": "ស្វែងរកឈ្មោះផលិតផល ឬ SKU...", "allCategories": "គ្រប់ប្រភេទ", "allSuppliers": "គ្រប់អ្នកផ្គត់ផ្គង់", "noSupplier": "មិនធ្លាប់ទិញពីអ្នកផ្គត់ផ្គង់នៅទីនេះទេ",
     "product": "ផលិតផល", "sku": "SKU", "category": "ប្រភេទ", "buyPrice": "តម្លៃទិញ", "sellPrice": "តម្លៃលក់", "quantity": "ចំនួន", "updated": "កែប្រែចុងក្រោយ", "status": "ស្ថានភាព", "actions": "សកម្មភាព",
     "outOfStock": "អស់ពីស្តុក", "lowStock": "ស្តុកតិច", "inStock": "មានក្នុងស្តុក", "showing": "បង្ហាញ {count} ក្នុងចំណោម {total} ផលិតផល", "lowStockRule": "បង្ហាញស្តុកតិចតាមកម្រិតអប្បបរមារបស់ផលិតផលនីមួយៗ។",
-      "stockIn": "បញ្ចូលស្តុក", "stockOut": "ដកស្តុក", "stockInTitle": "កត់ត្រាការបញ្ចូលស្តុក", "stockOutTitle": "កត់ត្រាការដកស្តុក", "stockType": "ប្រភេទការបញ្ចូល", "purchase": "ទិញចូល", "adjustment": "កែសម្រួល", "productLines": "បញ្ជីផលិតផល", "addLine": "បន្ថែមជួរ", "removeLine": "ដកចេញ", "selectProduct": "ជ្រើសរើសផលិតផល", "unitCost": "ថ្លៃដើមក្នុងមួយឯកតា (ដុល្លារ)", "reason": "មូលហេតុ", "reasonPlaceholder": "ឧ. ទំនិញខូច", "confirmStockIn": "រក្សាទុកការបញ្ចូល", "confirmStockOut": "រក្សាទុកការដក", "stockInSuccess": "បានកត់ត្រាការបញ្ចូលស្តុក។", "stockOutSuccess": "បានកត់ត្រាការដកស្តុក។", "insufficientStock": "ចំនួនដែលស្នើសុំច្រើនជាងស្តុកដែលមាន។", "supplier": "អ្នកផ្គត់ផ្គង់", "selectSupplier": "ជ្រើសរើសអ្នកផ្គត់ផ្គង់", "adjustmentReason": "មូលហេតុនៃការកែសម្រួល", "reasonDamaged": "ខូច", "reasonLost": "បាត់", "reasonOther": "ផ្សេងៗ", "note": "កំណត់ចំណាំ (ស្រេចចិត្ត)", "notePlaceholder": "បន្ថែមព័ត៌មានលម្អិត", "loadError": "មិនអាចទាញយកទិន្នន័យស្តុកបានទេ។", "invalid": "សូមពិនិត្យព័ត៌មានបញ្ចូលស្តុក ហើយព្យាយាមម្ដងទៀត។",
+      "stockIn": "បញ្ចូលស្តុក", "stockOut": "ដកស្តុក", "stockInTitle": "កត់ត្រាការបញ្ចូលស្តុក", "stockOutTitle": "កត់ត្រាការដកស្តុក", "stockType": "ប្រភេទការបញ្ចូល", "purchase": "ទិញចូល", "adjustment": "កែសម្រួល", "productLines": "បញ្ជីផលិតផល", "addLine": "បន្ថែមជួរ", "removeLine": "ដកចេញ", "selectProduct": "ជ្រើសរើសផលិតផល", "unitCost": "ថ្លៃដើម/ឯកតា ($)", "updateCost": "ប្ដូរថ្លៃដើមទំនិញនីមួយៗទៅតម្លៃនេះ", "updateCostHint": "តារាងទំនិញ និងស្តុកនឹងបង្ហាញថ្លៃដើមថ្មី ហើយការប្ដូរត្រូវបានរក្សាទុកក្នុងប្រវត្តិតម្លៃ។ ដោះធីកចេញ ប្រសិនបើជាតម្លៃតែម្ដង។", "costAboveSell": "ថ្លៃដើម {cost} ស្មើ ឬលើសតម្លៃលក់ {sell}។", "costUpdated": "បានប្ដូរថ្លៃដើមទំនិញ {count} មុខ។ | បានប្ដូរថ្លៃដើមទំនិញ {count} មុខ។", "reason": "មូលហេតុ", "reasonPlaceholder": "ឧ. ទំនិញខូច", "confirmStockIn": "រក្សាទុកការបញ្ចូល", "confirmStockOut": "រក្សាទុកការដក", "stockInSuccess": "បានកត់ត្រាការបញ្ចូលស្តុក។", "stockOutSuccess": "បានកត់ត្រាការដកស្តុក។", "insufficientStock": "ចំនួនដែលស្នើសុំច្រើនជាងស្តុកដែលមាន។", "supplier": "អ្នកផ្គត់ផ្គង់", "selectSupplier": "ជ្រើសរើសអ្នកផ្គត់ផ្គង់", "adjustmentReason": "មូលហេតុនៃការកែសម្រួល", "reasonDamaged": "ខូច", "reasonLost": "បាត់", "reasonOther": "ផ្សេងៗ", "note": "កំណត់ចំណាំ (ស្រេចចិត្ត)", "notePlaceholder": "បន្ថែមព័ត៌មានលម្អិត", "loadError": "មិនអាចទាញយកទិន្នន័យស្តុកបានទេ។", "invalid": "សូមពិនិត្យព័ត៌មានបញ្ចូលស្តុក ហើយព្យាយាមម្ដងទៀត។",
     "categories": { "drinks": "ភេសជ្ជៈ", "grocery": "គ្រឿងទេស" },
     "units": { "piece": "ដុំ", "bottle": "ដប" }
   },
@@ -156,6 +158,17 @@
     "label": "ភាសា",
     "km": "ខ្មែរ",
     "en": "English"
+  },
+  "suppliers": {
+    "add": "បន្ថែមអ្នកផ្គត់ផ្គង់",
+    "edit": "កែប្រែអ្នកផ្គត់ផ្គង់",
+    "code": "លេខកូដ",
+    "name": "ឈ្មោះ",
+    "codePlaceholder": "ឧ. ABV",
+    "namePlaceholder": "ឧ. ក្រុមហ៊ុនភេសជ្ជៈអង្គរ",
+    "searchPlaceholder": "ស្វែងរកតាមលេខកូដ ឬឈ្មោះ…",
+    "duplicate": "លេខកូដ ឬឈ្មោះនេះ មានអ្នកផ្គត់ផ្គង់ផ្សេងប្រើរួចហើយ។",
+    "invalid": "សូមបញ្ចូលលេខកូដ (មិនលើស ៥០ តួ) និងឈ្មោះ (មិនលើស ២០០ តួ)។"
   },
   "catalog": {
     "nameKm": "ឈ្មោះជាភាសាខ្មែរ",
@@ -285,12 +298,15 @@
     "browse": "ជ្រើសរើសពីឯកសារ"
   },
   "pos": {
-    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearch": "ស្វែងរកសមាជិក", "walkName": "ឈ្មោះភ្ញៀវ (មិនបាច់បំពេញ)", "walkPhone": "ទូរស័ព្ទ (មិនបាច់បំពេញ)", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopLocation": "Chea Ny / Shop C", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
+    "searchCategories": "ស្វែងរកប្រភេទទំនិញ…",
+    "noMatchingCategories": "រកមិនឃើញប្រភេទទំនិញដែលត្រូវគ្នា។",
+    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "walkNameExample": "ឧ. សុខ ដារ៉ា", "walkPhoneExample": "ឧ. 012 345 678", "walkName": "ឈ្មោះភ្ញៀវ (មិនបាច់បំពេញ)", "walkPhone": "ទូរស័ព្ទ (មិនបាច់បំពេញ)", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
   },
   "common": {
     "loading": "កំពុងផ្ទុក…",
     "noData": "គ្មានទិន្នន័យ",
     "save": "រក្សាទុក",
+    "remove": "ដកចេញ",
     "cancel": "បោះបង់",
     "yes": "បាទ/ចាស",
     "no": "ទេ",
@@ -440,9 +456,7 @@
       "titleSend": "ផ្ញើដោយគ្មានសំណើ",
       "from": "ពី:",
       "to": "ទៅ:",
-      "categories": "ប្រភេទ",
       "searchPlaceholder": "ស្វែងរកផលិតផល…",
-      "all": "ទាំងអស់ ({count})",
       "stock": "ស្តុក: {qty}",
       "outOfStock": "អស់ស្តុក",
       "noProducts": "មិនមានផលិតផលសម្រាប់ផ្ទេរនៅទីនេះទេ។",

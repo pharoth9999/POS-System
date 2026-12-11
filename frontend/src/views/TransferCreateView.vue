@@ -6,8 +6,9 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
-import { useMoney } from '@/composables/useMoney'
+import CategoryPicker, { type CategoryPickerOption } from '@/components/catalog/CategoryPicker.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { categoryService } from '@/services/categoryService'
@@ -36,7 +37,6 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
-const money = useMoney()
 
 interface Line {
   level: StockLevel
@@ -56,7 +56,8 @@ const categories = ref<Category[]>([])
 const levels = ref<StockLevel[]>([])
 const routeIndex = ref(0)
 const search = ref('')
-const categoryId = ref<string | null>(null)
+/** '' = all categories. */
+const categoryId = ref('')
 const lines = ref<Line[]>([])
 const note = ref('')
 const loading = ref(false)
@@ -92,14 +93,22 @@ const visible = computed(() =>
     ? searched.value.filter((level) => level.product.categoryId === categoryId.value)
     : searched.value,
 )
-/** Category chips with counts for the current search; empty categories are hidden. */
-const chips = computed(() => {
+/** Category picker rows with counts for the current search; empty categories are hidden. */
+const categoryOptions = computed<CategoryPickerOption[]>(() => {
   const counts = new Map<string, number>()
   for (const level of searched.value)
     counts.set(level.product.categoryId, (counts.get(level.product.categoryId) ?? 0) + 1)
-  return categories.value
-    .filter((category) => counts.has(category.id))
-    .map((category) => ({ category, count: counts.get(category.id)! }))
+  return [
+    { id: '', label: t('products.allCategories'), count: searched.value.length },
+    ...categories.value
+      .filter((category) => counts.has(category.id))
+      .map((category) => ({
+        id: category.id,
+        label: category.nameKm,
+        searchText: `${category.nameKm} ${category.nameEn ?? ''}`,
+        count: counts.get(category.id)!,
+      })),
+  ]
 })
 
 const lineByProduct = computed(
@@ -161,7 +170,7 @@ onMounted(async () => {
 
 watch(routeIndex, () => {
   lines.value = []
-  categoryId.value = null
+  categoryId.value = ''
   showErrors.value = false
   formError.value = ''
   void loadStock()
@@ -276,59 +285,13 @@ async function send() {
         <span class="text-slate-400">· {{ t('transfers.create.availableHint') }}</span>
       </p>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <label class="relative block min-w-56 flex-1">
-          <span class="sr-only">{{ t('transfers.create.searchPlaceholder') }}</span>
-          <span
-            class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-400"
-            aria-hidden="true"
-          >
-            <BaseIcon name="search" class="size-4" />
-          </span>
-          <input
-            v-model="search"
-            type="search"
-            class="min-h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-            :placeholder="t('transfers.create.searchPlaceholder')"
-          />
-        </label>
-      </div>
-
-      <div
-        class="flex flex-wrap gap-2"
-        role="tablist"
-        :aria-label="t('transfers.create.categories')"
-      >
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="categoryId === null"
-          class="min-h-9 rounded-lg px-4 text-sm"
-          :class="
-            categoryId === null
-              ? 'bg-brand-50 font-semibold text-brand-700'
-              : 'text-slate-600 hover:bg-slate-100'
-          "
-          @click="categoryId = null"
-        >
-          {{ t('transfers.create.all', { count: searched.length }) }}
-        </button>
-        <button
-          v-for="chip in chips"
-          :key="chip.category.id"
-          type="button"
-          role="tab"
-          :aria-selected="categoryId === chip.category.id"
-          class="min-h-9 rounded-lg px-4 text-sm"
-          :class="
-            categoryId === chip.category.id
-              ? 'bg-brand-50 font-semibold text-brand-700'
-              : 'text-slate-600 hover:bg-slate-100'
-          "
-          @click="categoryId = chip.category.id"
-        >
-          {{ chip.category.nameKm }} ({{ chip.count }})
-        </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <BaseSearchInput
+          v-model="search"
+          :label="t('transfers.create.searchPlaceholder')"
+          class="min-w-48 flex-1"
+        />
+        <CategoryPicker v-model="categoryId" :options="categoryOptions" class="ml-auto" />
       </div>
 
       <p v-if="pageError" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -342,11 +305,11 @@ async function send() {
         {{ t('transfers.create.noProducts') }}
       </p>
 
-      <ul v-else class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-4">
+      <ul v-else class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
         <li v-for="level in visible" :key="level.productId">
           <button
             type="button"
-            class="flex h-full w-full flex-col rounded-xl border bg-white p-4 text-left shadow-xs transition hover:border-brand-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+            class="flex h-full w-full flex-col rounded-xl border bg-white p-2.5 text-left shadow-xs transition hover:border-brand-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
             :class="
               lineByProduct.has(level.productId)
                 ? 'border-brand-500 ring-2 ring-brand-100'
@@ -357,30 +320,27 @@ async function send() {
             @click="add(level)"
           >
             <span
-              class="mb-3 grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-slate-50"
+              class="relative mb-2 grid aspect-square place-items-center overflow-hidden rounded-lg bg-slate-50"
             >
               <img
                 v-if="level.product.thumbnailUrl"
                 :src="level.product.thumbnailUrl"
                 alt=""
                 loading="lazy"
-                class="size-full object-contain"
+                class="absolute inset-0 size-full object-contain"
               />
-              <BaseIcon v-else name="stock" class="size-10 text-slate-300" />
+              <BaseIcon v-else name="stock" class="size-8 text-slate-300" />
             </span>
-            <span class="font-semibold leading-relaxed text-slate-900">{{
+            <span class="line-clamp-2 text-sm font-semibold leading-relaxed text-slate-900">{{
               level.product.nameKm
             }}</span>
-            <span class="mt-1 text-sm text-slate-500">
+            <span class="mt-0.5 text-xs text-slate-500">
               {{
                 canAdd(level)
                   ? t('transfers.create.stock', { qty: formatQuantity(level.available) })
                   : t('transfers.create.outOfStock')
               }}
             </span>
-            <span class="mt-2 font-semibold text-emerald-700">{{
-              money.format(level.product.sellPrice)
-            }}</span>
           </button>
         </li>
       </ul>
@@ -450,19 +410,18 @@ async function send() {
           class="flex gap-3 rounded-xl border border-slate-200 p-3"
         >
           <span
-            class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50"
+            class="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50"
           >
             <img
               v-if="line.level.product.thumbnailUrl"
               :src="line.level.product.thumbnailUrl"
               alt=""
-              class="size-full object-contain"
+              class="absolute inset-0 size-full object-contain"
             />
             <BaseIcon v-else name="stock" class="size-7 text-slate-300" />
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate font-semibold text-slate-900">{{ line.level.product.nameKm }}</p>
-            <p class="text-sm text-emerald-700">{{ money.format(line.level.product.sellPrice) }}</p>
             <div class="mt-2 flex items-center gap-2">
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
                 <button

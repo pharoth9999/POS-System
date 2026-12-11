@@ -1,56 +1,75 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import UserMenu from '@/components/auth/UserMenu.vue'
+import type { IconName } from '@/components/base/icons'
+import AppHeader from '@/components/layout/AppHeader.vue'
+import AppSidebar from '@/components/layout/AppSidebar.vue'
+import SidebarLink from '@/components/layout/SidebarLink.vue'
+import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 import { useAuthStore } from '@/stores/authStore'
 
-/** Full-screen cashier shell matching the Figma's dark left navigation rail. */
+/** Full-screen cashier shell: the same sidebar and top bar as the back office (AdminLayout). */
 const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
-const LINKS = [
-  { name: 'pos', label: 'nav.pos' },
-  { name: 'posTransfers', label: 'nav.transfers' },
-  { name: 'posMembers', label: 'nav.members' },
-] as const
+
+const LINKS: ReadonlyArray<{ name: string; label: string; icon: IconName }> = [
+  { name: 'pos', label: 'nav.pos', icon: 'cart' },
+  { name: 'posTransfers', label: 'nav.transfers', icon: 'transfer' },
+  { name: 'posMembers', label: 'nav.members', icon: 'member' },
+]
+
+/** The sidebar item for this page: its own name, or meta.nav (e.g. posTransferNew → posTransfers). */
+const navName = computed(() => route.meta.nav ?? String(route.name ?? ''))
+const currentLink = computed(() => LINKS.find((link) => link.name === navName.value))
+
+const sidebarOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => (sidebarOpen.value = false),
+)
+const { collapsed } = useSidebarCollapse()
 </script>
 
 <template>
   <div class="flex h-dvh overflow-hidden bg-slate-100">
-    <aside class="flex w-40 shrink-0 flex-col bg-slate-900 px-2 py-4 text-white">
-      <p class="mb-7 px-2 text-sm font-bold tracking-wide">{{ t('app.name') }}</p>
-      <nav class="flex flex-col gap-1" :aria-label="t('nav.menu')">
-        <RouterLink
-          v-for="link in LINKS"
-          :key="link.name"
-          :to="{ name: link.name }"
-          class="flex min-h-10 items-center rounded-lg px-3 text-sm text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-          exact-active-class="!bg-brand-600 !font-semibold !text-white"
-        >
-          {{ t(link.label) }}
-        </RouterLink>
-      </nav>
-      <div class="mt-auto border-t border-slate-700 px-2 pt-4">
-        <RouterLink
+    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed">
+      <SidebarLink
+        v-for="link in LINKS"
+        :key="link.name"
+        :to="{ name: link.name }"
+        :icon="link.icon"
+        :label="t(link.label)"
+        :active="navName === link.name"
+        :collapsed="collapsed"
+      />
+      <template #footer>
+        <SidebarLink
           v-if="auth.isAdmin"
           :to="{ name: 'dashboard' }"
-          class="mb-2 flex min-h-10 items-center rounded-lg px-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white"
-        >
-          {{ t('nav.backOffice') }}
-        </RouterLink>
-        <p class="px-2 py-1 text-xs text-slate-400">{{ t('pos.shopCashier') }}</p>
-      </div>
-    </aside>
+          icon="dashboard"
+          :label="t('nav.backOffice')"
+          :collapsed="collapsed"
+          cta
+        />
+        <p class="px-2 text-xs text-slate-400" :class="collapsed && 'lg:hidden'">
+          {{ t('pos.shopCashier') }}
+        </p>
+      </template>
+    </AppSidebar>
     <main class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header class="flex h-11 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5">
-        <span class="text-xs font-medium tracking-wide text-slate-500">{{ t('pos.shopLocation') }}</span>
-        <div class="flex items-center gap-3">
-          <LanguageSwitcher />
-          <UserMenu v-if="auth.isAdmin" class="[&>button]:!min-h-9 [&>button]:!px-2 [&>button]:!text-slate-600" />
-        </div>
-      </header>
+      <AppHeader
+        v-model:menu-open="sidebarOpen"
+        :role="t('roles.CASHIER')"
+        :page="currentLink ? t(currentLink.label) : ''"
+      >
+        <LanguageSwitcher />
+        <UserMenu v-if="auth.isAdmin" />
+      </AppHeader>
       <div class="min-h-0 flex-1" :class="route.meta.padded && 'overflow-y-auto p-4 sm:p-6'">
         <RouterView />
       </div>

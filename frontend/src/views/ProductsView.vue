@@ -559,12 +559,12 @@ async function exportProducts(format: string) {
         <template #cell-nameKm="{ row }">
           <div class="flex items-center gap-3">
             <div
-              class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+              class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
             >
               <button
                 v-if="row.thumbnailUrl"
                 type="button"
-                class="size-full"
+                class="absolute inset-0"
                 :aria-label="t('products.image.view', { name: displayName(row) })"
                 @click="viewing = row"
               >

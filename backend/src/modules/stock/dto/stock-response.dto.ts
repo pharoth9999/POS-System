@@ -31,6 +31,18 @@ export class StockMovementResultDto {
 }
 
 /** Response of POST /stock/in and POST /stock/out. */
+/** A product whose buy price a purchase changed. */
+export class CostUpdateDto {
+  @ApiProperty({ example: '1' })
+  productId: string;
+
+  @ApiProperty({ example: '50.00', description: 'Buy price before (USD)' })
+  before: string;
+
+  @ApiProperty({ example: '60.00', description: 'Buy price now (USD)' })
+  after: string;
+}
+
 export class StockChangeResultDto {
   @ApiProperty({ example: '1' })
   locationId: string;
@@ -48,6 +60,13 @@ export class StockChangeResultDto {
     description: 'One per request line, in product-id order',
   })
   movements: StockMovementResultDto[];
+
+  @ApiProperty({
+    type: [CostUpdateDto],
+    description:
+      'PURCHASE with updateCost (the default): the products whose buy price changed. Empty otherwise.',
+  })
+  costUpdates: CostUpdateDto[];
 }
 
 /** Product inside a GET /stock row: the product with its unit (category isn't loaded). */
@@ -96,30 +115,87 @@ export class ProductUsageDto {
   @ApiProperty({ example: 1, description: 'Transfers that include it' })
   transfers: number;
 
-  @ApiProperty({ example: 40, description: 'Stock movements (ledger rows, adjustments included)' })
+  @ApiProperty({
+    example: 40,
+    description: 'Stock movements (ledger rows, adjustments included)',
+  })
   stockMovements: number;
 
-  @ApiProperty({ example: 1, description: 'Stock balance rows, at any location' })
+  @ApiProperty({
+    example: 1,
+    description: 'Stock balance rows, at any location',
+  })
   stockLevels: number;
+}
+
+/** The supplier of a product's most recent purchase at a location. */
+export class LastSupplierDto {
+  @ApiProperty({ example: '4' })
+  id: string;
+
+  @ApiProperty({ example: 'ABV' })
+  code: string;
+
+  @ApiProperty({ example: 'Angkor Beverages' })
+  name: string;
 }
 
 /** One row of GET /stock/products: a product with its stock at the chosen location. */
 export class ProductStockDto extends ProductResponseDto {
-  @ApiProperty({ example: '48.000', description: 'On hand at the location. 0 when it never had any.' })
+  @ApiProperty({
+    type: () => LastSupplierDto,
+    nullable: true,
+    description:
+      'Who the product was last bought from at this location (newest purchase). null when it never came in by purchase there (adjustments and transfers have no supplier).',
+  })
+  lastSupplier: LastSupplierDto | null;
+
+  @ApiProperty({
+    example: '48.000',
+    description: 'On hand at the location. 0 when it never had any.',
+  })
   quantity: string;
 
-  @ApiProperty({ example: '20.000', description: 'Held for open transfer requests from the location' })
+  @ApiProperty({
+    example: '20.000',
+    description: 'Held for open transfer requests from the location',
+  })
   held: string;
 
   @ApiProperty({ example: '28.000', description: 'quantity − held' })
   available: string;
 
-  @ApiProperty({ enum: StockStatus, example: StockStatus.IN_STOCK, description: 'From quantity and the low-stock threshold' })
+  @ApiProperty({
+    enum: StockStatus,
+    example: StockStatus.IN_STOCK,
+    description: 'From quantity and the low-stock threshold',
+  })
   stockStatus: StockStatus;
 
   @ApiProperty({
     type: () => ProductUsageDto,
-    description: 'What uses the product. DELETE /products/:id works only when every count is 0.',
+    description:
+      'What uses the product. DELETE /products/:id works only when every count is 0.',
   })
   usage: ProductUsageDto;
+}
+
+/** One row of GET /stock/summary: what a location holds, for the stock page's location cards. */
+export class LocationStockSummaryDto {
+  @ApiProperty({ example: '1' })
+  locationId: string;
+
+  @ApiProperty({
+    example: 248,
+    description:
+      'Products with a stock row at this location, including those at 0',
+  })
+  products: number;
+
+  @ApiProperty({
+    example: '6240.000',
+    description:
+      'Every unit on hand there, summed across products (different units of measure add up as plain numbers)',
+  })
+  quantity: string;
 }

@@ -1,6 +1,15 @@
 import type { IsoDateString, MoneyString, PaginationQuery, QuantityString } from './api'
 import type { Location } from './location'
 
+/** backend: modules/stock/dto/stock-response.dto.ts (LocationStockSummaryDto), GET /stock/summary */
+export interface LocationStockSummary {
+  locationId: string
+  /** Products with a stock row there, including those at 0. */
+  products: number
+  /** Every unit on hand there, summed across products. */
+  quantity: QuantityString
+}
+
 /** backend: modules/stock/dto/stock-query.dto.ts */
 export interface StockQuery extends PaginationQuery {
   location_id?: string
@@ -48,6 +57,8 @@ export interface StockInRequest {
   supplierId?: string
   currency?: 'USD' | 'KHR'
   reason?: string
+  /** PURCHASE only (default true): set each product's buy price to its line's unit cost. */
+  updateCost?: boolean
   lines: StockInLineRequest[]
 }
 
@@ -66,6 +77,12 @@ export interface StockOutRequest {
 export interface StockChangeResult {
   locationId: string
   purchaseId: string | null
-  movements: Array<{ id: string; productId: string; qtyChange: QuantityString; balance: QuantityString }>
+  movements: Array<{
+    id: string
+    productId: string
+    qtyChange: QuantityString
+    balance: QuantityString
+  }>
+  /** Products whose buy price this purchase changed (empty for adjustments and stock out). */
+  costUpdates: Array<{ productId: string; before: MoneyString; after: MoneyString }>
 }
-

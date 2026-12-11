@@ -204,6 +204,11 @@ describe('Sales (e2e)', () => {
           receiptNo: sale.receiptNo,
           total: '6.50',
           cashier: 'Sales test cashier',
+          // Each incoming tender is listed as paid; outgoing change is not.
+          payments: [
+            { method: 'CASH', currency: 'USD', amount: '5.00' },
+            { method: 'KHQR', currency: 'KHR', amount: khr },
+          ],
         },
       },
     ]);
