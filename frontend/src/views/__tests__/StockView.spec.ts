@@ -1,12 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
 import { stockService } from '@/services/stockService'
 import { supplierService } from '@/services/supplierService'
 import { useToast } from '@/composables/useToast'
 import type { Location, LocationStockSummary, ProductStock } from '@/types'
+import ProductEditorModal from '@/components/products/ProductEditorModal.vue'
+import { categoryService } from '@/services/categoryService'
+import { unitService } from '@/services/unitService'
 import StockView from '@/views/StockView.vue'
 
 const locations: Location[] = [
@@ -63,8 +66,26 @@ const PRODUCTS = [
 ]
 
 const push = vi.hoisted(() => vi.fn<(to: unknown) => void>())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+/** The current route: 'stock' (back office) or 'posStock' (POS, view only). */
+const route = vi.hoisted(() => ({ name: 'stock' }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 
+vi.mock('@/services/categoryService', () => ({
+  categoryService: {
+    list: vi.fn<typeof categoryService.list>(async () => ({
+      items: [{ ...category, isActive: true }],
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    }) as Awaited<ReturnType<typeof categoryService.list>>),
+  },
+}))
+vi.mock('@/services/unitService', () => ({
+  unitService: {
+    list: vi.fn<typeof unitService.list>(async () => ({
+      items: [{ ...unit, abbreviation: null, isActive: true }],
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    }) as Awaited<ReturnType<typeof unitService.list>>),
+  },
+}))
 vi.mock('@/services/locationService', () => ({
   locationService: { list: vi.fn<() => Promise<Location[]>>(async () => locations) },
 }))
@@ -93,6 +114,39 @@ async function mountPage(locale: 'en' | 'km' = 'en') {
 
 const cards = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
   wrapper.findAll('button[aria-pressed]')
+
+describe('StockView in the POS (view only)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    route.name = 'posStock'
+  })
+  afterEach(() => {
+    route.name = 'stock'
+  })
+
+  it('opens on Shop C without stock in, stock out, history, cost or supplier, and never asks for suppliers', async () => {
+    const wrapper = await mountPage()
+
+    expect(supplierService.active).not.toHaveBeenCalled()
+    // Its own shop first, then the warehouses that supply it.
+    expect(cards(wrapper).map((card) => card.get('h2').text())).toEqual(['ផ្សារ', 'ផ្ទះ', 'ឃ្លាំងពូជា'])
+    expect(cards(wrapper)[0]!.attributes('aria-pressed')).toBe('true')
+    expect(stockService.allProducts).toHaveBeenCalledWith('3')
+    expect(wrapper.text()).not.toContain('Stock in')
+    expect(wrapper.find('[data-testid="stock-history"]').exists()).toBe(false)
+    const headers = wrapper.findAll('thead th').map((th) => th.text())
+    expect(headers).not.toContain('Cost')
+    expect(headers).not.toContain('Supplier')
+    expect(headers).not.toContain('Actions')
+    expect(headers).toContain('Sell price')
+
+    // Warehouse A (the last card here) is view only too.
+    await cards(wrapper)[2]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Stock in')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
+  })
+})
 
 describe('StockView location cards', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -164,6 +218,41 @@ describe('StockView stock in', () => {
     await footer.get('button').trigger('click')
     expect(wrapper.find('.drawer-panel').exists()).toBe(false)
   })
+
+  it('creates a product from the line\'s dropdown and puts it on that line with its cost', async () => {
+    const wrapper = await mountPage()
+    await wrapper.findAll('header button').find((b) => b.text() === 'Stock in')!.trigger('click')
+
+    const productBox = wrapper
+      .findAll('.drawer-panel [role="combobox"]')
+      .find((box) => box.text().includes('Select a product'))!
+    await productBox.trigger('click')
+    const addRow = wrapper.get('[role="option"][data-add]')
+    expect(addRow.text()).toContain('Create product')
+    await addRow.trigger('click')
+    await flushPromises()
+
+    expect(categoryService.list).toHaveBeenCalled()
+    expect(unitService.list).toHaveBeenCalled()
+    const editor = wrapper.getComponent(ProductEditorModal)
+    expect(editor.props('open')).toBe(true)
+    expect(editor.props('product')).toBeNull()
+
+    // The new product: the backend now lists it among the products for stock in.
+    const created = product('9', { nameEn: 'Fan 9', code: 'FN-9', buyPrice: '7.50' })
+    vi.mocked(stockService.allProducts).mockResolvedValueOnce([...PRODUCTS, NEVER_STOCKED, created])
+    editor.vm.$emit('update:open', false)
+    editor.vm.$emit('saved', created, true)
+    await flushPromises()
+
+    expect(stockService.allProducts).toHaveBeenLastCalledWith('1', { isActive: true })
+    const drawer = wrapper.get('.drawer-panel')
+    expect(drawer.findAll('[role="combobox"]').map((box) => box.text())).toContainEqual(
+      expect.stringContaining('Fan 9 · FN-9'),
+    )
+    const costInput = drawer.findAll('input').find((input) => (input.element as HTMLInputElement).value === '7.50')
+    expect(costInput).toBeDefined()
+  })
 })
 
 describe('StockView table', () => {
@@ -189,6 +278,28 @@ describe('StockView table', () => {
     expect(first!.text()).toContain('Electronics')
     expect(first!.get('img').attributes('src')).toBe('http://img/1-thumb.webp')
     expect(second!.text()).toContain('Out of stock')
+  })
+
+  it('shows the Supplier column and filter only at Warehouse A, and drops a supplier filter on leaving it', async () => {
+    const wrapper = await mountPage()
+    const headers = () => wrapper.findAll('thead th').map((th) => th.text())
+    const supplierBox = () =>
+      wrapper.findAll('[role="combobox"]').find((box) => box.text().includes('All suppliers'))
+
+    expect(headers()).toContain('Supplier')
+    await supplierBox()!.trigger('click')
+    await wrapper.get('[role="option"][data-value="s4"]').trigger('click')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+
+    for (const index of [1, 2]) {
+      await cards(wrapper)[index]!.trigger('click')
+      await flushPromises()
+      expect(headers()).not.toContain('Supplier')
+      expect(headers()).toContain('Cost')
+      expect(supplierBox()).toBeUndefined()
+      // The filter picked at Warehouse A no longer hides rows here.
+      expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    }
   })
 
   it('keeps each row on one line and scrolls sideways instead of wrapping', async () => {

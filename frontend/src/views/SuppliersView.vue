@@ -167,7 +167,7 @@ async function confirmStatus() {
 </script>
 
 <template>
-  <section class="space-y-4">
+  <section class="flex min-h-[36rem] flex-col gap-4 h-page">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold text-slate-900">{{ t('nav.suppliers') }}</h1>
       <BaseButton :disabled="saving" @click="openForm()">
@@ -181,7 +181,7 @@ async function confirmStatus() {
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <span class="text-sm text-slate-500" data-testid="supplier-count">
           {{ t('nav.suppliers') }} • {{ t('catalog.count', pager.total.value) }}
@@ -211,7 +211,7 @@ async function confirmStatus() {
         :loading="loading"
         row-key="id"
         flush
-        max-height="max(18rem, calc(100dvh - 21rem))"
+        fill
         :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
         <template #cell-code="{ row }">
@@ -239,7 +239,7 @@ async function confirmStatus() {
       </BaseTable>
 
       <BasePagination
-        class="border-t border-slate-100"
+        class="shrink-0 border-t border-slate-100"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

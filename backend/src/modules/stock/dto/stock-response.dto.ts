@@ -201,7 +201,7 @@ export class LocationStockSummaryDto {
   quantity: string;
 }
 
-/** Who entered a stock-in line. */
+/** Who entered a stock in. */
 export class StockInHistoryUserDto {
   @ApiProperty({ example: '1' })
   id: string;
@@ -210,7 +210,7 @@ export class StockInHistoryUserDto {
   fullName: string;
 }
 
-/** The product on a stock-in line. */
+/** A product in the stock-in history (names and code; the unit only on a line). */
 export class StockInHistoryProductDto {
   @ApiProperty({ example: '12' })
   id: string;
@@ -223,14 +223,18 @@ export class StockInHistoryProductDto {
 
   @ApiProperty({ type: String, nullable: true, example: 'Baby Fan' })
   nameEn: string | null;
-
-  @ApiProperty({ type: () => Unit })
-  unit: Unit;
 }
 
-/** One row of GET /stock/in-history: one product line of a stock in. */
-export class StockInHistoryItemDto {
-  @ApiProperty({ example: '101', description: 'stock_movements.id' })
+/**
+ * One row of GET /stock/in-history: one stock in (a purchase, or one adjustment),
+ * with all its product lines counted and costed.
+ */
+export class StockInHistoryEntryDto {
+  @ApiProperty({
+    example: '101',
+    description:
+      'The id of the entry: its first stock_movements.id. Pass it to GET /stock/in-history/:id.',
+  })
   id: string;
 
   @ApiProperty({ example: '2026-12-11T07:32:00.000Z' })
@@ -241,28 +245,6 @@ export class StockInHistoryItemDto {
 
   @ApiProperty({ example: '1' })
   locationId: string;
-
-  @ApiProperty({ type: () => StockInHistoryProductDto })
-  product: StockInHistoryProductDto;
-
-  @ApiProperty({ example: '10.000', description: 'Units added. 3 decimals.' })
-  quantity: string;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: '8.00',
-    description: 'USD cost per unit recorded on the line',
-  })
-  unitCost: string | null;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: '80.00',
-    description: 'quantity × unitCost in USD, rounded once',
-  })
-  lineTotal: string | null;
 
   @ApiProperty({
     type: String,
@@ -289,4 +271,55 @@ export class StockInHistoryItemDto {
 
   @ApiProperty({ type: () => StockInHistoryUserDto, nullable: true })
   user: StockInHistoryUserDto | null;
+
+  @ApiProperty({ example: 3, description: 'Product lines in this stock in' })
+  lineCount: number;
+
+  @ApiProperty({
+    example: '127900.00',
+    description: 'SUM(quantity × unit cost) in USD, rounded once at the end',
+  })
+  totalCost: string;
+
+  @ApiProperty({
+    type: [StockInHistoryProductDto],
+    description: 'The first 3 products, in line order, for a preview',
+  })
+  products: StockInHistoryProductDto[];
+}
+
+/** The product on a stock-in line, with its unit. */
+export class StockInHistoryLineProductDto extends StockInHistoryProductDto {
+  @ApiProperty({ type: () => Unit })
+  unit: Unit;
+}
+
+/** One product line of a stock in. */
+export class StockInHistoryLineDto {
+  @ApiProperty({ example: '101', description: 'stock_movements.id' })
+  id: string;
+
+  @ApiProperty({ type: () => StockInHistoryLineProductDto })
+  product: StockInHistoryLineProductDto;
+
+  @ApiProperty({ example: '10.000', description: 'Units added. 3 decimals.' })
+  quantity: string;
+
+  @ApiProperty({
+    example: '8.00',
+    description: 'USD cost per unit recorded on the line',
+  })
+  unitCost: string;
+
+  @ApiProperty({
+    example: '80.00',
+    description: 'quantity × unitCost in USD, rounded',
+  })
+  lineTotal: string;
+}
+
+/** GET /stock/in-history/:id: one stock in with every product line. */
+export class StockInHistoryDetailDto extends StockInHistoryEntryDto {
+  @ApiProperty({ type: [StockInHistoryLineDto] })
+  lines: StockInHistoryLineDto[];
 }

@@ -70,6 +70,16 @@ describe('SuppliersView', () => {
     for (const message of toast.toasts.value) toast.dismiss(message.id)
   })
 
+  it('fills the screen like the products table: the card stretches and only the rows scroll', async () => {
+    await open()
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
+    )
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+  })
+
   it('lists suppliers with only code, name, status and actions', async () => {
     await open()
 

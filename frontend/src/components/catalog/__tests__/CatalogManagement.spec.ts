@@ -91,6 +91,16 @@ describe('CatalogManagement', () => {
     vi.useRealTimers()
   })
 
+  it('fills the screen like the products table: the card stretches and only the rows scroll', async () => {
+    await open('units')
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
+    )
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+  })
+
   it('searches categories and creates them through the form', async () => {
     vi.useFakeTimers()
     await open('categories')
@@ -108,6 +118,16 @@ describe('CatalogManagement', () => {
 
     expect(categoryService.create).toHaveBeenCalledWith({ nameKm: 'ភេសជ្ជៈ' })
     expect(toast.toasts.value.at(-1)?.type).toBe('success')
+  })
+
+  it('lists units without an Abbreviation column; the form still has the field', async () => {
+    await open('units')
+    const headers = wrapper.findAll('thead th').map((th) => th.text())
+    expect(headers).not.toContain('Abbreviation')
+    expect(headers).toContain('English name')
+
+    await rowAction('Edit')
+    expect(wrapper.find('input[maxlength="16"]').exists()).toBe(true)
   })
 
   it('edits a legacy unit and requires confirmation for each status change', async () => {
@@ -265,9 +285,8 @@ describe('CatalogManagement', () => {
   it('scrolls the rows inside the card, keeping the header, toolbar and pager in view', async () => {
     await open('categories')
     const scroller = wrapper.get('table').element.parentElement!
-    // At least 18rem, otherwise the screen height minus the page chrome (the browser may drop
-    // the inner calc() when it normalises the value).
-    expect(scroller.style.maxHeight).toMatch(/^max\(18rem, (calc\()?100dvh - 21rem\)?\)$/)
+    // The card fills the page (h-page) and the rows take the rest of it.
+    expect(scroller.className).toContain('flex-1')
     expect(scroller.className).toContain('overflow-auto')
     expect(wrapper.get('thead').classes()).toContain('sticky')
   })

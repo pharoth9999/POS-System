@@ -1,3 +1,5 @@
+import type { Paginated, PaginationQuery } from '@/types'
+
 /** One button in a page list: a page number, or a gap shown as "…". */
 export type PageItem = number | 'gap'
 
@@ -22,4 +24,21 @@ export function pageItems(page: number, totalPages: number, around = 1): PageIte
   if (end < totalPages - 1) items.push('gap')
   if (end < totalPages) items.push(totalPages)
   return items
+}
+
+/**
+ * Every item of a paginated list endpoint: page 1, then the other pages in parallel
+ * (e.g. every category or unit for a form's dropdown).
+ */
+export async function fetchAllPages<T>(
+  list: (query: PaginationQuery) => Promise<Paginated<T>>,
+  limit = 100,
+): Promise<T[]> {
+  const first = await list({ page: 1, limit })
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
+      list({ page: index + 2, limit }),
+    ),
+  )
+  return [first, ...rest].flatMap((page) => page.items)
 }

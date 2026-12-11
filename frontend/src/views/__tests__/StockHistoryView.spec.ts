@@ -5,53 +5,64 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/locales'
 import { stockService } from '@/services/stockService'
 import { supplierService } from '@/services/supplierService'
-import type { StockInHistoryItem } from '@/types'
+import type { StockInHistoryDetail, StockInHistoryEntry } from '@/types'
 import StockHistoryView from '@/views/StockHistoryView.vue'
 
 const unit = { id: 'u1', nameKm: 'គ្រឿង', nameEn: 'Item', abbreviation: 'pcs' }
-const ITEMS: StockInHistoryItem[] = [
-  {
-    id: '20',
-    createdAt: '2026-12-11T07:32:00.000Z',
-    type: 'PURCHASE',
-    locationId: '1',
-    product: { id: '1', code: 'FA-092923', nameKm: 'កង្ហារ', nameEn: 'Baby Fan', unit },
-    quantity: '3.000',
-    unitCost: '2.25',
-    lineTotal: '6.75',
-    purchaseId: '7',
-    supplier: { id: 's4', code: 'ABV', name: 'Angkor Beverages' },
-    reason: null,
-    user: { id: '1', fullName: 'Dara Sok' },
-  },
-  {
-    id: '19',
-    createdAt: '2026-12-10T03:00:00.000Z',
-    type: 'ADJUSTMENT',
-    locationId: '1',
-    product: { id: '2', code: 'GAS-004529', nameKm: 'ចង្ក្រានហ្គាស', nameEn: 'Gas stove', unit },
-    quantity: '4.000',
-    unitCost: '1.50',
-    lineTotal: '6.00',
-    purchaseId: null,
-    supplier: null,
-    reason: 'Opening stock',
-    user: null,
-  },
-]
+const fan = { id: '1', code: 'FA-092923', nameKm: 'កង្ហារ', nameEn: 'Baby Fan' }
+const stove = { id: '2', code: 'GAS-004529', nameKm: 'ចង្ក្រានហ្គាស', nameEn: 'Gas stove' }
+const blender = { id: '3', code: 'LB-53027', nameKm: 'ម៉ាស៊ីនក្រឡុក', nameEn: 'Blender' }
+const juicer = { id: '4', code: 'JU-1', nameKm: 'ម៉ាស៊ីនច្របាច់', nameEn: 'Juicer' }
+
+const PURCHASE: StockInHistoryEntry = {
+  id: '20',
+  createdAt: '2026-12-11T07:32:00.000Z',
+  type: 'PURCHASE',
+  locationId: '1',
+  purchaseId: '7',
+  supplier: { id: 's4', code: 'SUP-005', name: 'China Supplier' },
+  reason: null,
+  user: { id: '1', fullName: 'Administrator' },
+  lineCount: 4,
+  totalCost: '127900.00',
+  products: [fan, stove, blender],
+}
+const ADJUSTMENT: StockInHistoryEntry = {
+  id: '19',
+  createdAt: '2026-12-10T03:00:00.000Z',
+  type: 'ADJUSTMENT',
+  locationId: '1',
+  purchaseId: null,
+  supplier: null,
+  reason: 'Opening stock',
+  user: null,
+  lineCount: 1,
+  totalCost: '6.00',
+  products: [fan],
+}
+const DETAIL: StockInHistoryDetail = {
+  ...PURCHASE,
+  lines: [
+    { id: '20', product: { ...fan, unit }, quantity: '100.000', unitCost: '10.00', lineTotal: '1000.00' },
+    { id: '21', product: { ...stove, unit }, quantity: '1000.000', unitCost: '120.00', lineTotal: '120000.00' },
+    { id: '22', product: { ...blender, unit }, quantity: '100.000', unitCost: '69.00', lineTotal: '6900.00' },
+    { id: '23', product: { ...juicer, unit }, quantity: '0.000', unitCost: '0.00', lineTotal: '0.00' },
+  ],
+}
 
 vi.mock('@/services/stockService', () => ({
   stockService: {
     inHistory: vi.fn<typeof stockService.inHistory>(async () => ({
-      items: ITEMS,
+      items: [PURCHASE, ADJUSTMENT],
       meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
     })),
+    inHistoryEntry: vi.fn<typeof stockService.inHistoryEntry>(async () => DETAIL),
   },
 }))
 vi.mock('@/services/supplierService', () => ({
   supplierService: {
     active: vi.fn<typeof supplierService.active>(async () => [
-      { id: 's4', code: 'ABV', name: 'Angkor Beverages', isActive: true, createdAt: '2026-12-01T00:00:00.000Z' },
+      { id: 's4', code: 'SUP-005', name: 'China Supplier', isActive: true, createdAt: '2026-12-01T00:00:00.000Z' },
     ]),
   },
 }))
@@ -69,40 +80,67 @@ async function mountPage() {
 describe('StockHistoryView', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('lists each stock-in line: product, type, +quantity, cost, supplier or reason, and who', async () => {
+  it('lists one row per stock in: type, supplier or reason, product count with a preview, total and who', async () => {
     const wrapper = await mountPage()
 
     expect(stockService.inHistory).toHaveBeenCalledWith({ page: 1, limit: 20 })
-    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('2 lines')
+    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('2 stock ins')
     const [purchase, adjustment] = wrapper.findAll('tbody tr').map((row) => row.text())
-    expect(purchase).toContain('Baby Fan')
-    expect(purchase).toContain('FA-092923')
     expect(purchase).toContain('Purchase')
-    expect(purchase).toContain('+3')
-    expect(purchase).toContain('$2.25')
-    expect(purchase).toContain('$6.75')
-    expect(purchase).toContain('Angkor Beverages')
-    expect(purchase).toContain('Dara Sok')
+    expect(purchase).toContain('China Supplier')
+    expect(purchase).toContain('4 products')
+    expect(purchase).toContain('Baby Fan, Gas stove, Blender +1 more')
+    expect(purchase).toContain('$127,900.00')
+    expect(purchase).toContain('Administrator')
     expect(adjustment).toContain('Adjustment')
     expect(adjustment).toContain('Opening stock')
+    expect(adjustment).toContain('1 product')
     expect(adjustment).toContain('System')
+  })
+
+  it('opens a stock in as a drawer with every product line and its total', async () => {
+    const wrapper = await mountPage()
+
+    await wrapper.findAll('[data-testid="history-open"]')[0]!.trigger('click')
+    await flushPromises()
+
+    expect(stockService.inHistoryEntry).toHaveBeenCalledWith('20')
+    const drawer = wrapper.get('[data-testid="history-detail"]')
+    const lines = drawer.findAll('tbody tr').map((row) => row.text())
+    expect(lines).toHaveLength(4)
+    expect(lines[0]).toContain('Baby Fan')
+    expect(lines[0]).toContain('+100')
+    expect(lines[0]).toContain('$10.00')
+    expect(lines[0]).toContain('$1,000.00')
+    expect(lines[1]).toContain('Gas stove')
+    expect(lines[3]).toContain('Juicer')
+    expect(drawer.text()).toContain('China Supplier')
+    expect(wrapper.get('[data-testid="history-detail-total"]').text()).toBe('$127,900.00')
+  })
+
+  it('opens it from the product count too', async () => {
+    const wrapper = await mountPage()
+
+    await wrapper.findAll('[data-testid="history-products"]')[1]!.trigger('click')
+    await flushPromises()
+
+    expect(stockService.inHistoryEntry).toHaveBeenCalledWith('19')
+    expect(wrapper.find('[data-testid="history-detail"]').exists()).toBe(true)
   })
 
   it('sends the type and supplier filters to the backend, back on page 1', async () => {
     const wrapper = await mountPage()
 
-    const open = async (label: string, value: string) => {
-      const select = wrapper
-        .findAll('[role="combobox"]')
-        .find((box) => box.attributes('aria-label') === label || box.text().includes(label))!
-      await select.trigger('click')
+    const pick = async (label: string, value: string) => {
+      const box = wrapper.findAll('[role="combobox"]').find((item) => item.text().includes(label))!
+      await box.trigger('click')
       await wrapper.get(`[role="option"][data-value="${value}"]`).trigger('click')
       await flushPromises()
     }
-    await open('All types', 'ADJUSTMENT')
+    await pick('All types', 'ADJUSTMENT')
     expect(stockService.inHistory).toHaveBeenLastCalledWith({ page: 1, limit: 20, type: 'ADJUSTMENT' })
 
-    await open('All suppliers', 's4')
+    await pick('All suppliers', 's4')
     expect(stockService.inHistory).toHaveBeenLastCalledWith({
       page: 1,
       limit: 20,
