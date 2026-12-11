@@ -397,16 +397,15 @@ async function confirmDelete() {
     <BaseModal
       :open="formOpen"
       :title="t(formMode === 'edit' ? 'members.edit' : 'members.add')"
-      size="lg"
-      placement="right"
       @update:open="closeForm"
     >
-      <form class="flex min-h-full flex-col" @submit.prevent="save">
+      <form class="flex flex-col" @submit.prevent="save">
         <p class="mb-6 text-sm text-slate-500">{{ t('members.description') }}</p>
         <div class="space-y-4">
           <BaseInput
             v-model="form.name"
             :label="t('members.name')"
+            :placeholder="t('members.namePlaceholder')"
             :maxlength="150"
             :disabled="saving"
             required
@@ -414,13 +413,14 @@ async function confirmDelete() {
           <BaseInput
             v-model="form.phone"
             :label="t('members.phone')"
+            :placeholder="t('members.phonePlaceholder')"
             :hint="t('members.phoneOptionalHint')"
             :maxlength="30"
             :disabled="saving"
           />
           <p v-if="formError" role="alert" class="text-sm text-red-600">{{ t(formError) }}</p>
         </div>
-        <div class="sticky -bottom-4 -mx-5 -mb-4 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4">
+        <div class="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">
           <BaseButton
             variant="secondary"
             :disabled="saving"
