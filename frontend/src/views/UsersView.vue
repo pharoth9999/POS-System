@@ -413,7 +413,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         <template #cell-role="{ row }">
           <div class="flex w-full justify-center">
             <span
-              class="inline-flex min-h-7 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-black"
+              class="inline-flex min-h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-slate-100 px-3 text-xs font-medium text-slate-700"
             >
               {{ t(`roles.${row.role}`) }}
             </span>

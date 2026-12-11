@@ -90,6 +90,19 @@ describe('UsersView', () => {
     expect(scroller.className).toContain('overflow-auto')
   })
 
+  it('renders roles as status-style pills', async () => {
+    await mountView()
+
+    const roleBadge = wrapper
+      .findAll('tbody tr span')
+      .find((span) => span.text() === i18n.global.t('roles.CASHIER'))
+
+    expect(roleBadge?.classes()).toEqual(
+      expect.arrayContaining(['min-w-24', 'rounded-full', 'bg-slate-100']),
+    )
+    expect(roleBadge?.classes()).not.toContain('border')
+  })
+
   it('sorts users via the toolbar BaseSelect without clickable column headers', async () => {
     await mountView()
 

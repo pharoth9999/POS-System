@@ -16,7 +16,7 @@ Staff (both admins and cashiers) can list, search, view, and register loyalty me
 **Files**
 - `src/modules/members/entities/member.entity.ts`, `entities/member-level.entity.ts`: `members` (with `IDX_members_name_trgm`, `deleted_at`) and `member_levels`. Exports `MEMBER_CODE_SEQUENCE` and `formatMemberCode()`.
 - `src/database/migrations/1796700000000-MembersCodeSeqAndSoftDelete.ts`: adds `deleted_at` and `member_code_seq`.
-- `src/database/seeds/seed.ts`: seeds `member_levels` (`Silver` $10,000, `Gold` $50,000, `Diamond` $100,000) and 3 sample members when `members` is empty.
+- `src/database/seeds/seed.ts`: adds four sample members idempotently and seeds `member_levels` (`Silver` $10,000, `Gold` $50,000, `Diamond` $100,000), including a test debt member with sample purchase and repayment history.
 - `src/modules/members/dto/member.dto.ts`, `dto/member-response.dto.ts`: `CreateMemberDto`, `UpdateMemberDto`, `MemberResponseDto`, `MemberDetailResponseDto`.
 - `src/modules/members/members.service.ts`: CRUD, search, `resolveMemberLevel()`, `getForSale()`, `remove()`, and `recordSale(manager, memberId, saleTotal)`.
 - `src/modules/members/members.controller.ts`: HTTP routes with `@ApiCookieSession()`, `@Roles(Role.ADMIN)` on edits/deletes, and Swagger decorators.
