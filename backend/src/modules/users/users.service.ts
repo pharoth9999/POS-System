@@ -68,6 +68,20 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * The user that automatic changes (e.g. the daily NBC exchange rate) are recorded under:
+   * the oldest active admin. Throws if there is none.
+   */
+  async systemActorId(): Promise<string> {
+    const admin = await this.usersRepo.findOne({
+      where: { role: Role.ADMIN, isActive: true },
+      order: { id: 'ASC' },
+      select: { id: true },
+    });
+    if (!admin) throw new NotFoundException('No active admin to record automatic changes under');
+    return admin.id;
+  }
+
   async update(id: string, dto: UpdateUserDto, actorId: string): Promise<User> {
     const before = await this.findById(id);
     const changes: Partial<User> = {};

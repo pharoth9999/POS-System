@@ -1,8 +1,18 @@
+import type { CurrentExchangeRate, NbcSyncResult } from '@/types'
+
 import { api } from './api'
 
+/** backend: modules/settings/exchange-rates.controller.ts */
 export const exchangeRateService = {
-  async current(): Promise<{ rate: string }> {
-    const { data } = await api.get<{ rate: string }>('/exchange-rates/current')
+  /** The USD→KHR rate sales use now, and where it came from (NBC or typed by an admin). */
+  async current(): Promise<CurrentExchangeRate> {
+    const { data } = await api.get<CurrentExchangeRate>('/exchange-rates/current')
+    return data
+  },
+
+  /** Admin: fetch the National Bank of Cambodia rate now and use it exactly (502 if NBC can't be reached). */
+  async syncNbc(): Promise<NbcSyncResult> {
+    const { data } = await api.post<NbcSyncResult>('/exchange-rates/sync-nbc')
     return data
   },
 }

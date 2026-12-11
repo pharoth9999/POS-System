@@ -30,6 +30,20 @@ export function addQuantity(a: QuantityString, b: QuantityString): QuantityStrin
   return Decimal.max(new Decimal(a).plus(b), 0).toString()
 }
 
+/**
+ * A typed quantity held to `max` (e.g. what a shop has in stock). Returns the quantity to keep and
+ * whether it had to be lowered; null when the text isn't a quantity (keep the old value).
+ */
+export function capQuantity(
+  value: string,
+  max: QuantityString,
+): { quantity: QuantityString; capped: boolean } | null {
+  if (!isQuantity(value, { allowZero: true })) return null
+  const typed = new Decimal(value.trim())
+  if (typed.gt(max)) return { quantity: Decimal.max(new Decimal(max), 0).toString(), capped: true }
+  return { quantity: typed.toString(), capped: false }
+}
+
 /** Sum of quantities, e.g. the units on a transfer. */
 export function sumQuantities(values: QuantityString[]): QuantityString {
   return values.reduce((total, value) => total.plus(value), new Decimal(0)).toString()

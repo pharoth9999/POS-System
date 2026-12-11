@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import BaseButton from '@/components/base/BaseButton.vue'
+import { useToast } from '@/composables/useToast'
+import { toApiError } from '@/services/api'
+import { exchangeRateService } from '@/services/exchangeRateService'
+import { useSettingsStore } from '@/stores/settingsStore'
+import type { CurrentExchangeRate } from '@/types'
+import { formatDate } from '@/utils/formatDate'
+import { formatQuantityGrouped } from '@/utils/quantity'
+
+/**
+ * Settings → Exchange rate: the USD→KHR rate sales use now. It follows the National Bank of
+ * Cambodia exactly and updates itself every working day; "Update now" fetches it at once.
+ */
+const { t } = useI18n()
+const toast = useToast()
+const settings = useSettingsStore()
+
+const current = ref<CurrentExchangeRate | null>(null)
+const loadError = ref('')
+const syncing = ref(false)
+
+const riel = (rate: string) => `${formatQuantityGrouped(rate, settings.intlLocale)} ៛`
+
+async function load() {
+  loadError.value = ''
+  try {
+    current.value = await exchangeRateService.current()
+  } catch (error: unknown) {
+    loadError.value = t(toApiError(error).isNetworkError ? 'errors.network' : 'settings.rate.loadError')
+  }
+}
+
+async function syncNow() {
+  if (syncing.value) return
+  syncing.value = true
+  try {
+    const result = await exchangeRateService.syncNbc()
+    current.value = result.current
+    toast.success(
+      t(result.status === 'saved' ? 'settings.rate.updated' : 'settings.rate.unchanged', {
+        rate: riel(result.current.rate),
+        date: result.nbcDate,
+      }),
+    )
+  } catch (error: unknown) {
+    const { status, isNetworkError } = toApiError(error)
+    toast.error(t(status === 502 ? 'settings.rate.nbcDown' : isNetworkError ? 'errors.network' : 'errors.unexpected'))
+  } finally {
+    syncing.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-testid="exchange-rate">
+    <div class="mb-5 border-b border-slate-100 pb-4">
+      <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.rate.title') }}</h2>
+      <p class="mt-1 text-sm text-slate-500">{{ t('settings.rate.description') }}</p>
+    </div>
+
+    <p v-if="loadError" role="alert" class="text-sm text-red-700">{{ loadError }}</p>
+    <div v-else class="flex flex-wrap items-center justify-between gap-4">
+      <div v-if="current" class="space-y-1">
+        <p class="text-2xl font-bold tabular-nums text-slate-900" data-testid="exchange-rate-value">
+          1 $ = {{ riel(current.rate) }}
+        </p>
+        <p class="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+          <span
+            class="inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium"
+            :class="current.source === 'NBC' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+            data-testid="exchange-rate-source"
+          >
+            {{ t(current.source === 'NBC' ? 'settings.rate.sourceNbc' : 'settings.rate.sourceManual') }}
+          </span>
+          <span>{{ t('settings.rate.since', { date: formatDate(current.effectiveFrom, 'datetime', settings.intlLocale) }) }}</span>
+        </p>
+      </div>
+      <p v-else class="text-sm text-slate-500">{{ t('common.loading') }}</p>
+      <BaseButton variant="secondary" :loading="syncing" data-testid="exchange-rate-sync" @click="syncNow">
+        {{ t('settings.rate.updateNow') }}
+      </BaseButton>
+    </div>
+  </section>
+</template>
