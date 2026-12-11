@@ -28,9 +28,11 @@ import type {
   LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
+  StockInHistoryItemDto,
 } from './dto/stock-response.dto.js';
 import type {
   ProductStockQueryDto,
+  StockInHistoryQueryDto,
   StockQueryDto,
 } from './dto/stock-query.dto.js';
 import { Purchase } from './entities/purchase.entity.js';
@@ -61,6 +63,12 @@ function assertStockEntryLocation(
       `Stock ${change} is only allowed at ${STOCK_ENTRY_LOCATION}, not ${location.code}. Other locations get stock through transfers.`,
     );
 }
+
+/** The ledger type each kind of stock in writes (see stockIn). */
+const STOCK_IN_MOVEMENT: Record<StockInType, MovementType> = {
+  [StockInType.PURCHASE]: MovementType.STOCK_IN,
+  [StockInType.ADJUSTMENT]: MovementType.ADJUSTMENT,
+};
 
 /** One line of a stock change after validation, with the USD cost to record on the movement. */
 interface MovementLine {
@@ -285,6 +293,94 @@ export class StockService {
         usage: usage.get(product.id) ?? { ...NO_USAGE },
         lastSupplier: lastSupplier.get(product.id) ?? null,
       });
+    });
+    return paginate([items, total], query);
+  }
+
+  /**
+   * Stock-in lines, newest first: one row per STOCK_IN (purchase) or ADJUSTMENT movement,
+   * read from the append-only ledger. Purchase lines carry their supplier.
+   */
+  async findStockInHistory(
+    query: StockInHistoryQueryDto,
+  ): Promise<Paginated<StockInHistoryItemDto>> {
+    const types = query.type
+      ? [STOCK_IN_MOVEMENT[query.type]]
+      : Object.values(STOCK_IN_MOVEMENT);
+    const qb = this.dataSource
+      .getRepository(StockMovement)
+      .createQueryBuilder('m')
+      .innerJoinAndSelect('m.product', 'product')
+      .innerJoinAndSelect('product.unit', 'unit')
+      .leftJoin('m.user', 'user')
+      .addSelect(['user.id', 'user.fullName'])
+      .where('m.type IN (:...types)', { types })
+      .orderBy('m.createdAt', 'DESC')
+      .addOrderBy('m.id', 'DESC')
+      .skip(query.skip)
+      .take(query.limit);
+    if (query.locationId)
+      qb.andWhere('m.locationId = :locationId', {
+        locationId: query.locationId,
+      });
+    if (query.supplierId)
+      qb.andWhere(
+        `m.refType = 'purchase' AND m.refId IN (SELECT pu."id" FROM "purchases" pu WHERE pu."supplier_id" = :supplierId)`,
+        { supplierId: query.supplierId },
+      );
+    if (query.search)
+      // ILIKE on names uses the pg_trgm GIN indexes.
+      qb.andWhere(
+        '(product.code ILIKE :search OR product.nameKm ILIKE :search OR product.nameEn ILIKE :search)',
+        { search: `%${query.search.replace(/[\\%_]/g, '\\$&')}%` },
+      );
+    const [movements, total] = await qb.getManyAndCount();
+
+    const purchaseIds = [
+      ...new Set(
+        movements.flatMap((m) =>
+          m.refType === 'purchase' && m.refId ? [m.refId] : [],
+        ),
+      ),
+    ];
+    const suppliers = new Map<string, LastSupplierDto>();
+    if (purchaseIds.length) {
+      const rows = (await this.dataSource.query(
+        `SELECT pu."id"::text AS "purchase_id", s."id"::text AS "id", s."code", s."name"
+         FROM "purchases" pu JOIN "suppliers" s ON s."id" = pu."supplier_id"
+         WHERE pu."id" = ANY($1::bigint[])`,
+        [purchaseIds],
+      )) as Array<LastSupplierDto & { purchase_id: string }>;
+      for (const { purchase_id, ...supplier } of rows)
+        suppliers.set(purchase_id, supplier);
+    }
+
+    const items = movements.map((m): StockInHistoryItemDto => {
+      const isPurchase = m.type === MovementType.STOCK_IN;
+      const purchaseId = isPurchase ? m.refId : null;
+      return {
+        id: m.id,
+        createdAt: m.createdAt,
+        type: isPurchase ? StockInType.PURCHASE : StockInType.ADJUSTMENT,
+        locationId: m.locationId,
+        product: {
+          id: m.product.id,
+          code: m.product.code,
+          nameKm: m.product.nameKm,
+          nameEn: m.product.nameEn,
+          unit: m.product.unit,
+        },
+        quantity: toQuantityString(m.qtyChange),
+        unitCost: m.unitCost,
+        lineTotal:
+          m.unitCost === null
+            ? null
+            : toMoneyString(lineTotal(m.unitCost, m.qtyChange)),
+        purchaseId,
+        supplier: purchaseId ? (suppliers.get(purchaseId) ?? null) : null,
+        reason: isPurchase ? null : m.note,
+        user: m.user ? { id: m.user.id, fullName: m.user.fullName } : null,
+      };
     });
     return paginate([items, total], query);
   }

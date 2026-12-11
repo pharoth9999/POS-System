@@ -6,6 +6,7 @@ import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
 import { IsId } from '../../../common/validators/is-id.validator.js';
 import { ProductListQueryDto } from '../../products/dto/product.dto.js';
 import { StockStatus } from '../stock-status.js';
+import { StockInType } from './stock-in.dto.js';
 
 /** GET /stock?location_id=&search=&page=&limit= */
 export class StockQueryDto extends PaginationQueryDto {
@@ -49,6 +50,30 @@ export class ProductStockQueryDto extends ProductListQueryDto {
     example: '4',
     description:
       'Only products whose most recent purchase at this location was from this supplier (see lastSupplier)',
+  })
+  @Optional()
+  @IsId()
+  supplierId?: string;
+}
+
+/** GET /stock/in-history?locationId=&type=&supplierId=&search=&page=&limit= */
+export class StockInHistoryQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ example: '1', description: 'Only this location' })
+  @Optional()
+  @IsId()
+  locationId?: string;
+
+  @ApiPropertyOptional({
+    enum: StockInType,
+    description: 'PURCHASE = bought from a supplier, ADJUSTMENT = correction or opening stock',
+  })
+  @Optional()
+  @IsEnum(StockInType)
+  type?: StockInType;
+
+  @ApiPropertyOptional({
+    example: '4',
+    description: 'Only lines of purchases from this supplier',
   })
   @Optional()
   @IsId()

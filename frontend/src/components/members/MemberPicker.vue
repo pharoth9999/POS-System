@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative z-20">
+  <div ref="root" class="relative z-10">
     <button
       ref="trigger"
       type="button"

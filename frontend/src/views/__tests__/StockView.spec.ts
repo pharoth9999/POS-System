@@ -62,6 +62,9 @@ const PRODUCTS = [
   product('2', { quantity: '0.000', available: '0.000', stockStatus: 'OUT' }),
 ]
 
+const push = vi.hoisted(() => vi.fn<(to: unknown) => void>())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
 vi.mock('@/services/locationService', () => ({
   locationService: { list: vi.fn<() => Promise<Location[]>>(async () => locations) },
 }))
@@ -105,6 +108,18 @@ describe('StockView location cards', () => {
     expect(wrapper.text()).not.toMatch(/Uncle Chea|Home Market/)
     // The table's count text names the selected location the same way.
     expect(wrapper.get('[data-testid="stock-count"]').text()).toBe('ឃ្លាំងពូជា • 2 products')
+  })
+
+  it('has a History button with the history icon next to Stock in that opens the stock-in history', async () => {
+    const wrapper = await mountPage()
+
+    const history = wrapper.get('[data-testid="stock-history"]')
+    expect(history.text()).toBe('History')
+    expect(history.find('svg').exists()).toBe(true)
+    expect(history.element.nextElementSibling?.textContent).toContain('Stock in')
+
+    await history.trigger('click')
+    expect(push).toHaveBeenCalledWith({ name: 'stockHistory' })
   })
 
   it('shows the backend summary: all stock as the blue number, then the products held', async () => {

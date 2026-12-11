@@ -41,6 +41,7 @@
     "dashboard": "Dashboard",
     "products": "Products",
     "stock": "Stock",
+    "stockHistory": "Stock-in history",
     "transfers": "Transfers",
     "pos": "Sell",
     "members": "Members",
@@ -63,6 +64,12 @@
       "stockIn": "Stock in", "stockOut": "Stock out", "stockInTitle": "Record stock in", "stockOutTitle": "Record stock out", "stockType": "Stock-in type", "purchase": "Purchase", "adjustment": "Adjustment", "productLines": "Product lines", "addLine": "Add line", "removeLine": "Remove", "selectProduct": "Select a product", "unitCost": "Unit cost (USD)", "updateCost": "Update each product's cost to this price", "updateCostHint": "The Products and Stock tables then show the new cost, and the change is kept in the price history. Untick it for a one-off price.", "costAboveSell": "Cost {cost} is at or above the sell price {sell}.", "costUpdated": "Cost updated for {count} product. | Cost updated for {count} products.", "reason": "Reason", "reasonPlaceholder": "e.g. Damaged goods", "confirmStockIn": "Save stock in", "confirmStockOut": "Save stock out", "stockInSuccess": "Stock in recorded.", "stockOutSuccess": "Stock out recorded.", "insufficientStock": "That quantity is higher than available stock.", "supplier": "Supplier", "selectSupplier": "Select a supplier", "adjustmentReason": "Adjustment reason", "reasonDamaged": "Damaged", "reasonLost": "Lost", "reasonOther": "Other", "note": "Note (optional)", "notePlaceholder": "Add details", "loadError": "Could not load stock data.", "invalid": "Check the stock-in details and try again.",
     "categories": { "drinks": "Drinks", "grocery": "Grocery" },
     "units": { "piece": "pcs", "bottle": "btl" }
+  },
+  "stockHistory": {
+    "title": "Stock-in history", "subtitle": "Every purchase and adjustment line added to stock, newest first.", "open": "History", "back": "Back to stock",
+    "count": "{count} line | {count} lines", "search": "Search history", "searchPlaceholder": "Search product name or SKU...", "allTypes": "All types",
+    "date": "Date", "type": "Type", "lineTotal": "Total cost", "source": "Supplier / reason", "by": "Recorded by", "system": "System",
+    "empty": "No stock has been added yet.", "loadError": "Could not load the stock-in history."
   },
   "settings": {
     "lowStockTitle": "Low-stock threshold",
