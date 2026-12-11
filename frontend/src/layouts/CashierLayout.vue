@@ -68,7 +68,7 @@ const { collapsed } = useSidebarCollapse()
         :page="currentLink ? t(currentLink.label) : ''"
       >
         <LanguageSwitcher />
-        <UserMenu v-if="auth.isAdmin" />
+        <UserMenu v-if="auth.user" />
       </AppHeader>
       <div class="min-h-0 flex-1" :class="route.meta.padded && 'overflow-y-auto p-4 sm:p-6'">
         <RouterView />

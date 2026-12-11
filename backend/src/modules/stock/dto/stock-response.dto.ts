@@ -8,6 +8,7 @@ import { Product } from '../../products/entities/product.entity.js';
 import { Unit } from '../../units/entities/unit.entity.js';
 import { StockLevel } from '../entities/stock-level.entity.js';
 import { StockStatus } from '../stock-status.js';
+import { StockInType } from './stock-in.dto.js';
 
 /** One line of a stock in/out response. */
 export class StockMovementResultDto {
@@ -198,4 +199,94 @@ export class LocationStockSummaryDto {
       'Every unit on hand there, summed across products (different units of measure add up as plain numbers)',
   })
   quantity: string;
+}
+
+/** Who entered a stock-in line. */
+export class StockInHistoryUserDto {
+  @ApiProperty({ example: '1' })
+  id: string;
+
+  @ApiProperty({ example: 'Dara Sok' })
+  fullName: string;
+}
+
+/** The product on a stock-in line. */
+export class StockInHistoryProductDto {
+  @ApiProperty({ example: '12' })
+  id: string;
+
+  @ApiProperty({ example: 'FA-092923' })
+  code: string;
+
+  @ApiProperty({ example: 'កង្ហារ' })
+  nameKm: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Baby Fan' })
+  nameEn: string | null;
+
+  @ApiProperty({ type: () => Unit })
+  unit: Unit;
+}
+
+/** One row of GET /stock/in-history: one product line of a stock in. */
+export class StockInHistoryItemDto {
+  @ApiProperty({ example: '101', description: 'stock_movements.id' })
+  id: string;
+
+  @ApiProperty({ example: '2026-12-11T07:32:00.000Z' })
+  createdAt: Date;
+
+  @ApiProperty({ enum: StockInType })
+  type: StockInType;
+
+  @ApiProperty({ example: '1' })
+  locationId: string;
+
+  @ApiProperty({ type: () => StockInHistoryProductDto })
+  product: StockInHistoryProductDto;
+
+  @ApiProperty({ example: '10.000', description: 'Units added. 3 decimals.' })
+  quantity: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '8.00',
+    description: 'USD cost per unit recorded on the line',
+  })
+  unitCost: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '80.00',
+    description: 'quantity × unitCost in USD, rounded once',
+  })
+  lineTotal: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '7',
+    description: 'PURCHASE only',
+  })
+  purchaseId: string | null;
+
+  @ApiProperty({
+    type: () => LastSupplierDto,
+    nullable: true,
+    description: 'PURCHASE only',
+  })
+  supplier: LastSupplierDto | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Opening stock',
+    description: 'ADJUSTMENT only: the reason',
+  })
+  reason: string | null;
+
+  @ApiProperty({ type: () => StockInHistoryUserDto, nullable: true })
+  user: StockInHistoryUserDto | null;
 }

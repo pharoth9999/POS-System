@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 import BaseActionMenu from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -34,6 +35,7 @@ type Dialog = 'stockIn' | 'stockOut' | null
 type StockLocationCard = Location & { image: string }
 
 const { t } = useI18n()
+const router = useRouter()
 const settings = useSettingsStore()
 const toast = useToast()
 const backendLocations = ref<Location[]>([])
@@ -262,7 +264,10 @@ async function saveStockOut() {
   <div class="flex h-full min-h-0 flex-col gap-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div><h1 class="text-2xl font-bold text-slate-900">{{ t('stock.title') }}</h1><p class="mt-1 text-sm text-slate-500">{{ t('stock.subtitle') }}</p></div>
-      <div v-if="canEditStock"><BaseButton @click="beginStockIn"><BaseIcon name="add" class="size-4" />{{ t('stock.stockIn') }}</BaseButton></div>
+      <div class="flex flex-wrap gap-2">
+        <BaseButton variant="secondary" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
+        <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-4" />{{ t('stock.stockIn') }}</BaseButton>
+      </div>
     </header>
 
     <div class="grid gap-3 md:grid-cols-3">

@@ -877,6 +877,83 @@ describe('Stock (e2e)', () => {
     });
   });
 
+  describe('GET /stock/in-history', () => {
+    it('lists purchase and adjustment lines newest first, with supplier, cost and reason, and filters them', async () => {
+      const bought = await createProduct('history-bought');
+      const adjusted = await createProduct('history-adjusted');
+      const { body: supplier } = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-HIST-${run}`, name: `E2E History ${run}` })
+        .expect(201);
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: 'Opening stock',
+          lines: [{ productId: adjusted, quantity: '4' }],
+        })
+        .expect(201);
+      const { body: purchase } = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId: supplier.id,
+          currency: 'USD',
+          updateCost: false,
+          lines: [{ productId: bought, quantity: '3', unitCost: '2.25' }],
+        })
+        .expect(201);
+
+      const history = (params: string) =>
+        asAdmin
+          .get(
+            `/api/stock/in-history?locationId=${warehouseA.id}&search=${encodeURIComponent(`E2E-${run}-history`)}${params}`,
+          )
+          .expect(200);
+
+      const all = (await history('')).body;
+      expect(all.meta.total).toBe(2);
+      expect(all.items).toEqual([
+        expect.objectContaining({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          product: expect.objectContaining({ id: bought, code: `E2E-${run}-history-bought` }),
+          quantity: '3.000',
+          unitCost: '2.25',
+          lineTotal: '6.75',
+          purchaseId: purchase.purchaseId,
+          supplier: { id: supplier.id, code: supplier.code, name: supplier.name },
+          reason: null,
+          user: expect.objectContaining({ fullName: expect.any(String) }),
+        }),
+        expect.objectContaining({
+          type: 'ADJUSTMENT',
+          product: expect.objectContaining({ id: adjusted }),
+          quantity: '4.000',
+          unitCost: '1.50',
+          lineTotal: '6.00',
+          purchaseId: null,
+          supplier: null,
+          reason: 'Opening stock',
+        }),
+      ]);
+      expect(all.items[0].user).not.toHaveProperty('passwordHash');
+
+      const ids = async (params: string) =>
+        ((await history(params)).body.items as Array<{ product: { id: string } }>).map(
+          (row) => row.product.id,
+        );
+      expect(await ids('&type=ADJUSTMENT')).toEqual([adjusted]);
+      expect(await ids('&type=PURCHASE')).toEqual([bought]);
+      expect(await ids(`&supplierId=${supplier.id}`)).toEqual([bought]);
+
+      await asAdmin.get('/api/stock/in-history?type=SALE').expect(400);
+      await asAdmin.get('/api/stock/in-history?supplierId=abc').expect(400);
+    });
+  });
+
   describe('a purchase updates the product cost', () => {
     let supplierId: string;
     const product = async (id: string) =>

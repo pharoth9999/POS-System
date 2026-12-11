@@ -20,11 +20,16 @@ import { Role } from '../../common/enums/role.enum.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { StockInDto } from './dto/stock-in.dto.js';
 import { StockOutDto } from './dto/stock-out.dto.js';
-import { ProductStockQueryDto, StockQueryDto } from './dto/stock-query.dto.js';
+import {
+  ProductStockQueryDto,
+  StockInHistoryQueryDto,
+  StockQueryDto,
+} from './dto/stock-query.dto.js';
 import {
   LocationStockSummaryDto,
   ProductStockDto,
   StockChangeResultDto,
+  StockInHistoryItemDto,
   StockLevelDto,
 } from './dto/stock-response.dto.js';
 import { StockService } from './stock.service.js';
@@ -68,6 +73,19 @@ export class StockController {
   })
   findProducts(@Query() query: ProductStockQueryDto) {
     return this.stockService.findProducts(query);
+  }
+
+  /** Stock-in lines, newest first: ?locationId=&type=&supplierId=&search=&page=&limit= */
+  @Get('in-history')
+  @ApiPaginatedResponse(
+    StockInHistoryItemDto,
+    'One row per product line of a purchase or adjustment, newest first',
+  )
+  @ApiErrorResponses({
+    400: 'Invalid locationId, type, supplierId, page or limit',
+  })
+  findStockInHistory(@Query() query: StockInHistoryQueryDto) {
+    return this.stockService.findStockInHistory(query);
   }
 
   /** Purchase from a supplier, or an adjustment (e.g. opening stock). */

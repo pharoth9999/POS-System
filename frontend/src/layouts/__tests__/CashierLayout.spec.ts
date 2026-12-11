@@ -85,6 +85,15 @@ describe('CashierLayout sidebar', () => {
     expect(admin.text()).toContain('Back office')
   })
 
+  it('gives a cashier the account menu with Log out, like an admin', async () => {
+    const cashier = await mountAt('/pos')
+    expect(cashier.find('header user-menu-stub').exists()).toBe(true)
+    cashier.unmount()
+
+    const admin = await mountAt('/pos', 'ADMIN')
+    expect(admin.find('header user-menu-stub').exists()).toBe(true)
+  })
+
   it('closes to icons only and shares the choice with the back office', async () => {
     const wrapper = await mountAt('/pos')
 

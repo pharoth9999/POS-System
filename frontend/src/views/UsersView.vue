@@ -503,16 +503,10 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         <template v-else-if="dialogMode === 'edit'">
           <BaseInput v-model="form.fullName" :label="t('users.fullName')" autocomplete="name" required />
         </template>
-        <label v-if="dialogMode !== 'reset-password'" class="flex flex-col gap-1.5">
-          <span class="text-sm font-medium text-slate-700">{{ t('users.role') }}</span>
-          <select
-            v-model="form.role"
-            class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-          >
-            <option :value="Role.CASHIER">{{ t('roles.CASHIER') }}</option>
-            <option :value="Role.ADMIN">{{ t('roles.ADMIN') }}</option>
-          </select>
-        </label>
+        <BaseSelect v-if="dialogMode !== 'reset-password'" v-model="form.role" :label="t('users.role')">
+          <option :value="Role.CASHIER">{{ t('roles.CASHIER') }}</option>
+          <option :value="Role.ADMIN">{{ t('roles.ADMIN') }}</option>
+        </BaseSelect>
         <BaseInput
           v-if="dialogMode === 'reset-password'"
           v-model="form.newPassword"
