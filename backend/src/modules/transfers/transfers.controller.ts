@@ -72,7 +72,7 @@ export class TransfersController {
     return this.transfers.findOne(id);
   }
 
-  /** The receiver asks for stock. The quantities are held at the sender. Status REQUESTED. */
+  /** The receiver asks for stock and it ships at once: sender → IN_TRANSIT. Status IN_TRANSIT (no REQUESTED step since 2026-12-11). */
   @Post('requests')
   @ApiCreatedResponse({ type: Transfer })
   @ApiErrorResponses({

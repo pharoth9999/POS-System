@@ -50,11 +50,13 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
   `addQuantity`, `sumQuantities` too.
   Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
+  `utils/listImage.ts` `renderListImage({ title, subtitle, meta, columns, rows, footer })`: a list drawn on a canvas as a PNG blob in the app's font (the transfer details' Save as image); save it with `saveFile()`.
   Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
 - Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend), `stockService.summary()` (per location: products held and units on hand), `stockService.allProducts(locationId)` (every product a location holds, all pages), `stockService.inHistory(query)` (stock ins, one entry per purchase or adjustment, paged) and `inHistoryEntry(id)` (one with its product lines; the Stock → History page),
   `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`,
   `supplierService` (`list`, `active()` = every active supplier, `create`, `update`; a supplier is only `code` + `name`).
 - Products UI: `<ProductEditorModal v-model:open v-model:categories v-model:units :product @saved>` is the whole Add / Edit product drawer (ProductForm, "+ Add category / unit", save then image upload); the parent loads categories and units (`fetchAllPages()` in `utils/pagination.ts`) and reloads on `saved(product, created)`. Used by the Products page and Stock in's "+ Create product". Error keys: `utils/productErrors.ts` (`productErrorKey`, `productImageErrorKey`).
+- Audit entries (user page Activity / Account history): `userService.activity(id, query)`, types in `types/audit.ts` (`AuditEntry`, `AUDIT_AREAS`), helpers in `utils/audit.ts` (`actionTone` + `AUDIT_TONE_CLASS`, `fieldChanges`, `auditSummary`, `auditValue`, `periodStart` = midnight in Phnom Penh, `humanize`). `BaseTable` `row-class` highlights rows.
 - Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
 - `components/catalog/CategoryPicker.vue`: the "ប្រភេទទំនិញ ⌄" button that opens a searchable category list (`v-model` = id, `''` = all; `options` with `id`, `label`, optional `searchText` and `count`; `v-model:open` to pause page shortcuts). Used by the cashier Sell screen and Request stock. Tests open it with `[data-testid="category-picker"]` and click `button[data-value="…"]`.
 - Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
@@ -114,6 +116,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 
 ## Receipts
 - `<ReceiptPrint :receipt format="80mm|a4">` renders the receipt. It's hidden on screen and is the only thing printed.
+- A sale without a member prints "Customer: General" (អតិថិជន: ទូទៅ); the POS doesn't ask a walk-in buyer for a name or phone.
 - `printReceipt('80mm' | 'a4')` from `utils/print.ts` sets the `@page` size and calls `window.print()`.
 - Print rules live in `assets/print.css` (`@media print`). Test both formats in the browser's print preview.
 

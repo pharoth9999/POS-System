@@ -66,8 +66,12 @@ const pager = usePagination({ limit: 10 })
 
 const role = computed<Role>(() => auth.user?.role ?? 'CASHIER')
 const isAdmin = computed(() => role.value === 'ADMIN')
-const STATUSES = Object.values(TransferStatus)
-/** ?status=REQUESTED opens the list filtered, e.g. after a new request. */
+/**
+ * The status filter. No Requested: since 2026-12-11 a request ships at once (In transit).
+ * Older requests still waiting show their Requested badge and Send / Cancel under All.
+ */
+const STATUSES = Object.values(TransferStatus).filter((value) => value !== TransferStatus.REQUESTED)
+/** ?status=IN_TRANSIT opens the list filtered, e.g. after a new request. */
 const status = ref<string>(STATUSES.find((value) => value === route.query.status) ?? '')
 /** '' = every route, else "WH_A>WH_B". */
 const routeFilter = ref('')

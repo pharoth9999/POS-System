@@ -37,8 +37,6 @@ const memberSearchOpen = ref(false)
 const selectedCategory = ref('')
 const categoryPickerOpen = ref(false)
 const selectedMember = ref<Member | null>(null)
-const walkName = ref('')
-const walkPhone = ref('')
 const error = ref('')
 const busy = ref(false)
 const paymentOpen = ref(false)
@@ -132,8 +130,6 @@ async function pay() {
     const body: SaleCreateRequest = {
       locationId: locationId.value,
       ...(selectedMember.value ? { memberId: selectedMember.value.id } : {}),
-      ...(!selectedMember.value && walkName.value.trim() ? { customerName: walkName.value.trim() } : {}),
-      ...(!selectedMember.value && walkPhone.value.trim() ? { customerPhone: walkPhone.value.trim() } : {}),
       lines: cart.lines.map(line => ({ productId: line.productId, quantity: line.quantity })),
       payments: [
         ...(usd.value ? [{ method: 'CASH' as const, currency: 'USD' as const, amount: usd.value }] : []),
@@ -205,7 +201,6 @@ async function pay() {
         <p v-else class="rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-900">{{ selectedMember.name }} · {{ selectedMember.code }}</p>
       </div>
       <header class="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2"><h2 class="text-xl font-bold text-slate-900">{{ t('pos.cart') }}</h2><div class="flex items-center gap-2"><span class="text-xs text-slate-500">{{ t('pos.itemCount', { count: cartItemCount }) }}</span><BaseButton size="sm" variant="danger" @click="cart.clear">{{ t('pos.clear') }} <kbd>F4</kbd></BaseButton></div></header>
-      <div v-if="!selectedMember" class="mb-3 grid grid-cols-2 gap-2"><BaseInput v-model="walkName" :placeholder="t('pos.walkNameExample')" :label="t('pos.walkName')"/><BaseInput v-model="walkPhone" type="tel" :placeholder="t('pos.walkPhoneExample')" :label="t('pos.walkPhone')"/></div>
       <div class="min-h-0 flex-1 space-y-1 overflow-y-auto">
         <article v-for="line in cart.lines" :key="line.productId" class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-100 py-3">
           <div class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ line.name }}<span v-if="skuByProductId.has(line.productId)" class="font-bold"> • {{ skuByProductId.get(line.productId) }}</span></strong><div class="mt-1 text-xs text-slate-500">{{ format(line.unitPrice) }} × {{ line.quantity }} = {{ format(cart.lineTotals[line.productId]!) }}</div></div>

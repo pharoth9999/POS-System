@@ -368,15 +368,20 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         fill
       >
         <template #cell-username="{ row }">
-          <div class="flex min-w-56 items-center justify-start gap-3 text-left">
+          <RouterLink
+            :to="{ name: 'userDetail', params: { id: row.id } }"
+            class="group flex min-h-11 min-w-56 items-center justify-start gap-3 rounded-lg text-left"
+            :aria-label="t('users.openUser', { name: row.fullName })"
+            data-testid="user-link"
+          >
             <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
               <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
             <div class="min-w-0">
-              <p class="truncate font-semibold text-slate-900">{{ row.fullName }}</p>
+              <p class="truncate font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline">{{ row.fullName }}</p>
               <p class="mt-0.5 truncate text-sm text-slate-500">{{ row.username }}</p>
             </div>
-          </div>
+          </RouterLink>
         </template>
         <template #cell-role="{ row }">
           <div class="flex w-full justify-center">

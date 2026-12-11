@@ -152,6 +152,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.users' },
       },
       {
+        path: 'users/:id',
+        name: 'userDetail',
+        component: () => import('@/views/UserDetailView.vue'),
+        meta: { title: 'users.detailTitle', nav: 'users' },
+      },
+      {
         path: 'settings',
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),

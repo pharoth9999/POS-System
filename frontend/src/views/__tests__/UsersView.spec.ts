@@ -61,7 +61,13 @@ describe('UsersView', () => {
     }
 
     wrapper = mount(UsersView, {
-      global: { plugins: [pinia, i18n], stubs: { teleport: true } },
+      global: {
+        plugins: [pinia, i18n],
+        stubs: {
+          teleport: true,
+          RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+        },
+      },
     })
     await flushPromises()
     return wrapper
@@ -88,6 +94,15 @@ describe('UsersView', () => {
     const scroller = wrapper.get('table').element.parentElement!
     expect(scroller.className).toContain('flex-1')
     expect(scroller.className).toContain('overflow-auto')
+  })
+
+  it('links each name to that user\'s detail page', async () => {
+    await mountView()
+    const links = wrapper.findAll('[data-testid="user-link"]')
+    expect(links).toHaveLength(sampleUsers.length)
+    const zoe = links.find((link) => link.text().includes('Zoe Inactive'))!
+    expect(JSON.parse(zoe.attributes('data-to')!)).toEqual({ name: 'userDetail', params: { id: '1' } })
+    expect(zoe.attributes('aria-label')).toBe('Open Zoe Inactive')
   })
 
   it('sorts users via the toolbar BaseSelect without clickable column headers', async () => {

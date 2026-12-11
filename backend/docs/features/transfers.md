@@ -1,6 +1,13 @@
 # Stock transfers (with requests)
 **Date:** 2026-12-04 (design agreed 2026-12-03) · **Author:** POS team (with Claude)
 
+> **Update 2026-12-11: a request ships at once.** `POST /api/transfers/requests` now checks the sender's available stock and moves it
+> sender → `IN_TRANSIT` in the same transaction (`TransfersService.shipNow()`, shared with direct send): status `IN_TRANSIT`, `sent_at` and `sent_by` set
+> (the requester), `qty_requested` = `qty_sent`, audit `TRANSFER_REQUEST`, Telegram event `REQUESTED` (tells the warehouse what to pack). The next step is the
+> receiver's confirmation. New requests never wait as `REQUESTED`, so they hold nothing and can't be sent or cancelled (409).
+> `send` and `cancel` stay for requests made before this change that are still `REQUESTED`; their hold still counts until then.
+> No schema change: every CHECK still holds. Sections below that describe the waiting step apply only to those older requests.
+
 ## What it does
 Stock moves Warehouse A → Warehouse B → Shop C, and nothing arrives without the receiver confirming it.
 - **Request:** Warehouse B asks Warehouse A for stock, or Shop C asks Warehouse B.
@@ -123,7 +130,7 @@ Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
 ## Behind the scenes
 - **Request path:** cookie parser → `JwtAuthGuard` (401) → `RolesGuard` (403 for a cashier on send, direct send, resolve and shortages) → `ValidationPipe` (400) → `ParseIdPipe` → `TransfersController` → `TransfersService`.
   The service runs the route check (400), and the cashier route check (403) for request, cancel and receive.
-- **A request, in SQL** (one transaction):
+- **A request, in SQL** (one transaction; before 2026-12-11; a request now also does the send's moves below):
   ```sql
   SELECT ... FROM locations WHERE id = $1          -- sender, then receiver: exist, active, not IN_TRANSIT
   SELECT ... FROM products WHERE id IN (...)       -- exist and active
