@@ -11,7 +11,7 @@ const { t, te } = useI18n()
 const LEVEL_TONES: Record<string, string> = {
   Silver: 'bg-slate-100 text-slate-700',
   Gold: 'bg-amber-50 text-amber-700',
-  Diamond: 'bg-sky-50 text-sky-700',
+  Diamond: 'bg-[#B9F2FF] text-cyan-700',
 }
 
 const badgeClass = computed(() =>

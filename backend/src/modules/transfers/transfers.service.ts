@@ -120,39 +120,15 @@ export class TransfersService {
   }
 
   /**
-   * The receiver asks the sender for stock. Each quantity must fit the sender's available
-   * stock (on hand − held), and is then held until the transfer is sent or cancelled.
-   * No stock moves.
+   * The receiver asks the sender for stock, and it ships at once (since 2026-12-11 there is no
+   * waiting REQUESTED step): each quantity must fit the sender's available stock, then moves
+   * sender → IN_TRANSIT. qty_requested = qty_sent; the requester is also the sender. Status
+   * IN_TRANSIT, so the receiver confirms what arrived next.
    */
   request(dto: CreateTransferDto, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const { from, to } = await this.route(manager, dto, actor, 'request');
-      await this.checkAvailable(manager, from, dto.lines);
-      const transfer = await manager.save(
-        manager.create(Transfer, {
-          fromLocationId: from.id,
-          toLocationId: to.id,
-          status: TransferStatus.REQUESTED,
-          createdBy: actor.id,
-          sentAt: null,
-          note: dto.note ?? null,
-        }),
-      );
-      await manager.insert(
-        TransferLine,
-        dto.lines.map((line) => ({
-          transferId: transfer.id,
-          productId: line.productId,
-          qtyRequested: line.quantity,
-        })),
-      );
-      return this.finish(
-        manager,
-        transfer.id,
-        actor,
-        'REQUESTED',
-        'TRANSFER_REQUEST',
-      );
+      return this.shipNow(manager, dto, actor, from, to, true);
     });
   }
 
@@ -160,41 +136,14 @@ export class TransfersService {
   sendDirect(dto: CreateTransferDto, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const { from, to } = await this.route(manager, dto, actor, 'send');
-      const products = await this.checkAvailable(manager, from, dto.lines);
-      const transfer = await manager.save(
-        manager.create(Transfer, {
-          fromLocationId: from.id,
-          toLocationId: to.id,
-          status: TransferStatus.IN_TRANSIT,
-          createdBy: actor.id,
-          sentBy: actor.id,
-          sentAt: new Date(),
-          note: dto.note ?? null,
-        }),
-      );
-      const lines = dto.lines.map((line) => ({
-        productId: line.productId,
-        qtySent: line.quantity,
-      }));
-      await manager.insert(
-        TransferLine,
-        lines.map((line) => ({ transferId: transfer.id, ...line })),
-      );
-      await this.moveToTransit(
-        manager,
-        transfer.id,
-        from,
-        lines,
-        products,
-        actor,
-      );
-      return this.finish(manager, transfer.id, actor, 'SENT', 'TRANSFER_SEND');
+      return this.shipNow(manager, dto, actor, from, to, false);
     });
   }
 
   /**
    * Sends a request: exactly the requested quantities move sender → IN_TRANSIT.
-   * Can't fail for lack of stock, because the quantities were held.
+   * Can't fail for lack of stock, because the quantities were held. Only for requests made
+   * before 2026-12-11, which waited as REQUESTED; new requests ship when they are made.
    */
   send(id: string, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
@@ -236,7 +185,10 @@ export class TransfersService {
     });
   }
 
-  /** The requester takes a request back before it's sent. The hold is released; no stock moves. */
+  /**
+   * The requester takes a request back before it's sent. The hold is released; no stock moves.
+   * Only for requests still REQUESTED from before 2026-12-11.
+   */
   cancel(id: string, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const transfer = await this.lock(manager, id, TransferStatus.REQUESTED);
@@ -516,6 +468,61 @@ export class TransfersService {
     });
     if (problems.length) throw new ConflictException(problems);
     return products;
+  }
+
+  /**
+   * Creates an IN_TRANSIT transfer and moves its lines sender → IN_TRANSIT. A request also
+   * records the asked amounts (`qty_requested` = `qty_sent`) and is audited as TRANSFER_REQUEST.
+   */
+  private async shipNow(
+    manager: EntityManager,
+    dto: CreateTransferDto,
+    actor: AuthUser,
+    from: Location,
+    to: Location,
+    requested: boolean,
+  ): Promise<Transfer> {
+    const products = await this.checkAvailable(manager, from, dto.lines);
+    const transfer = await manager.save(
+      manager.create(Transfer, {
+        fromLocationId: from.id,
+        toLocationId: to.id,
+        status: TransferStatus.IN_TRANSIT,
+        createdBy: actor.id,
+        sentBy: actor.id,
+        sentAt: new Date(),
+        note: dto.note ?? null,
+      }),
+    );
+    const lines = dto.lines.map((line) => ({
+      productId: line.productId,
+      qtySent: line.quantity,
+    }));
+    await manager.insert(
+      TransferLine,
+      lines.map((line) => ({
+        transferId: transfer.id,
+        ...line,
+        ...(requested ? { qtyRequested: line.qtySent } : {}),
+      })),
+    );
+    await this.moveToTransit(
+      manager,
+      transfer.id,
+      from,
+      lines,
+      products,
+      actor,
+    );
+    return requested
+      ? this.finish(
+          manager,
+          transfer.id,
+          actor,
+          'REQUESTED',
+          'TRANSFER_REQUEST',
+        )
+      : this.finish(manager, transfer.id, actor, 'SENT', 'TRANSFER_SEND');
   }
 
   /** TRANSFER_OUT at the sender, TRANSFER_IN at IN_TRANSIT, per line in product order. */

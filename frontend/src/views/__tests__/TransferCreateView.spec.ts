@@ -162,7 +162,7 @@ describe('TransferCreateView', () => {
     expect(wrapper.text()).toContain('Total: 1 items • 3 units')
   })
 
-  it('blocks more than available, then sends the request and returns to open requests', async () => {
+  it('blocks more than available, then sends the request and returns to In transit (a request ships at once)', async () => {
     vi.mocked(transferService.request).mockResolvedValue({} as never)
     const { wrapper, router } = await mountPage()
     await card(wrapper, 'Hanuman').trigger('click')
@@ -187,6 +187,8 @@ describe('TransferCreateView', () => {
     expect(dialog.text()).toContain('Send this request?')
     expect(dialog.text()).toContain('Warehouse A → Warehouse B')
     expect(dialog.text()).toContain('Hanuman')
+    // Name and code on one line: "name • code".
+    expect(dialog.get('[data-testid="confirm-line-name"]').text()).toMatch(/^\S.* • \S+$/)
     expect(dialog.text()).toContain('× 20')
     expect(dialog.text()).toContain('For the weekend')
     expect(transferService.request).not.toHaveBeenCalled()
@@ -211,7 +213,7 @@ describe('TransferCreateView', () => {
       note: 'For the weekend',
       lines: [{ productId: '11', quantity: '20' }],
     })
-    expect(router.currentRoute.value.fullPath).toBe('/transfers?status=REQUESTED')
+    expect(router.currentRoute.value.fullPath).toBe('/transfers?status=IN_TRANSIT')
   })
 
   it('gives the cashier only Warehouse B → Shop C, and never direct send', async () => {

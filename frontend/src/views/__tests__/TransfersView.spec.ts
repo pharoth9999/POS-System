@@ -182,12 +182,20 @@ describe('TransfersView', () => {
   })
 
   it('opens filtered from ?status=, as after a new request', async () => {
-    await mountPage('ADMIN', '/transfers?status=REQUESTED')
+    await mountPage('ADMIN', '/transfers?status=IN_TRANSIT')
     expect(transferService.list).toHaveBeenLastCalledWith({
       page: 1,
       limit: 10,
-      status: 'REQUESTED',
+      status: 'IN_TRANSIT',
     })
+  })
+
+  it('has no Requested filter: a request ships at once (older waiting ones show under All)', async () => {
+    const wrapper = await mountPage('ADMIN', '/transfers?status=REQUESTED')
+    expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10 })
+    for (const box of wrapper.findAll('[role="combobox"]')) await box.trigger('click')
+    expect(wrapper.find('[role="option"][data-value="REQUESTED"]').exists()).toBe(false)
+    expect(wrapper.find('[role="option"][data-value="IN_TRANSIT"]').exists()).toBe(true)
   })
 
   it('opens the details from › with the actions this user may take', async () => {

@@ -310,7 +310,7 @@
   "pos": {
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
-    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "walkNameExample": "e.g. Dara Sok", "walkPhoneExample": "e.g. 012 345 678", "walkName": "Walk-in name (optional)", "walkPhone": "Phone (optional)", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",
@@ -349,6 +349,8 @@
     "date": "Date",
     "cashier": "Cashier",
     "member": "Member",
+    "customer": "Customer",
+    "general": "General",
     "item": "Item",
     "qty": "Qty",
     "price": "Price",
@@ -360,7 +362,7 @@
     "thanks": "Thank you!"
   },
   "transfers": {
-    "description": "Request stock from the warehouse before it moves, send it, and confirm what arrived.",
+    "description": "Request stock from the warehouse, then confirm what arrived.",
     "requestStock": "Request stock",
     "sendDirect": "Send without request",
     "columns": {
@@ -430,7 +432,12 @@
       "createdBy": "Created by {name}",
       "sentBy": "Sent by {name}",
       "receivedBy": "Received by {name}",
-      "cancelledBy": "Cancelled by {name}"
+      "cancelledBy": "Cancelled by {name}",
+      "no": "No.",
+      "code": "Code",
+      "quantity": "Quantity",
+      "exportPng": "Save as image",
+      "exportError": "Could not create the image."
     },
     "confirm": {
       "sendTitle": "Send this request?",
@@ -444,7 +451,7 @@
       "back": "Back"
     },
     "toast": {
-      "requested": "Request sent. The stock is held for you.",
+      "requested": "Request sent. The stock is on its way.",
       "sent": "Transfer sent.",
       "cancelled": "Request cancelled.",
       "received": "Receipt confirmed.",
@@ -492,7 +499,7 @@
       "availableHint": "stock shown is what can still be transferred",
       "confirmRequestTitle": "Send this request?",
       "confirmSendTitle": "Send this stock now?",
-      "confirmRequestBody": "These amounts will be held at {from} until they are sent or you cancel the request.",
+      "confirmRequestBody": "The stock leaves {from} now and stays in transit until {to} confirms what arrived.",
       "confirmSendBody": "The stock leaves {from} now and stays in transit until {to} confirms what arrived."
     },
     "list": {
@@ -568,6 +575,20 @@
     "paymentMethod": "Method",
     "paymentAmount": "Amount",
     "paymentUsd": "USD equivalent",
-    "paymentNote": "Note"
+    "paymentNote": "Note",
+    "infoTitle": "Member info",
+    "salesTab": "Purchases ({count})",
+    "debtsTab": "Debt payments ({count})",
+    "salesCount": "{count} purchase | {count} purchases",
+    "debtsCount": "{count} payment | {count} payments",
+    "historyTabsLabel": "Member history",
+    "searchSalesPlaceholder": "Search by receipt #…",
+    "searchDebtsPlaceholder": "Search by method or note…",
+    "emptyHistoryFiltered": "No records match your search.",
+    "saleStatuses": {
+      "PAID": "Paid",
+      "CREDIT": "Credit",
+      "VOIDED": "Voided"
+    }
   }
 }

@@ -17,11 +17,6 @@ export const userService = {
     return data
   },
 
-  async get(id: string): Promise<User> {
-    const { data } = await api.get<User>(`/users/${id}`)
-    return data
-  },
-
   async create(body: CreateUserRequest): Promise<User> {
     const { data } = await api.post<User>('/users', body)
     return data

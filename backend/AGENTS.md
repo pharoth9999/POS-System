@@ -59,6 +59,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
   Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
   Stock-in history is `StockService.findStockInHistory()` (one entry per purchase or adjustment, `GET /stock/in-history`) and `findStockInEntry(id)` (its lines, `GET /stock/in-history/:id`); entries are ledger rows grouped by `STOCK_IN_GROUP`. Read it from there, not `purchase_lines`.
+- Reading the audit log: `AuditService.findForUser(userId, query)` (`GET /users/:id/activity`; adds actor and a looked-up `target` name per entity via `TARGET_SQL`). `AUDIT_AREAS` and `withoutSecrets()` in `audit/audit-areas.ts`: put a newly audited entity in an area, and never return before/after without `withoutSecrets()`.
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
   Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
 - Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
@@ -117,10 +118,10 @@ the module's own folder and other modules' exported services. Use what exists. I
 - **Stock:** tracked per product per location. Every change is written to stock history.
   Stock in (purchase, adjustment) and stock out (write-off) only at `WH_A`. WH_B and SHOP_C get stock through transfers and lose it through sales.
 - **Transfers:** only WH_A → WH_B and WH_B → SHOP_C, through the virtual `IN_TRANSIT` location. Full spec: `docs/features/transfers.md`.
-  - The receiver usually **requests** first (`REQUESTED`). The requested amount is **held** at the sender:
-    available = on hand − open requests. Requests, direct sends and stock out may only use available stock.
-  - The sender can't reject a request and sends **exactly** the requested amount (`IN_TRANSIT`). Direct sends without a request are allowed.
-  - The requester can cancel before sending (`CANCELLED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
+  - **A request ships at once** (since 2026-12-11): it goes straight to `IN_TRANSIT`, the stock leaves the sender, and `qty_requested` = `qty_sent`.
+    There is no waiting `REQUESTED` step, no Send and no Cancel for new requests. Direct sends without a request are allowed too.
+  - Requests, direct sends and stock out may only use **available** stock (on hand − held). Only requests still `REQUESTED` from before 2026-12-11 hold stock;
+    `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
   - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.

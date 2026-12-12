@@ -61,7 +61,13 @@ describe('UsersView', () => {
     }
 
     wrapper = mount(UsersView, {
-      global: { plugins: [pinia, i18n], stubs: { teleport: true } },
+      global: {
+        plugins: [pinia, i18n],
+        stubs: {
+          teleport: true,
+          RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+        },
+      },
     })
     await flushPromises()
     return wrapper

@@ -1,8 +1,13 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
+import {
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from '../../common/decorators/api-docs.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { AuditEntryDto, UserActivityQueryDto } from '../audit/dto/user-activity.dto.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto.js';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
@@ -26,6 +31,14 @@ export class UsersController {
   @Get()
   findAll(@Query() query: PaginationQueryDto) {
     return this.usersService.findAll(query);
+  }
+
+  /** What the user did (direction=by, the default) or what was done to their account (on), newest first. */
+  @Get(':id/activity')
+  @ApiPaginatedResponse(AuditEntryDto, 'Newest first. target is looked up now and may differ from the time of the entry.')
+  @ApiErrorResponses({ 400: 'Invalid id, direction, area, from, page or limit', 404: 'No such user' })
+  activity(@Param('id', ParseIdPipe) id: string, @Query() query: UserActivityQueryDto) {
+    return this.usersService.activity(id, query);
   }
 
   @Get(':id')

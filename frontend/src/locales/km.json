@@ -309,7 +309,7 @@
   "pos": {
     "searchCategories": "ស្វែងរកប្រភេទទំនិញ…",
     "noMatchingCategories": "រកមិនឃើញប្រភេទទំនិញដែលត្រូវគ្នា។",
-    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "walkNameExample": "ឧ. សុខ ដារ៉ា", "walkPhoneExample": "ឧ. 012 345 678", "walkName": "ឈ្មោះភ្ញៀវ (មិនបាច់បំពេញ)", "walkPhone": "ទូរស័ព្ទ (មិនបាច់បំពេញ)", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
+    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
   },
   "common": {
     "loading": "កំពុងផ្ទុក…",
@@ -348,6 +348,8 @@
     "date": "កាលបរិច្ឆេទ",
     "cashier": "អ្នកគិតលុយ",
     "member": "សមាជិក",
+    "customer": "អតិថិជន",
+    "general": "ទូទៅ",
     "item": "មុខទំនិញ",
     "qty": "ចំនួន",
     "price": "តម្លៃ",
@@ -359,7 +361,7 @@
     "thanks": "សូមអរគុណ!"
   },
   "transfers": {
-    "description": "ស្នើសុំស្តុកពីឃ្លាំងមុនពេលផ្ទេរ ផ្ញើវា ហើយបញ្ជាក់អ្វីដែលបានមកដល់។",
+    "description": "ស្នើសុំស្តុកពីឃ្លាំង ហើយបញ្ជាក់អ្វីដែលបានមកដល់។",
     "requestStock": "ស្នើសុំស្តុក",
     "sendDirect": "ផ្ញើដោយគ្មានសំណើ",
     "columns": {
@@ -429,7 +431,12 @@
       "createdBy": "បង្កើតដោយ {name}",
       "sentBy": "ផ្ញើដោយ {name}",
       "receivedBy": "ទទួលដោយ {name}",
-      "cancelledBy": "បោះបង់ដោយ {name}"
+      "cancelledBy": "បោះបង់ដោយ {name}",
+      "no": "ល.រ",
+      "code": "លេខកូដ",
+      "quantity": "ចំនួន",
+      "exportPng": "រក្សាទុកជារូបភាព",
+      "exportError": "មិនអាចបង្កើតរូបភាពបានទេ។"
     },
     "confirm": {
       "sendTitle": "ផ្ញើសំណើនេះ?",
@@ -443,7 +450,7 @@
       "back": "ត្រឡប់ក្រោយ"
     },
     "toast": {
-      "requested": "បានផ្ញើសំណើ។ ស្តុកត្រូវបានរក្សាទុកសម្រាប់អ្នក។",
+      "requested": "បានផ្ញើសំណើ។ ស្តុកកំពុងដឹកជញ្ជូនមក។",
       "sent": "បានផ្ញើការផ្ទេរ។",
       "cancelled": "បានបោះបង់សំណើ។",
       "received": "បានបញ្ជាក់ការទទួល។",
@@ -491,7 +498,7 @@
       "availableHint": "ស្តុកបង្ហាញគឺចំនួនដែលអាចផ្ទេរបាន",
       "confirmRequestTitle": "បញ្ជូនការស្នើសុំនេះ?",
       "confirmSendTitle": "ផ្ញើស្តុកនេះឥឡូវនេះ?",
-      "confirmRequestBody": "បរិមាណទាំងនេះនឹងត្រូវរក្សាទុកនៅ {from} រហូតដល់ពេលផ្ញើ ឬអ្នកបោះបង់សំណើ។",
+      "confirmRequestBody": "ស្តុកចេញពី {from} ភ្លាមៗ ហើយស្ថិតក្នុងការដឹកជញ្ជូន រហូតដល់ {to} បញ្ជាក់អ្វីដែលបានមកដល់។",
       "confirmSendBody": "ស្តុកចេញពី {from} ឥឡូវនេះ ហើយកំពុងដឹកជញ្ជូនរហូតដល់ {to} បញ្ជាក់ការទទួល។"
     },
     "list": {
@@ -567,6 +574,20 @@
     "paymentMethod": "វិធីបង់",
     "paymentAmount": "ចំនួនទឹកប្រាក់",
     "paymentUsd": "គិតជា USD",
-    "paymentNote": "កំណត់ចំណាំ"
+    "paymentNote": "កំណត់ចំណាំ",
+    "infoTitle": "ព័ត៌មានសមាជិក",
+    "salesTab": "ប្រវត្តិការទិញ ({count})",
+    "debtsTab": "ប្រវត្តិការសងប្រាក់ ({count})",
+    "salesCount": "{count} ការទិញ | {count} ការទិញ",
+    "debtsCount": "{count} ការសងប្រាក់ | {count} ការសងប្រាក់",
+    "historyTabsLabel": "ប្រវត្តិសមាជិក",
+    "searchSalesPlaceholder": "ស្វែងរកលេខវិក្កយបត្រ…",
+    "searchDebtsPlaceholder": "ស្វែងរកតាមវិធីបង់ ឬកំណត់ចំណាំ…",
+    "emptyHistoryFiltered": "គ្មានទិន្នន័យត្រូវនឹងការស្វែងរកទេ។",
+    "saleStatuses": {
+      "PAID": "បានទូទាត់",
+      "CREDIT": "ជំពាក់",
+      "VOIDED": "បានលុបចោល"
+    }
   }
 }
