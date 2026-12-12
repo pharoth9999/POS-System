@@ -2,11 +2,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import CategoryPicker from '@/components/catalog/CategoryPicker.vue'
 import MemberPicker from '@/components/members/MemberPicker.vue'
+import PaymentModal from '@/components/pos/PaymentModal.vue'
 import ReceiptPrint from '@/components/receipt/ReceiptPrint.vue'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
@@ -17,11 +17,10 @@ import { locationService } from '@/services/locationService'
 import { exchangeRateService } from '@/services/exchangeRateService'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
-import type { Category, Member, PaperFormat, Product, Receipt, SaleCreateRequest } from '@/types'
+import type { Category, Member, PaperFormat, Product, Receipt, SaleCreateRequest, SaleTender } from '@/types'
 import { toApiError } from '@/services/api'
 import { printReceipt } from '@/utils/print'
-import { paymentPreview } from '@/utils/paymentMath'
-import { formatQuantity } from '@/utils/quantity'
+import { addQuantity, capQuantity, formatQuantity, quantityLessThan } from '@/utils/quantity'
 
 const { t, locale } = useI18n()
 const { format } = useMoney()
@@ -40,14 +39,10 @@ const selectedMember = ref<Member | null>(null)
 const error = ref('')
 const busy = ref(false)
 const paymentOpen = ref(false)
-const usd = ref('')
-const khr = ref('')
-const credit = ref(false)
 const receipt = ref<Receipt | null>(null)
 const receiptOpen = computed({ get: () => !!receipt.value, set: (open: boolean) => { if (!open) receipt.value = null } })
 const paper = ref<PaperFormat>('80mm')
 const exchangeRate = ref('4100')
-const preview = computed(() => paymentPreview(cart.total, usd.value, khr.value, exchangeRate.value))
 const skuByProductId = computed(() => new Map(products.value.map(product => [product.id, product.code])))
 const cartItemCount = computed(() => cart.lines.reduce((count, line) => count + Number(line.quantity), 0))
 const matchesProduct = (product: Product, query: string) =>
@@ -83,12 +78,32 @@ async function loadProducts() {
     const catalog = await stockService.allProducts(shop.id)
     products.value = catalog
     available.value = Object.fromEntries(catalog.map(product => [product.id, product.available]))
+    // The cart outlives the page (Pinia): lower any line that is now above the shop's stock.
+    const lowered = cart.lines.flatMap(line => {
+      const next = capQuantity(line.quantity, available.value[line.productId] ?? '0')
+      return next?.capped ? [{ productId: line.productId, quantity: next.quantity }] : []
+    })
+    for (const line of lowered) cart.setQuantity(line.productId, line.quantity)
+    if (lowered.length > 0) toast.error(t('pos.cartLowered'))
   } catch (e) { error.value = errorText(e) }
 }
 async function loadRate() {
   try { exchangeRate.value = (await exchangeRateService.current()).rate }
   catch (e) { error.value = errorText(e) }
 }
+/** Sets a cart line's quantity, never above what the shop has in stock. */
+function setLineQuantity(productId: string, value: string, input?: HTMLInputElement) {
+  const line = cart.lines.find(l => l.productId === productId)
+  const max = available.value[productId] ?? '0'
+  const next = capQuantity(value, max)
+  if (!next) { if (input && line) input.value = line.quantity; return }
+  if (next.capped) toast.error(t('pos.onlyAvailable', { count: formatQuantity(max) }))
+  cart.setQuantity(productId, next.quantity)
+  // The store may keep the same value (e.g. 1000 → 5 when it was already 5): show it again.
+  if (input) input.value = cart.lines.find(l => l.productId === productId)?.quantity ?? ''
+}
+const canIncrease = (productId: string, quantity: string) => quantityLessThan(quantity, available.value[productId] ?? '0')
+
 function add(p: Product, event?: MouseEvent) {
   const remaining = Number(available.value[p.id] ?? '0')
   const inCart = Number(cart.lines.find(line => line.productId === p.id)?.quantity ?? '0')
@@ -122,20 +137,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keydown)
 })
-async function pay() {
+/** Checks out with the tender from the payment dialog; anything not paid goes on the member's debt. */
+async function pay(payments: SaleTender[]) {
   if (busy.value || cart.isEmpty) return
-  if (credit.value && !selectedMember.value) { toast.error(t('pos.creditMemberRequired')); return }
   busy.value = true
   try {
     const body: SaleCreateRequest = {
       locationId: locationId.value,
       ...(selectedMember.value ? { memberId: selectedMember.value.id } : {}),
       lines: cart.lines.map(line => ({ productId: line.productId, quantity: line.quantity })),
-      payments: [
-        ...(usd.value ? [{ method: 'CASH' as const, currency: 'USD' as const, amount: usd.value }] : []),
-        ...(khr.value ? [{ method: 'CASH' as const, currency: 'KHR' as const, amount: khr.value }] : []),
-        ...(credit.value ? [] : []),
-      ],
+      payments,
     }
     const sale = await saleService.create(body)
     receipt.value = {
@@ -146,7 +157,7 @@ async function pay() {
       subtotal: sale.total, discountPercent: '0', discountAmount: '0.00', total: sale.total, isCredit: sale.creditAmount !== '0.00',
     }
     paymentOpen.value = false
-    cart.clear(); usd.value = ''; khr.value = ''; credit.value = false
+    cart.clear()
     toast.success(t('pos.saleComplete'))
     await loadProducts()
     setTimeout(() => printReceipt(paper.value), 250)
@@ -204,7 +215,7 @@ async function pay() {
       <div class="min-h-0 flex-1 space-y-1 overflow-y-auto">
         <article v-for="line in cart.lines" :key="line.productId" class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-100 py-3">
           <div class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ line.name }}<span v-if="skuByProductId.has(line.productId)" class="font-bold"> • {{ skuByProductId.get(line.productId) }}</span></strong><div class="mt-1 text-xs text-slate-500">{{ format(line.unitPrice) }} × {{ line.quantity }} = {{ format(cart.lineTotals[line.productId]!) }}</div></div>
-          <div class="flex items-center gap-1"><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.decreaseQuantity')" @click="cart.setQuantity(line.productId,String(Math.max(0,Number(line.quantity)-1)))">−</button><input class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0.001" step="0.001" :aria-label="t('pos.quantity')" :value="line.quantity" @change="cart.setQuantity(line.productId,($event.target as HTMLInputElement).value)"/><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.increaseQuantity')" @click="cart.setQuantity(line.productId,String(Number(line.quantity)+1))">+</button><button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)">×</button></div>
+          <div class="flex items-center gap-1"><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.decreaseQuantity')" @click="cart.setQuantity(line.productId,addQuantity(line.quantity,'-1'))">−</button><input class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0.001" step="0.001" :aria-label="t('pos.quantity')" :value="line.quantity" @change="setLineQuantity(line.productId,($event.target as HTMLInputElement).value,$event.target as HTMLInputElement)"/><button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40" :aria-label="t('pos.increaseQuantity')" :disabled="!canIncrease(line.productId,line.quantity)" data-testid="cart-increase" @click="setLineQuantity(line.productId,addQuantity(line.quantity,'1'))">+</button><button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)">×</button></div>
         </article>
       </div>
       <footer class="mt-3 space-y-2">
@@ -214,15 +225,7 @@ async function pay() {
       </footer>
     </section>
   </div>
-  <BaseModal v-model:open="paymentOpen" :title="t('pos.payment')" size="md">
-      <div class="space-y-4"><p class="text-2xl font-bold">{{ format(cart.total) }}</p>
-        <div class="grid grid-cols-2 gap-3"><BaseInput v-model="usd" type="number" min="0" step="0.01" :label="t('pos.usdReceived')"/><BaseInput v-model="khr" type="number" min="0" step="100" :label="t('pos.khrReceived')"/></div>
-        <p class="text-sm text-slate-500">{{ t('pos.exchangeRate', { rate: exchangeRate }) }}</p>
-        <div class="rounded bg-slate-50 p-3"><p>{{ t('pos.changeUsd') }} <strong>{{ format(preview.changeUsd) }}</strong></p><p>{{ t('pos.changeKhr') }} <strong>{{ preview.changeKhr }} ៛</strong></p><p v-if="preview.remainingUsd!=='0.00'">{{ t('pos.remaining') }} {{ format(preview.remainingUsd) }}</p></div>
-        <label v-if="selectedMember" class="flex items-center gap-2"><input v-model="credit" type="checkbox" />{{ t('pos.credit') }}</label>
-      </div>
-      <template #footer><BaseButton variant="secondary" @click="paymentOpen=false">{{ t('common.cancel') }}</BaseButton><BaseButton :loading="busy" @click="pay">{{ t('pos.completeSale') }}</BaseButton></template>
-    </BaseModal>
+  <PaymentModal v-model:open="paymentOpen" :total="cart.total" :rate="exchangeRate" :member="Boolean(selectedMember)" :busy="busy" @submit="pay" />
     <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm"><p>{{ receipt?.number }}</p><label>{{ t('pos.paper') }} <select v-model="paper"><option value="80mm">80mm</option><option value="a4">A4</option></select></label><template #footer><BaseButton @click="receipt && printReceipt(paper);receipt=null">{{ t('pos.print') }}</BaseButton><BaseButton variant="secondary" @click="receipt=null">{{ t('common.close') }}</BaseButton></template></BaseModal>
     <ReceiptPrint v-if="receipt" :receipt="receipt" :format="paper" />
   </div>

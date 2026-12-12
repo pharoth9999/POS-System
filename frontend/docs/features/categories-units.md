@@ -12,7 +12,7 @@ Administrators can open Categories or Units from the admin sidebar, search by Kh
 
 ## Behind the scenes
 
-Typing a name sends a debounced `GET /api/categories?search=...` or `GET /api/units?search=...`. Both return `200` with `items` and pagination `meta`. Saving a new unit sends `POST /api/units` with a required `nameKm` and `abbreviation`, and an optional `nameEn`. A successful response is `201` with the created unit. Edits use `PATCH /api/units/:id`. Confirming deactivation sends `PATCH /api/units/:id/active` with `{"isActive":false}`. The response returns the updated unit and the UI reloads the current list.
+Typing a name sends a debounced `GET /api/categories?search=...` or `GET /api/units?search=...`. Both return `200` with `items` and pagination `meta`. Saving a new unit sends `POST /api/units` with a required `nameKm` and an optional `nameEn` (no abbreviation since 2026-12-11; quantities show the unit name instead). A successful response is `201` with the created unit. Edits use `PATCH /api/units/:id`. Confirming deactivation sends `PATCH /api/units/:id/active` with `{"isActive":false}`. The response returns the updated unit and the UI reloads the current list.
 
 ```mermaid
 sequenceDiagram
@@ -47,7 +47,7 @@ Each list row carries `productCount` from the API, and the ⋮ menu's **Delete**
 
 ## Why this way
 
-Both lists use the same table, form and confirmation behavior. The units form adds an abbreviation field and uses the unit DTO limits. This uses the live endpoints because the catalog API landed on main via PRs #16 and #23.
+Both lists use the same table, form and confirmation behavior. The units form has the same two name fields and uses the unit DTO limits (50 characters). This uses the live endpoints because the catalog API landed on main via PRs #16 and #23.
 
 ## Trade-offs
 
@@ -55,7 +55,7 @@ Search is server-side and uses the API's name filters. Blank optional fields are
 
 ## Limits
 
-An existing English name or abbreviation cannot be cleared through the current API. Leaving it blank keeps it unchanged. A legacy unit with a null abbreviation can still be edited. New units require an abbreviation.
+An existing English name cannot be cleared through the current API. Leaving it blank keeps it unchanged. Units that already have an abbreviation keep it (the form never sends one), and it still shows next to quantities in the stock-in history.
 
 ## How to test
 

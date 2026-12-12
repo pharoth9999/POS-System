@@ -3,11 +3,24 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
+import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
 import { settingsService } from '@/services/settingsService'
 import type { MemberLevel } from '@/types'
 import SettingsView from '@/views/SettingsView.vue'
 
+// The exchange-rate card has its own tests; here it just mustn't call the real API.
+vi.mock('@/services/exchangeRateService', () => ({
+  exchangeRateService: {
+    current: vi.fn<typeof exchangeRateService.current>(async () => ({
+      rate: '4073.0000',
+      source: 'NBC',
+      sourceRate: '4073.0000',
+      effectiveFrom: '2026-12-11T01:30:00.000Z',
+    })),
+    syncNbc: vi.fn<typeof exchangeRateService.syncNbc>(),
+  },
+}))
 vi.mock('@/services/memberService', () => ({
   memberService: {
     listLevels: vi.fn<typeof memberService.listLevels>(),

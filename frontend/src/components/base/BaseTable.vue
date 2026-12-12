@@ -23,8 +23,10 @@ withDefaults(
     nowrap?: boolean
     /** Extra classes for one row, e.g. highlight changed fields. */
     rowClass?: (row: T) => string | undefined
+    /** Rows for which the `#expanded` slot shows a full-width row underneath (e.g. a short line's reason). */
+    isExpanded?: (row: T) => boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false, rowClass: undefined },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false, rowClass: undefined, isExpanded: undefined },
 )
 
 defineSlots<
@@ -34,6 +36,7 @@ defineSlots<
     [K in `header-${keyof T & string}`]?: () => unknown
   } & {
     empty?: () => unknown
+    expanded?: (props: { row: T }) => unknown
   }
 >()
 
@@ -86,19 +89,26 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
           </td>
         </tr>
         <template v-else>
-          <tr v-for="row in rows" :key="String(row[rowKey])" class="hover:bg-slate-50" :class="rowClass?.(row)">
-            <td
-              v-for="column in columns"
-              :key="column.key"
-              class="px-4 py-3"
-              :style="column.width ? { width: column.width } : undefined"
-              :class="[ALIGN[column.align ?? 'left'], column.class]"
-            >
-              <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
-                {{ row[column.key] }}
-              </slot>
-            </td>
-          </tr>
+          <template v-for="row in rows" :key="String(row[rowKey])">
+            <tr class="hover:bg-slate-50" :class="rowClass?.(row)">
+              <td
+                v-for="column in columns"
+                :key="column.key"
+                class="px-4 py-3"
+                :style="column.width ? { width: column.width } : undefined"
+                :class="[ALIGN[column.align ?? 'left'], column.class]"
+              >
+                <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
+                  {{ row[column.key] }}
+                </slot>
+              </td>
+            </tr>
+            <tr v-if="isExpanded?.(row)" data-testid="table-expanded-row">
+              <td :colspan="columns.length" class="bg-slate-50/60 px-4 py-3">
+                <slot name="expanded" :row="row" />
+              </td>
+            </tr>
+          </template>
         </template>
       </tbody>
     </table>

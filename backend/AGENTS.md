@@ -59,6 +59,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
   Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
   Stock-in history is `StockService.findStockInHistory()` (one entry per purchase or adjustment, `GET /stock/in-history`) and `findStockInEntry(id)` (its lines, `GET /stock/in-history/:id`); entries are ledger rows grouped by `STOCK_IN_GROUP`. Read it from there, not `purchase_lines`.
+- Exchange rate: `SettingsService.getCurrentRate(manager)` for sales; `NbcRateService.sync()` fetches NBC's rate (see `docs/features/exchange-rates.md`). `UsersService.systemActorId()` is the user automatic changes are recorded under.
 - Reading the audit log: `AuditService.findForUser(userId, query)` (`GET /users/:id/activity`; adds actor and a looked-up `target` name per entity via `TARGET_SQL`). `AUDIT_AREAS` and `withoutSecrets()` in `audit/audit-areas.ts`: put a newly audited entity in an area, and never return before/after without `withoutSecrets()`.
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
   Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
@@ -123,7 +124,8 @@ the module's own folder and other modules' exported services. Use what exists. I
   - Requests, direct sends and stock out may only use **available** stock (on hand − held). Only requests still `REQUESTED` from before 2026-12-11 hold stock;
     `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
-  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
+    (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. `resolve` (`LOSS` / `RETURNED`) remains only for older `PENDING` lines.
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).

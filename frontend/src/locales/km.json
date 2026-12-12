@@ -73,6 +73,7 @@
     "empty": "មិនទាន់មានការបញ្ចូលស្តុកនៅឡើយទេ។", "loadError": "មិនអាចទាញយកប្រវត្តិបញ្ចូលស្តុកបានទេ។", "entryLoadError": "មិនអាចទាញយកការបញ្ចូលស្តុកនេះបានទេ។"
   },
   "settings": {
+    "rate": { "title": "អត្រាប្តូរប្រាក់ (USD → KHR)", "description": "ការលក់ប្រើអត្រាផ្លូវការរបស់ធនាគារជាតិនៃកម្ពុជា ដោយមិនបង្គត់។ វាធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯងរៀងរាល់ថ្ងៃធ្វើការ ម៉ោង ០៨:៣០ និង ១៧:៣០។", "sourceNbc": "ធនាគារជាតិនៃកម្ពុជា", "sourceManual": "កំណត់ដោយដៃ", "since": "ប្រើតាំងពី {date}", "updateNow": "ធ្វើបច្ចុប្បន្នភាពពី NBC ឥឡូវ", "updated": "បានប្តូរអត្រាទៅ {rate} (NBC {date})។", "unchanged": "ជាអត្រា NBC ចុងក្រោយរួចហើយ: {rate} (NBC {date})។", "nbcDown": "មិនអាចទាញអត្រា NBC បានទេ។ អត្រាបច្ចុប្បន្ននៅតែប្រើ។", "loadError": "មិនអាចផ្ទុកអត្រាប្តូរប្រាក់បានទេ។" },
     "lowStockTitle": "កម្រិតស្តុកជិតអស់",
     "lowStockDescription": "កំណត់ចំនួនស្តុកសកលដែលបង្កឱ្យមានការជូនដំណឹងនៅគ្រប់ទីតាំង។",
     "lowStockThreshold": "ជូនដំណឹងនៅពេលស្តុកស្មើ ឬក្រោម",
@@ -182,13 +183,11 @@
   "catalog": {
     "nameKm": "ឈ្មោះជាភាសាខ្មែរ",
     "nameEn": "ឈ្មោះជាភាសាអង់គ្លេស",
-    "abbreviation": "អក្សរកាត់",
     "placeholder": {
       "categoryKm": "ឧ. ភេសជ្ជៈ",
       "categoryEn": "ឧ. Drinks",
       "unitKm": "ឧ. ដប",
-      "unitEn": "ឧ. Bottle",
-      "abbreviation": "ឧ. btl"
+      "unitEn": "ឧ. Bottle"
     },
     "status": "ស្ថានភាព",
     "actions": "សកម្មភាព",
@@ -208,7 +207,6 @@
     "invalid": "សូមពិនិត្យប្រអប់ដែលត្រូវបំពេញ និងប្រវែងអក្សរ។",
     "notFound": "រកមិនឃើញទិន្នន័យនេះទេ។",
     "keepEnglishName": "ទុកទទេដើម្បីរក្សាឈ្មោះជាភាសាអង់គ្លេសដដែល។",
-    "keepAbbreviation": "ទុកទទេដើម្បីរក្សាអក្សរកាត់ដដែល។",
     "categories": {
       "add": "បន្ថែមប្រភេទទំនិញ",
       "edit": "កែប្រែប្រភេទទំនិញ"
@@ -309,7 +307,7 @@
   "pos": {
     "searchCategories": "ស្វែងរកប្រភេទទំនិញ…",
     "noMatchingCategories": "រកមិនឃើញប្រភេទទំនិញដែលត្រូវគ្នា។",
-    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "usdReceived": "ប្រាក់ដុល្លារទទួលបាន", "khrReceived": "ប្រាក់រៀលទទួលបាន", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "credit": "ដាក់ប្រាក់នៅខ្វះជាបំណុលសមាជិក", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "creditMemberRequired": "សូមជ្រើសរើសសមាជិកដើម្បីប្រើប្រាស់ឥណទាន។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
+    "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ", "cart": "ការលក់បច្ចុប្បន្ន", "clear": "សម្អាតកន្ត្រក", "memberSearchPlaceholder": "ឈ្មោះ ទូរស័ព្ទ ឬលេខកូដសមាជិក…", "noMembers": "រកមិនឃើញសមាជិកទេ។", "memberSearch": "ស្វែងរកសមាជិក", "method": "វិធីបង់ប្រាក់", "methodCash": "សាច់ប្រាក់", "methodKhqr": "KHQR", "currency": "រូបិយប័ណ្ណ", "currencyUsd": "ដុល្លារ ($)", "currencyKhr": "រៀល (៛)", "amountReceived": "ប្រាក់ទទួលបាន ({currency})", "exactAmount": "គ្រប់ចំនួន", "paidExact": "បានបង់គ្រប់។", "debtRest": "ប្រាក់នៅខ្វះនឹងដាក់ជាបំណុលសមាជិក: {amount}", "enterAmount": "បញ្ចូលប្រាក់ទទួលបាន (0 បើសមាជិកជំពាក់ទាំងអស់)។", "shortNeedsMember": "តិចជាងសរុប។ មានតែសមាជិកទេដែលអាចជំពាក់បាន៖ សូមស្វែងរកសមាជិកជាមុនសិន។", "overTotal": "ការបង់តាម KHQR ឬធនាគារ មិនអាចលើសសរុបបានទេ។", "amountInvalidUsd": "បញ្ចូលដុល្លារ យ៉ាងច្រើន ២ ខ្ទង់ទសភាគ។", "amountInvalidKhr": "បញ្ចូលរៀលជាចំនួនគត់។", "removeItem": "លុបទំនិញ", "total": "សរុប", "pay": "ទូទាត់", "payment": "ការទូទាត់", "exchangeRate": "អត្រាប្តូរ $1 = {rate} ៛", "changeUsd": "ប្រាក់អាប់ (ដុល្លារ)", "changeKhr": "ប្រាក់អាប់ (រៀល)", "remaining": "ប្រាក់នៅខ្វះ:", "completeSale": "បញ្ចប់ការលក់", "receiptReady": "ការលក់បានសម្រេច", "paper": "ទំហំបង្កាន់ដៃ", "print": "បោះពុម្ពបង្កាន់ដៃ", "onlyAvailable": "មានក្នុងស្តុកតែ {count} ប៉ុណ្ណោះ។", "cartLowered": "ចំនួនខ្លះត្រូវបានបន្ថយមកត្រឹមស្តុកដែលមាន។", "stockError": "ស្តុកមិនគ្រប់គ្រាន់ទេ។", "saleComplete": "បានកត់ត្រាការលក់។", "findMember": "ស្វែងរកសមាជិក", "saleHeading": "ការលក់ទំនិញ", "saleSubtitle": "ជ្រើសរើសទំនិញដើម្បីបន្ថែមទៅការលក់នេះ។", "allCategories": "ទាំងអស់", "shopCashier": "Shop C · Cashier", "itemCount": "{count} មុខ", "subtotal": "សរុបរង", "addItem": "បន្ថែមទំនិញ", "quantity": "ចំនួន", "increaseQuantity": "បង្កើនចំនួន", "decreaseQuantity": "បន្ថយចំនួន", "available": "នៅសល់: {count}"
   },
   "common": {
     "loading": "កំពុងផ្ទុក…",
@@ -376,7 +374,7 @@
       "sent": "បានផ្ញើ",
       "received": "បានទទួល",
       "short": "ខ្វះ",
-      "reason": "មូលហេតុ",
+      "reason": "មូលហេតុខ្វះទំនិញ",
       "note": "កំណត់ចំណាំ",
       "resolution": "ការសម្រេច",
       "available": "អាចប្រើបាន",
@@ -397,20 +395,13 @@
       "MISCOUNT": "រាប់ខុស",
       "OTHER": "ផ្សេងៗ"
     },
-    "resolutions": {
-      "PENDING": "កំពុងរង់ចាំ",
-      "LOSS": "លុបចោល",
-      "RETURNED": "ប្រគល់ទៅអ្នកផ្ញើវិញ"
-    },
     "itemsCount": "{count} មុខ | {count} មុខ",
     "routeLabel": "{from} → {to}",
     "actions": {
       "view": "មើល",
       "send": "ផ្ញើ",
       "cancel": "បោះបង់សំណើ",
-      "receive": "ទទួល",
-      "loss": "លុបចោល",
-      "returned": "ប្រគល់ទៅអ្នកផ្ញើ"
+      "receive": "ទទួល"
     },
     "receive": {
       "title": "ទទួលការផ្ទេរលេខ {id}",
@@ -436,6 +427,8 @@
       "code": "លេខកូដ",
       "quantity": "ចំនួន",
       "exportPng": "រក្សាទុកជារូបភាព",
+      "notFound": "រកមិនឃើញការផ្ទេរនេះទេ។",
+      "loadError": "មិនអាចផ្ទុកការផ្ទេរបានទេ។",
       "exportError": "មិនអាចបង្កើតរូបភាពបានទេ។"
     },
     "confirm": {
@@ -443,10 +436,6 @@
       "sendBody": "បរិមាណដែលបានស្នើពិតប្រាកដ នឹងចេញពី {from} ឥឡូវនេះ។",
       "cancelTitle": "បោះបង់សំណើនេះ?",
       "cancelBody": "ស្តុកដែលបានរក្សាទុកនឹងត្រូវដោះលែង។ មិនទាន់មានអ្វីផ្លាស់ទីនៅឡើយទេ។",
-      "lossTitle": "លុបចោលការខ្វះនេះ?",
-      "lossBody": "{qty} × {product} នឹងត្រូវដកចេញពីស្តុកកំពុងដឹកជញ្ជូន។",
-      "returnTitle": "ប្រគល់ការខ្វះនេះទៅអ្នកផ្ញើវិញ?",
-      "returnBody": "{qty} × {product} ត្រឡប់ទៅ {location} វិញ។",
       "back": "ត្រឡប់ក្រោយ"
     },
     "toast": {
@@ -454,7 +443,7 @@
       "sent": "បានផ្ញើការផ្ទេរ។",
       "cancelled": "បានបោះបង់សំណើ។",
       "received": "បានបញ្ជាក់ការទទួល។",
-      "receivedShort": "បានបញ្ជាក់ការទទួល ដោយមានការខ្វះ។ អ្នកគ្រប់គ្រងនឹងសម្រេចលើវា។",
+      "receivedShort": "បានបញ្ជាក់ការទទួល។ ចំនួនខ្វះត្រូវបានលុបចោល។",
       "resolved": "បានដោះស្រាយការខ្វះ។"
     },
     "errors": {
@@ -472,7 +461,7 @@
       "titleSend": "ផ្ញើដោយគ្មានសំណើ",
       "from": "ពី:",
       "to": "ទៅ:",
-      "searchPlaceholder": "ស្វែងរកផលិតផល…",
+      "searchPlaceholder": "ស្វែងរកឈ្មោះ ឬលេខកូដ…",
       "stock": "ស្តុក: {qty}",
       "outOfStock": "អស់ស្តុក",
       "noProducts": "មិនមានផលិតផលសម្រាប់ផ្ទេរនៅទីនេះទេ។",

@@ -74,6 +74,7 @@
     "empty": "No stock has been added yet.", "loadError": "Could not load the stock-in history.", "entryLoadError": "Could not load this stock in."
   },
   "settings": {
+    "rate": { "title": "Exchange rate (USD → KHR)", "description": "Sales use the National Bank of Cambodia official rate, exactly. It updates itself every working day at 08:30 and 17:30.", "sourceNbc": "National Bank of Cambodia", "sourceManual": "Set by hand", "since": "In use since {date}", "updateNow": "Update now from NBC", "updated": "Rate updated to {rate} (NBC {date}).", "unchanged": "Already the latest NBC rate: {rate} (NBC {date}).", "nbcDown": "Couldn't reach the NBC rate. The current rate stays in use.", "loadError": "Couldn't load the exchange rate." },
     "lowStockTitle": "Low-stock threshold",
     "lowStockDescription": "Set the global quantity that triggers low-stock alerts at every location.",
     "lowStockThreshold": "Alert when stock is at or below",
@@ -183,13 +184,11 @@
   "catalog": {
     "nameKm": "Khmer name",
     "nameEn": "English name",
-    "abbreviation": "Abbreviation",
     "placeholder": {
       "categoryKm": "e.g. ភេសជ្ជៈ",
       "categoryEn": "e.g. Drinks",
       "unitKm": "e.g. ដប",
-      "unitEn": "e.g. Bottle",
-      "abbreviation": "e.g. btl"
+      "unitEn": "e.g. Bottle"
     },
     "status": "Status",
     "actions": "Actions",
@@ -209,7 +208,6 @@
     "invalid": "Check the required fields and length limits.",
     "notFound": "This entry could not be found.",
     "keepEnglishName": "Leave blank to keep the existing English name.",
-    "keepAbbreviation": "Leave blank to keep the existing abbreviation.",
     "categories": {
       "add": "Add category",
       "edit": "Edit category"
@@ -310,7 +308,7 @@
   "pos": {
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
-    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "usdReceived": "USD received", "khrReceived": "KHR received", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "credit": "Put remaining balance on member credit", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "stockError": "Not enough stock available.", "creditMemberRequired": "Select a member to use credit.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
+    "search": "Search name, SKU or barcode", "cart": "Current sale", "clear": "Clear cart", "memberSearchPlaceholder": "Name, phone or member code…", "noMembers": "No members found.", "memberSearch": "Find member", "method": "Payment method", "methodCash": "Cash", "methodKhqr": "KHQR", "currency": "Currency", "currencyUsd": "Dollar ($)", "currencyKhr": "Riel (៛)", "amountReceived": "Amount received ({currency})", "exactAmount": "Exact", "paidExact": "Paid in full.", "debtRest": "The rest goes on the member's debt: {amount}", "enterAmount": "Enter the amount received (0 if the member pays it all later).", "shortNeedsMember": "Less than the total. Only a member can owe the rest: find a member first.", "overTotal": "A KHQR or bank payment can't be more than the total.", "amountInvalidUsd": "Enter dollars with at most 2 decimals.", "amountInvalidKhr": "Enter whole riel.", "removeItem": "Remove item", "total": "Total", "pay": "Pay", "payment": "Payment", "exchangeRate": "Rate $1 = {rate} ៛", "changeUsd": "Change (USD)", "changeKhr": "Change (KHR)", "remaining": "Remaining due:", "completeSale": "Complete sale", "receiptReady": "Sale complete", "paper": "Receipt size", "print": "Print receipt", "onlyAvailable": "Only {count} in stock.", "cartLowered": "Some quantities were lowered to what is in stock.", "stockError": "Not enough stock available.", "saleComplete": "Sale recorded.", "findMember": "Find member", "saleHeading": "Sale", "saleSubtitle": "Choose products to add to this sale.", "allCategories": "All", "shopCashier": "Shop C · Cashier", "itemCount": "{count} items", "subtotal": "Subtotal", "addItem": "Add item", "quantity": "Quantity", "increaseQuantity": "Increase quantity", "decreaseQuantity": "Decrease quantity", "available": "Available: {count}"
   },
   "common": {
     "loading": "Loading…",
@@ -377,7 +375,7 @@
       "sent": "Sent",
       "received": "Received",
       "short": "Short",
-      "reason": "Reason",
+      "reason": "Shortage reason",
       "note": "Note",
       "resolution": "Decision",
       "available": "Available",
@@ -398,20 +396,13 @@
       "MISCOUNT": "Miscount",
       "OTHER": "Other"
     },
-    "resolutions": {
-      "PENDING": "Waiting",
-      "LOSS": "Written off",
-      "RETURNED": "Returned to sender"
-    },
     "itemsCount": "{count} item | {count} items",
     "routeLabel": "{from} → {to}",
     "actions": {
       "view": "View",
       "send": "Send",
       "cancel": "Cancel request",
-      "receive": "Receive",
-      "loss": "Write off",
-      "returned": "Return to sender"
+      "receive": "Receive"
     },
     "receive": {
       "title": "Receive transfer No. {id}",
@@ -437,6 +428,8 @@
       "code": "Code",
       "quantity": "Quantity",
       "exportPng": "Save as image",
+      "notFound": "This transfer was not found.",
+      "loadError": "Could not load the transfer.",
       "exportError": "Could not create the image."
     },
     "confirm": {
@@ -444,10 +437,6 @@
       "sendBody": "Exactly the requested amounts leave {from} now.",
       "cancelTitle": "Cancel this request?",
       "cancelBody": "The held stock is released. Nothing has moved yet.",
-      "lossTitle": "Write off this shortage?",
-      "lossBody": "{qty} × {product} will be removed from stock in transit.",
-      "returnTitle": "Return this shortage to the sender?",
-      "returnBody": "{qty} × {product} goes back to {location}.",
       "back": "Back"
     },
     "toast": {
@@ -455,7 +444,7 @@
       "sent": "Transfer sent.",
       "cancelled": "Request cancelled.",
       "received": "Receipt confirmed.",
-      "receivedShort": "Receipt confirmed with a shortage. An admin will decide what happens to it.",
+      "receivedShort": "Receipt confirmed. The shortage was written off.",
       "resolved": "Shortage resolved."
     },
     "errors": {
@@ -473,7 +462,7 @@
       "titleSend": "Send without request",
       "from": "From:",
       "to": "To:",
-      "searchPlaceholder": "Search products…",
+      "searchPlaceholder": "Search name or code…",
       "stock": "Stock: {qty}",
       "outOfStock": "Out of stock",
       "noProducts": "No products to transfer here.",

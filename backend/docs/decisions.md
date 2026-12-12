@@ -163,6 +163,15 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 **Decision:** `infra/docker-compose.yml` publishes Postgres on 5433.
 **Reason:** Another local Postgres container already uses 5432.
 
+## 2026-12-11: A transfer shortage is written off on receipt
+**Decision:** when the receiver confirms less than was sent, the shortage is written off in the same transaction (`TRANSFER_LOSS` at `IN_TRANSIT`, line `resolution` = `LOSS`). There is no Write off / Return to sender step on the screens.
+**Reason:** the shop asked for it: a broken or missing item is a loss, and waiting for an admin left stock parked in transit. The reason and note are still required, so the record says what happened.
+**Consequences:** nothing stays in `IN_TRANSIT` after a receipt. `POST /transfers/lines/:lineId/resolve` and `GET /transfers/shortages` remain for lines still `PENDING` from before this change. Returning a shortage to the sender now needs a new transfer back.
+
 ## 2026-12-11: A transfer request ships at once
 **Decision:** creating a request moves the stock sender → IN_TRANSIT immediately (status IN_TRANSIT); there is no REQUESTED waiting step, no Send and no Cancel for new requests. The receiver confirms what arrived as before.
 **Reason:** the shop owner asked for it: the warehouse doesn't need to press Send, and the requester goes straight to confirming receipt. Trade-off: the sender can no longer check a request before stock leaves; a wrong request is fixed by receiving short and resolving (RETURNED), or by a transfer back. Older REQUESTED rows still work with send / cancel.
+
+## 2026-12-11: The exchange rate follows the National Bank of Cambodia, exactly
+**Decision:** USD→KHR is fetched automatically (start-up, 08:30 and 17:30 Phnom Penh) from Frankfurter's NBC provider and used without rounding; a new rate row only when it changes. See `docs/features/exchange-rates.md`.
+**Reason:** the shop owner wants the official rate. NBC has no public API, and Frankfurter is free, keyless and republishes NBC's daily table. A failed fetch keeps the last rate, so sales never stop.

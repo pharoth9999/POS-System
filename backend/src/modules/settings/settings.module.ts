@@ -6,11 +6,17 @@ import { ExchangeRate } from './entities/exchange-rate.entity.js';
 import { SettingsController } from './settings.controller.js';
 import { SettingsService } from './settings.service.js';
 import { TelegramModule } from '../telegram/telegram.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { NbcRateService } from './nbc-rate.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Setting, ExchangeRate]), TelegramModule],
+  imports: [
+    TypeOrmModule.forFeature([Setting, ExchangeRate]),
+    TelegramModule,
+    UsersModule,
+  ],
   controllers: [SettingsController, ExchangeRatesController],
-  providers: [SettingsService],
+  providers: [SettingsService, NbcRateService],
   exports: [SettingsService],
 })
 export class SettingsModule {}

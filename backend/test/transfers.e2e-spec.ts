@@ -21,6 +21,7 @@ interface LineBody {
   reason: string | null;
   receiveNote: string | null;
   resolution: string | null;
+  product: { code: string; unit?: { nameKm: string; abbreviation: string | null } };
 }
 interface TransferBody {
   id: string;
@@ -101,6 +102,25 @@ describe('Transfers (e2e)', () => {
         [transfer!.id, productId, quantity],
       );
     return transfer!.id;
+  };
+  /**
+   * Turns a short line back into one written before 2026-12-11, still waiting in IN_TRANSIT for an
+   * admin: puts the shortage back in transit (with its movement, so the ledger stays consistent).
+   */
+  const legacyPending = async (lineId: string, productId: string, short: string) => {
+    await db.query(
+      `INSERT INTO stock_movements (product_id, location_id, qty_change, type, ref_type)
+       VALUES ($1, $2, $3, 'TRANSFER_RETURN', 'transfer')`,
+      [productId, loc.IN_TRANSIT, short],
+    );
+    await db.query(
+      `UPDATE stock_levels SET quantity = quantity + $3 WHERE product_id = $1 AND location_id = $2`,
+      [productId, loc.IN_TRANSIT, short],
+    );
+    await db.query(
+      `UPDATE transfer_lines SET resolution = 'PENDING', resolved_by = NULL, resolved_at = NULL WHERE id = $1`,
+      [lineId],
+    );
   };
   /** Every location's balance equals the sum of its movements (the ledger rule). */
   const expectLedgerConsistent = async (productId: string) => {
@@ -261,6 +281,9 @@ describe('Transfers (e2e)', () => {
         ['30.000', '30.000'],
         ['10.000', '10.000'],
       ]);
+      // Each line carries its product's unit, for "30 គ្រឿង" in the details.
+      for (const line of transfer.lines)
+        expect(line.product.unit).toMatchObject({ nameKm: expect.any(String) });
       expect(await qty('WH_A', p1)).toBe('70.000');
       expect(Number(await qty('IN_TRANSIT', p1)) - Number(transitBefore)).toBe(
         30,
@@ -440,7 +463,7 @@ describe('Transfers (e2e)', () => {
       }).expect(400); // reason on a full line
     });
 
-    it('receives short: good items to SHOP_C, the shortage stays in IN_TRANSIT', async () => {
+    it('receives short: good items to SHOP_C, the shortage is written off at once', async () => {
       const transitBefore = Number(await qty('IN_TRANSIT', p1));
       const { body } = (await post(
         `/${transfer.id}/receive`,
@@ -465,28 +488,33 @@ describe('Transfers (e2e)', () => {
         qtyShort: '3.000',
         reason: 'DAMAGED',
         receiveNote: 'Box crushed in transport, 3 bottles broken',
-        resolution: 'PENDING',
+        resolution: 'LOSS',
+        resolvedAt: expect.any(String),
       });
       expect(missingLine).toMatchObject({
         qtyShort: '2.000',
         reason: 'MISSING',
         receiveNote: null,
+        resolution: 'LOSS',
       });
       expect(await qty('SHOP_C', p1)).toBe('17.000');
       expect(await qty('WH_B', p1)).toBe('10.000');
-      expect(transitBefore - Number(await qty('IN_TRANSIT', p1))).toBe(17);
+      // All 20 leave IN_TRANSIT: 17 to SHOP_C, 3 written off. Nothing waits for an admin.
+      expect(transitBefore - Number(await qty('IN_TRANSIT', p1))).toBe(20);
 
       const { body: pending } = (await http()
         .get('/api/transfers/shortages')
         .query({ limit: 100 })
         .set('Cookie', admin)
         .expect(200)) as { body: { items: Array<{ id: string }> } };
-      expect(pending.items.map((l) => l.id)).toEqual(
-        expect.arrayContaining([damagedLine.id, missingLine.id]),
-      );
+      expect(pending.items.map((l) => l.id)).not.toContain(damagedLine.id);
+      expect(pending.items.map((l) => l.id)).not.toContain(missingLine.id);
+      await post(`/lines/${damagedLine.id}/resolve`, { resolution: 'LOSS' }).expect(409);
     });
 
-    it('resolves LOSS (write-off) and RETURNED (back to the sender), once each', async () => {
+    it('still resolves an older line waiting in IN_TRANSIT: LOSS and RETURNED, once each', async () => {
+      await legacyPending(damagedLine.id, p1, '3');
+      await legacyPending(missingLine.id, p2, '2');
       const transit = Number(await qty('IN_TRANSIT', p1));
       await post(
         `/lines/${damagedLine.id}/resolve`,

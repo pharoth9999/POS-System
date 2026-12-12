@@ -26,7 +26,7 @@ import type {
 } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
-import { formatQuantityGrouped } from '@/utils/quantity'
+import { formatQuantityGrouped, unitLabel } from '@/utils/quantity'
 
 /**
  * Stock-in history (Stock → History): one row per purchase or adjustment, newest first.
@@ -84,10 +84,7 @@ const lineColumns = computed<TableColumn<StockInHistoryLine>[]>(() => [
 function productName(product: StockInHistoryProduct) {
   return settings.locale === 'en' ? product.nameEn || product.nameKm : product.nameKm
 }
-function unitName(line: StockInHistoryLine) {
-  const unit = line.product.unit
-  return unit.abbreviation || (settings.locale === 'en' ? unit.nameEn || unit.nameKm : unit.nameKm)
-}
+const unitName = (line: StockInHistoryLine) => unitLabel(line.product.unit, settings.locale)
 function preview(row: Row) {
   const names = row.products.map(productName).join(', ')
   const rest = row.lineCount - row.products.length

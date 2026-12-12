@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import ExchangeRateCard from '@/components/settings/ExchangeRateCard.vue'
 import MemberLevelsForm from '@/components/settings/MemberLevelsForm.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -51,6 +52,8 @@ async function saveThreshold() {
       <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.settings') }}</h1>
       <p class="mt-1 text-sm text-slate-500">{{ t('settings.accountDescription') }}</p>
     </div>
+
+    <ExchangeRateCard />
 
     <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div class="mb-5 border-b border-slate-100 pb-4">

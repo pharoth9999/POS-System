@@ -14,7 +14,7 @@ Stock moves Warehouse A → Warehouse B → Shop C, and nothing arrives without 
   The requested quantities are **held** at the sender, so nobody else can take them.
 - **Send:** the sender ships **exactly** what was asked for. The stock is "in transit" until it's received.
 - **Receive:** the receiver confirms what arrived in good condition. Missing or broken items are a shortage, with a reason and, for damage, a note saying what happened.
-- **Resolve:** an admin writes the shortage off (`LOSS`) or puts it back at the sender (`RETURNED`).
+- **Shortage:** written off on receipt (since 2026-12-11): `resolution` = `LOSS`, nothing stays in `IN_TRANSIT`. Older lines still `PENDING` can be resolved (`LOSS` / `RETURNED`) through the API; the screens no longer offer it.
 - **Direct send:** a sender can also ship without a request, e.g. a regular refill.
 - **Cancel:** the requester can take a request back until it's sent.
 
@@ -40,7 +40,7 @@ Only two routes exist: **WH_A → WH_B** and **WH_B → SHOP_C**. Every other pa
 
 Every write returns the whole transfer:
 - `fromLocation`, `toLocation`;
-- `lines` with `product`;
+- `lines` with `product` and its `unit` (`product.unit`: `nameKm`, `nameEn`, `abbreviation`), for "4 គ្រឿង" in the details;
 - `createdByUser` / `sentByUser` / `receivedByUser` / `cancelledByUser`, with only `id`, `username` and `fullName`.
 
 ### Statuses
@@ -79,7 +79,7 @@ stateDiagram-v2
 | `qty_short` | generated: `qty_sent − qty_received` | same |
 | `reason` | `DAMAGED` / `MISSING` / `MISCOUNT` / `OTHER`; required when short, refused when not | same |
 | `receive_note` | the receiver's explanation; required for `DAMAGED` and `OTHER` (also a CHECK) | same |
-| `resolution` | `PENDING` when short, then `LOSS` / `RETURNED` | same |
+| `resolution` | `LOSS` when short (set on receipt since 2026-12-11; older lines: `PENDING`, then `LOSS` / `RETURNED`) | same |
 
 Receive must list **every** line once, each with `qtyReceived` from 0 up to `qtySent`. More than sent is 400.
 
@@ -87,10 +87,8 @@ Receive must list **every** line once, each with `qtyReceived` from 0 up to `qty
 Example: 30 sent, 3 arrive broken.
 1. The receiver enters `qtyReceived` = **27**. "Received" means *arrived in good condition*, so `qty_short` becomes 3.
 2. Reason **`DAMAGED`**, with `receiveNote` "Box crushed in transport, 3 bottles broken". The note is required for `DAMAGED` and `OTHER`, and optional for `MISSING` and `MISCOUNT`.
-3. The transfer becomes `RECEIVED_SHORT`, and the line's `resolution` is `PENDING`. The Telegram message lists each line with its reason and note.
-4. The admin opens the pending shortages, reads the note, and resolves it:
-   - `LOSS`: the 3 are written off;
-   - `RETURNED`: the 3 go back to the sender, e.g. for a supplier claim.
+3. The transfer becomes `RECEIVED_SHORT`. The 3 are written off at once (`TRANSFER_LOSS` at `IN_TRANSIT`), and the line's `resolution` is `LOSS`, with who and when.
+   The Telegram message lists each line with its reason and note. Nobody has to decide anything afterwards.
 
 There's no photo upload; the note is the record.
 
@@ -101,9 +99,9 @@ There's no photo upload; the note is the record.
 | --- | --- |
 | Request / cancel | none (only the hold changes) |
 | Send (or direct send) | `TRANSFER_OUT` −`qty_sent` at the sender, `TRANSFER_IN` +`qty_sent` at `IN_TRANSIT` |
-| Receive | `TRANSFER_OUT` −`qty_received` at `IN_TRANSIT`, `TRANSFER_IN` +`qty_received` at the receiver (skipped when 0). The shortage stays in `IN_TRANSIT` |
-| Resolve `LOSS` | `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` |
-| Resolve `RETURNED` | `TRANSFER_RETURN` −`qty_short` at `IN_TRANSIT`, `TRANSFER_RETURN` +`qty_short` at the sender |
+| Receive | `TRANSFER_OUT` −`qty_received` at `IN_TRANSIT`, `TRANSFER_IN` +`qty_received` at the receiver (skipped when 0), and `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` for a short line |
+| Resolve `LOSS` (older `PENDING` lines only) | `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` |
+| Resolve `RETURNED` (older `PENDING` lines only) | `TRANSFER_RETURN` −`qty_short` at `IN_TRANSIT`, `TRANSFER_RETURN` +`qty_short` at the sender |
 
 The rule that matters: every location's `stock_levels` equals the sum of its movements, and `IN_TRANSIT` holds exactly what's on the road or not yet resolved.
 
@@ -182,10 +180,9 @@ sequenceDiagram
   T->>DB: SELECT transfer FOR UPDATE (REQUESTED)
   T->>S: move −20 WH_B, +20 IN_TRANSIT
   C->>T: POST /transfers/7/receive (17, DAMAGED, note)
-  T->>S: move −17 IN_TRANSIT, +17 SHOP_C
-  T->>DB: line resolution PENDING; status RECEIVED_SHORT
-  A->>T: POST /transfers/lines/12/resolve LOSS
   T->>S: move −3 IN_TRANSIT (TRANSFER_LOSS)
+  T->>S: move −17 IN_TRANSIT, +17 SHOP_C
+  T->>DB: line resolution LOSS; status RECEIVED_SHORT
 ```
 
 ### List search (2026-12-07)
@@ -224,8 +221,8 @@ sequenceDiagram
   - two simultaneous requests for the same last stock: one 201, one 409;
   - short receive by the cashier on B → C:
     - every receive-body rule (missing line, more than sent, no reason, DAMAGED without a note, reason on a full line);
-    - `RECEIVED_SHORT`, the shortage stays in `IN_TRANSIT`, and the pending-shortages list;
-  - resolve `LOSS` and `RETURNED`, each only once; a cashier can't resolve;
+    - `RECEIVED_SHORT`, the whole sent amount leaves `IN_TRANSIT` (received + written off), `resolution` `LOSS`, and the line is not in the pending-shortages list;
+  - an older `PENDING` line (made with `legacyPending()`): resolve `LOSS` and `RETURNED`, each only once; a cashier can't resolve;
   - direct send and receive;
   - every location's balance equals its movements, and nothing of the test products is left in `IN_TRANSIT`;
   - list filters;

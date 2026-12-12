@@ -41,10 +41,12 @@ The rules are in `backend/docs/features/transfers.md`.
     - received (green when complete, orange `98 (−2)` when short, "—" before receipt);
     - status pill (amber requested, blue in transit, green received, orange short, grey cancelled);
     - a › button.
-  - **›** opens `TransferDetailModal`. Its footer holds the actions this user may take now (`canDo`): Send, Receive, Cancel request.
+  - **›** on a transfer still to act on opens `TransferDetailModal`. Its footer holds the actions this user may take now (`canDo`): Send, Receive, Cancel request.
+  - **›** on a received transfer (`RECEIVED` / `RECEIVED_SHORT`) opens its own page instead: `/transfers/:id` (`transferDetail`), or `/pos/transfers/:id` (`posTransferDetail`) in the POS.
+    `TransferDetailView` loads it with `transferService.get(id)` and shows the title, status, Save as image and every column. A shortage is written off when the receiver confirms (since 2026-12-11), so the page has nothing to decide: no Write off or Return to sender.
   - **Save as image** (2026-12-11, left of the footer, every transfer): an A4 portrait PNG `TRF-0004.png` (1588 × 2246 px; taller only for a list longer than one page) with the centred title (no status), route, who and when, the note, each product (No., name, code, Quantity = requested amount, or sent for a direct send) and the total, to send to the warehouse in a chat. Drawn on a canvas by `utils/listImage.ts` `renderListImage()` in the app's font (Khmer as on screen), saved with `saveFile()`; an error toast if the browser can't make it.
   - The page fills the screen below the top bar: the card stretches to the bottom, only the rows scroll (`BaseTable fill`, sticky header), and `BasePagination` (10 per page) stays at the bottom. On screens shorter than about 36rem the page scrolls instead.
-  - **Short lines are resolved in the details.** There's no separate Shortages view (removed 2026-12-07). Filter by "Received short", open the transfer with ›, and each line still `PENDING` shows **Return to sender** / **Write off** (admin only, `canResolve`) with the usual confirmation. The details stay in step after the list reloads. `GET /transfers/shortages` still exists in the API, unused by the screen.
+  - **Short lines are written off on receipt** (since 2026-12-11; there's no separate Shortages view since 2026-12-07). Filter by "Received short", open the transfer with › (its own page): the table has no Reason column; a short line's product (with ⌄) opens a row underneath with **Reason** and "Damaged : <note>" (no status line). The receive toast says "Receipt confirmed. The shortage was written off." `GET /transfers/shortages` and `POST …/resolve` still exist in the API for older `PENDING` lines, unused by the screens.
   - The cashier's list is limited to transfers to Shop C.
   - `?status=REQUESTED` preselects the status filter; the request page returns there after a new request.
   - `transferCode()` and `transferTotals()` (`utils/transferRules.ts`) build the code and the totals, with decimal.js, never `Number()`.
@@ -54,7 +56,7 @@ The rules are in `backend/docs/features/transfers.md`.
     - DAMAGED and OTHER also need a note ("What happened?");
     - more than sent is refused.
     These are the same rules as the backend.
-  - **`TransferDetailModal`:** who requested, sent, received or cancelled, and when, plus requested / sent / received / short, reason, note and decision per line.
+  - **`TransferDetailPanel`** (shared by the drawer and the page; `useTransferDetail()` holds the steps text, units and the PNG export):** who requested, sent, received or cancelled, and when, plus the product lines. Until the receiver confirms, the table shows only Product ("name • code") and Requested (Sent for a direct send), each amount with its unit ("4 គ្រឿង"; the backend joins `product.unit`); after receipt it shows requested / sent / received / short, reason, note and decision per line.
   - **`TransferStatusBadge`**.
 - `utils/transferRules.ts`: `canDo(role, action, transfer)` decides which buttons a row shows. Each action needs the right status, and the cashier gets cancel and receive on WH_B → SHOP_C only. The backend checks the same rules again.
 - `utils/quantity.ts`: quantities are decimal strings like money. `isQuantity`, `quantityGreaterThan`, `quantityLessThan` and `formatQuantity` use decimal.js, never `Number()`.
@@ -79,7 +81,7 @@ The rules are in `backend/docs/features/transfers.md`.
   - `utils/__tests__/quantity.spec.ts`;
   - `utils/__tests__/transferRules.spec.ts` (routes, status and role rules);
   - `components/transfers/__tests__/ReceiveTransferModal.spec.ts` (full receipt; reason, then note required for DAMAGED; more than sent refused; the exact request body);
-  - `components/transfers/__tests__/TransferDetailModal.spec.ts` (the PNG's title, route, rows, total and file name; error path) and `utils/__tests__/listImage.spec.ts` (drawn texts, canvas size, ellipsis). By hand: open a requested transfer, Save as image, check the Khmer names in the PNG.
+  - `views/__tests__/TransferDetailView.spec.ts` (the page, admin write-off, cashier view, not found), `views/__tests__/TransfersView.spec.ts` (received → page, POS page) and `components/transfers/__tests__/TransferDetailModal.spec.ts` (the PNG's title, route, rows, total and file name; error path) and `utils/__tests__/listImage.spec.ts` (drawn texts, canvas size, ellipsis). By hand: open a requested transfer, Save as image, check the Khmer names in the PNG.
   - `views/__tests__/TransfersView.spec.ts` (row cells: code, route pill, totals, short "98 (−2)"; status, route and search filters sent to the API; `?status=`; the detail's actions per role; resolving a short line from the details, and no resolve buttons for the cashier; the cashier limited to Shop C).
   - `views/__tests__/TransferCreateView.spec.ts` (available stock, category counts and search; tap, stepper limit and total; over-available blocked; the exact request body and the return to open requests; the cashier gets only Warehouse B → Shop C and no direct send).
 - **By hand:** start the backend and `npm run dev`.
