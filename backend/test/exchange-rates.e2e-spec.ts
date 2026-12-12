@@ -114,6 +114,30 @@ describe('Exchange rate from NBC (e2e)', () => {
     expect((await sync().expect(200)).body.status).toBe('unchanged');
   });
 
+  it('keeps a rate set by hand until NBC publishes a new figure', async () => {
+    const lastNbc = (await current()).sourceRate as string; // from the test above
+    const manual = await http()
+      .post('/api/exchange-rates')
+      .set('Cookie', admin)
+      .send({ rate: '4071' })
+      .expect(201);
+    expect(manual.body).toMatchObject({ rate: '4071.0000', source: 'MANUAL' });
+    await http().post('/api/exchange-rates').set('Cookie', cashier).send({ rate: '4000' }).expect(403);
+
+    // NBC still answers its older figure: the hand-set rate stays.
+    fetchSpy.mockResolvedValueOnce(nbcAnswer(Number(lastNbc)));
+    expect((await sync().expect(200)).body).toMatchObject({
+      status: 'unchanged',
+      current: { rate: '4071.0000', source: 'MANUAL' },
+    });
+    // NBC publishes a new figure: it replaces the hand-set rate.
+    fetchSpy.mockResolvedValueOnce(nbcAnswer(4070));
+    expect((await sync().expect(200)).body).toMatchObject({
+      status: 'saved',
+      current: { rate: '4070.0000', source: 'NBC' },
+    });
+  });
+
   it('keeps the current rate when NBC is down or answers nonsense (502)', async () => {
     const kept = await current();
     fetchSpy.mockResolvedValueOnce(new Response('down', { status: 503 }));

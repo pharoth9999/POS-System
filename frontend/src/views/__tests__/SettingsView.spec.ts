@@ -67,6 +67,11 @@ describe('SettingsView', () => {
     }))
   })
 
+  // The settings forms, without the exchange-rate card's "Set rate" form.
+  function pageForms() {
+    return wrapper.findAll('form').filter((f) => f.attributes('data-testid') !== 'exchange-rate-manual')
+  }
+
   afterEach(() => {
     wrapper?.unmount()
     vi.clearAllMocks()
@@ -75,7 +80,7 @@ describe('SettingsView', () => {
   it('loads and saves the low-stock threshold', async () => {
     await mountView()
 
-    const thresholdForm = wrapper.findAll('form')[0]!
+    const thresholdForm = pageForms()[0]!
     const input = thresholdForm.find('input')
     expect((input.element as HTMLInputElement).value).toBe('10')
 
@@ -90,7 +95,7 @@ describe('SettingsView', () => {
     await mountView()
 
     expect(memberService.listLevels).toHaveBeenCalledTimes(1)
-    const forms = wrapper.findAll('form')
+    const forms = pageForms()
     const levelForm = forms[2]!
     const inputs = levelForm.findAll('input')
     expect(inputs).toHaveLength(3)
@@ -109,7 +114,7 @@ describe('SettingsView', () => {
   it('sequences updates cleanly when raising multiple thresholds at once', async () => {
     await mountView()
 
-    const levelForm = wrapper.findAll('form')[2]!
+    const levelForm = pageForms()[2]!
     const inputs = levelForm.findAll('input')
 
     // Raise Silver above the old Gold threshold while raising Gold too:
@@ -129,7 +134,7 @@ describe('SettingsView', () => {
   it('sequences decreases before increases without breaking intermediate order', async () => {
     await mountView()
 
-    const levelForm = wrapper.findAll('form')[2]!
+    const levelForm = pageForms()[2]!
     const inputs = levelForm.findAll('input')
 
     await inputs[0]!.setValue('5000')
