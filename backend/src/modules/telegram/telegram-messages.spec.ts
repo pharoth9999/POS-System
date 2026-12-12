@@ -144,6 +144,8 @@ describe('telegram messages', () => {
       threshold: '10.000',
       time: '2026-12-04T03:30:00.000Z',
     });
-    expect(low).toContain('ផ្សារ: នៅសល់ <b>4</b> (កម្រិត 10)');
+    expect(low).toContain('<b>⚠️ ស្តុកជិតអស់</b> 📍 ផ្សារ');
+    expect(low).toContain('Coca-Cola <code>P12</code> ស្តុកនៅសល់: <b>4</b>');
+    expect(low).toContain('🕒 04/12/2026 10:30');
   });
 });
