@@ -7,7 +7,7 @@ The admin Users page loads accounts from the backend, supports server-side searc
 ## How it works
 - `UsersView.vue` loads `/users` through `userService.list()` on mount and whenever the search, page, or page size changes.
 - The create, edit, activation, and password-reset actions call their matching user service methods. The backend remains the source of truth for uniqueness, roles, password hashing, and self-deactivation protection.
-- Table rows display backend fields: name, username, role, active status, and last login. Empty and network error states are translated.
+- Table rows display backend fields: name, username, role, active status, and last login. Role and active status use pill badges. Empty and network error states are translated.
 - Search is debounced; request sequence ids prevent an older response from replacing newer results.
 - User creation and changes refresh the current server-backed list and show translated toast feedback.
 - Each name links to the user's page (`/users/:id`, `UserDetailView.vue`, route `userDetail`, sidebar item Users).

@@ -96,13 +96,17 @@ describe('UsersView', () => {
     expect(scroller.className).toContain('overflow-auto')
   })
 
-  it('links each name to that user\'s detail page', async () => {
+  it('renders roles as status-style pills', async () => {
     await mountView()
-    const links = wrapper.findAll('[data-testid="user-link"]')
-    expect(links).toHaveLength(sampleUsers.length)
-    const zoe = links.find((link) => link.text().includes('Zoe Inactive'))!
-    expect(JSON.parse(zoe.attributes('data-to')!)).toEqual({ name: 'userDetail', params: { id: '1' } })
-    expect(zoe.attributes('aria-label')).toBe('Open Zoe Inactive')
+
+    const roleBadge = wrapper
+      .findAll('tbody tr span')
+      .find((span) => span.text() === i18n.global.t('roles.CASHIER'))
+
+    expect(roleBadge?.classes()).toEqual(
+      expect.arrayContaining(['min-w-24', 'rounded-full', 'bg-slate-100']),
+    )
+    expect(roleBadge?.classes()).not.toContain('border')
   })
 
   it('sorts users via the toolbar BaseSelect without clickable column headers', async () => {

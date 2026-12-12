@@ -158,7 +158,7 @@
     "sortLastLoginDesc": "ចូលចុងក្រោយ (ថ្មី–ចាស់)",
     "sortActiveFirst": "ស្ថានភាព (សកម្មមុនគេ)",
     "pageSummary": "ទំព័រ {page} នៃ {totalPages}",
-    "rowsPerPage": "ចំនួនជួរក្នុងមួយទំព័រ", "detailTitle": "អ្នកប្រើប្រាស់", "openUser": "បើក {name}"
+    "rowsPerPage": "ចំនួនជួរក្នុងមួយទំព័រ"
   },
   "roles": {
     "ADMIN": "អ្នកគ្រប់គ្រង",
@@ -563,18 +563,20 @@
     "paymentMethod": "វិធីបង់",
     "paymentAmount": "ចំនួនទឹកប្រាក់",
     "paymentUsd": "គិតជា USD",
-    "paymentNote": "កំណត់ចំណាំ"
-  },
-  "userActivity": {
-    "back": "ត្រឡប់ទៅអ្នកប្រើប្រាស់", "createdAt": "បានបង្កើត", "notFound": "រកមិនឃើញអ្នកប្រើប្រាស់នេះទេ។", "loadError": "មិនអាចផ្ទុកសកម្មភាពបានទេ។", "tabsLabel": "ប្រវត្តិអ្នកប្រើប្រាស់", "tabActivity": "សកម្មភាព",
-    "tabAccount": "ប្រវត្តិគណនី", "count": "{count} កំណត់ត្រា | {count} កំណត់ត្រា", "period": "រយៈពេល", "periodAll": "គ្រប់ពេល", "periodToday": "ថ្ងៃនេះ", "period7d": "៧ ថ្ងៃចុងក្រោយ",
-    "period30d": "៣០ ថ្ងៃចុងក្រោយ", "area": "ផ្នែក", "allAreas": "គ្រប់ផ្នែក", "when": "កាលបរិច្ឆេទ និងម៉ោង", "action": "សកម្មភាព", "record": "កំណត់ត្រា",
-    "details": "ព័ត៌មានលម្អិត", "by": "ដោយ", "system": "ប្រព័ន្ធ", "view": "មើលព័ត៌មានលម្អិត", "viewFor": "មើល {action} នៅ {date}", "moreChanges": "+{count} ទៀត",
-    "productCount": "{count} ទំនិញ | {count} ទំនិញ", "items": "{count} ធាតុ | {count} ធាតុ", "yes": "បាទ/ចាស", "no": "ទេ", "field": "ព័ត៌មាន", "before": "មុន",
-    "after": "ក្រោយ", "value": "តម្លៃ", "noFields": "មិនមានព័ត៌មានលម្អិតបានកត់ត្រាទេ។", "emptyActivity": "អ្នកប្រើប្រាស់នេះមិនទាន់មានសកម្មភាពនៅឡើយទេ។", "emptyAccount": "គណនីនេះមិនទាន់មានការផ្លាស់ប្តូរនៅឡើយទេ។", "emptyFiltered": "គ្មានអ្វីត្រូវនឹងតម្រងទាំងនេះទេ។",
-    "areas": { "products": "ទំនិញ", "stock": "ស្តុក", "sales": "ការលក់", "transfers": "ការផ្ទេរ", "members": "សមាជិក", "suppliers": "អ្នកផ្គត់ផ្គង់", "users": "អ្នកប្រើប្រាស់", "signIn": "ការចូលប្រើ" },
-    "actions": { "CREATE": "បានបង្កើត", "UPDATE": "បានកែ", "DELETE": "បានលុប", "ACTIVATE": "បានបើកដំណើរការ", "DEACTIVATE": "បានបិទដំណើរការ", "CHANGE_PRICE": "បានប្តូរតម្លៃ", "SET_IMAGE": "បានដាក់រូបភាព", "REMOVE_IMAGE": "បានដករូបភាព", "STOCK_IN": "បញ្ចូលស្តុក", "STOCK_OUT": "ដកស្តុកចេញ", "VOID": "បានលុបចោលការលក់", "TRANSFER_REQUEST": "បានស្នើផ្ទេរ", "TRANSFER_SEND": "បានផ្ញើការផ្ទេរ", "TRANSFER_RECEIVE": "បានទទួលការផ្ទេរ", "TRANSFER_CANCEL": "បានបោះបង់ការផ្ទេរ", "TRANSFER_RESOLVE": "បានដោះស្រាយការខ្វះ", "RESET_PASSWORD": "បានកំណត់ពាក្យសម្ងាត់ឡើងវិញ", "PASSWORD_CHANGE": "បានប្តូរពាក្យសម្ងាត់", "LOGIN": "បានចូល", "LOGOUT": "បានចាកចេញ" },
-    "entities": { "product": "ទំនិញ", "purchase": "ការទិញ", "stock_movement": "ស្តុក", "sale": "ការលក់", "transfer": "ការផ្ទេរ", "transfer_line": "ជួរការផ្ទេរ", "member": "សមាជិក", "member_level": "កម្រិតសមាជិក", "supplier": "អ្នកផ្គត់ផ្គង់", "user": "អ្នកប្រើប្រាស់", "auth": "ការចូលប្រើ" },
-    "fields": { "username": "ឈ្មោះអ្នកប្រើ", "fullName": "ឈ្មោះពេញ", "role": "តួនាទី", "isActive": "សកម្ម", "deactivatedAt": "បានបិទនៅ", "deletedAt": "បានលុបនៅ", "passwordReset": "កំណត់ពាក្យសម្ងាត់ឡើងវិញ", "code": "លេខកូដ", "name": "ឈ្មោះ", "nameKm": "ឈ្មោះខ្មែរ", "nameEn": "ឈ្មោះអង់គ្លេស", "categoryId": "ប្រភេទ", "unitId": "ឯកតា", "buyPrice": "តម្លៃទិញ", "sellPrice": "តម្លៃលក់", "phone": "ទូរស័ព្ទ", "minTotalSpend": "ការចំណាយសរុបអប្បបរមា", "status": "ស្ថានភាព", "lines": "ជួរ", "movements": "ទំនិញ", "costUpdates": "ការប្តូរថ្លៃដើម", "type": "ប្រភេទ", "locationId": "ទីតាំង", "supplierId": "អ្នកផ្គត់ផ្គង់", "reason": "មូលហេតុ", "note": "កំណត់សម្គាល់", "currency": "រូបិយប័ណ្ណ", "rate": "អត្រាប្តូរប្រាក់", "total": "សរុប", "totalUsd": "សរុប (USD)", "resolution": "ដំណោះស្រាយ", "qtyShort": "បរិមាណខ្វះ", "transferId": "ការផ្ទេរ", "productId": "ទំនិញ" }
+    "paymentNote": "កំណត់ចំណាំ",
+    "infoTitle": "ព័ត៌មានសមាជិក",
+    "salesTab": "ប្រវត្តិការទិញ ({count})",
+    "debtsTab": "ប្រវត្តិការសងប្រាក់ ({count})",
+    "salesCount": "{count} ការទិញ | {count} ការទិញ",
+    "debtsCount": "{count} ការសងប្រាក់ | {count} ការសងប្រាក់",
+    "historyTabsLabel": "ប្រវត្តិសមាជិក",
+    "searchSalesPlaceholder": "ស្វែងរកលេខវិក្កយបត្រ…",
+    "searchDebtsPlaceholder": "ស្វែងរកតាមវិធីបង់ ឬកំណត់ចំណាំ…",
+    "emptyHistoryFiltered": "គ្មានទិន្នន័យត្រូវនឹងការស្វែងរកទេ។",
+    "saleStatuses": {
+      "PAID": "បានទូទាត់",
+      "CREDIT": "ជំពាក់",
+      "VOIDED": "បានលុបចោល"
+    }
   }
 }

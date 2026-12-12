@@ -8,13 +8,15 @@ Requires Node 22+ and Docker.
 
 ```bash
 cd backend
-cp .env.example .env          # then set SEED_ADMIN_PASSWORD and CORS_ORIGIN
+cp .env.example .env          # then set ADMIN_PASSWORD and CORS_ORIGIN
 npm install
 npm run db:up                 # Postgres on 127.0.0.1:5433 (see ../infra/README.md)
 npm run migration:run         # creates the tables
-npm run seed                  # Warehouse A, Warehouse B, Shop C + admin user
+npm run seed                  # sample catalog, stock, members + admin user
 npm run start:dev             # http://localhost:3000/api
 ```
+
+To also seed a local cashier account, set `SEED_CASHIER_PASSWORD` in `.env` (8 characters minimum); `SEED_CASHIER_USERNAME` defaults to `cashier`. Leave the password unset to skip the account.
 
 Swagger UI: <http://localhost:3000/api/docs>.
 

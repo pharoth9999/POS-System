@@ -5,6 +5,7 @@ import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
 import { PaymentMethod } from '../../common/enums/payment-method.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { money, toMoneyString } from '../../common/money/money.js';
+import { AuditLog } from '../../modules/audit/entities/audit-log.entity.js';
 import { Category } from '../../modules/categories/entities/category.entity.js';
 import { DebtPayment } from '../../modules/debts/entities/debt-payment.entity.js';
 import { Location, LocationType } from '../../modules/locations/entities/location.entity.js';
@@ -14,9 +15,12 @@ import {
   MEMBER_CODE_SEQUENCE,
   Member,
 } from '../../modules/members/entities/member.entity.js';
+import { Product } from '../../modules/products/entities/product.entity.js';
+import { ProductPriceHistory } from '../../modules/products/entities/product-price-history.entity.js';
 import { PaymentDirection, SalePayment } from '../../modules/sales/entities/sale-payment.entity.js';
 import { RECEIPT_NO_SEQUENCE, Sale, SaleStatus } from '../../modules/sales/entities/sale.entity.js';
 import { ExchangeRate, RateSource } from '../../modules/settings/entities/exchange-rate.entity.js';
+import { MovementType, StockMovement } from '../../modules/stock/entities/stock-movement.entity.js';
 import { Unit } from '../../modules/units/entities/unit.entity.js';
 import { User } from '../../modules/users/entities/user.entity.js';
 import { AppDataSource } from '../data-source.js';
@@ -56,10 +60,65 @@ const CATEGORIES: Array<Pick<Category, 'nameKm' | 'nameEn'>> = [
   { nameKm: 'ភេសជ្ជៈ', nameEn: 'Drinks' },
 ];
 
+const SAMPLE_PRODUCTS = [
+  {
+    code: '8851234500017',
+    nameKm: 'ឆ្នាំងបាយ Sharp 1.8L',
+    nameEn: 'Sharp rice cooker 1.8L',
+    category: 'Rice cookers',
+    unit: 'Piece',
+    buyPrice: '18.50',
+    sellPrice: '24.00',
+  },
+  {
+    code: '8851234500024',
+    nameKm: 'កង្ហារឈរ Hatari 16"',
+    nameEn: 'Hatari stand fan 16"',
+    category: 'Fans',
+    unit: 'Piece',
+    buyPrice: '21.00',
+    sellPrice: '27.50',
+  },
+  {
+    code: 'SL-001',
+    nameKm: 'សោរទ្វារ Solex',
+    nameEn: 'Solex door lock, brass',
+    category: 'Locks',
+    unit: 'Piece',
+    buyPrice: '6.20',
+    sellPrice: '9.00',
+  },
+  {
+    code: 'EW-2.5',
+    nameKm: 'ខ្សែរភ្លើង 2.5mm (100m)',
+    nameEn: 'Electrical wire 2.5mm (100m)',
+    category: 'Electrical wires',
+    unit: 'Box',
+    buyPrice: '32.00',
+    sellPrice: '39.90',
+  },
+  {
+    code: '8850999320014',
+    nameKm: 'ទឹកក្រូច',
+    nameEn: null,
+    category: 'Drinks',
+    unit: 'Case',
+    buyPrice: '7.80',
+    sellPrice: '9.60',
+  },
+] as const;
+
+const SAMPLE_OPENING_STOCK = [
+  { locationCode: 'WH_A', quantity: '20.000' },
+  { locationCode: 'SHOP_C', quantity: '4.000' },
+] as const;
+
 /** Starting USD -> KHR rate (riel per dollar). */
 const USD_KHR_RATE = '4100.0000';
 
 const TEST_DEBT_MEMBER_PHONE = '099887766';
+const SAMPLE_STOCK_REF_TYPE = 'seed';
+const SAMPLE_STOCK_NOTE = 'Sample opening stock';
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
@@ -226,6 +285,48 @@ async function seed(): Promise<void> {
         console.log(`Admin "${adminUsername}" created (id ${admin.id})`);
       }
 
+      const cashierPassword = process.env.SEED_CASHIER_PASSWORD;
+      if (cashierPassword) {
+        const cashierUsername = (process.env.SEED_CASHIER_USERNAME ?? 'cashier')
+          .trim()
+          .toLowerCase();
+        if (cashierPassword.length < 8) {
+          throw new Error(
+            'SEED_CASHIER_PASSWORD must be at least 8 characters',
+          );
+        }
+        if (!cashierUsername || cashierUsername.length > 50) {
+          throw new Error(
+            'SEED_CASHIER_USERNAME must be between 1 and 50 characters',
+          );
+        }
+        if (cashierUsername === adminUsername) {
+          throw new Error(
+            'SEED_CASHIER_USERNAME must differ from ADMIN_USERNAME',
+          );
+        }
+        const cashier = await users.findOneBy({ username: cashierUsername });
+        if (cashier) {
+          console.log(`Cashier "${cashierUsername}" already exists, skipped`);
+        } else {
+          const createdCashier = await users.save(
+            users.create({
+              username: cashierUsername,
+              fullName: 'Test Cashier',
+              role: Role.CASHIER,
+              passwordHash: await bcrypt.hash(cashierPassword, BCRYPT_ROUNDS),
+            }),
+          );
+          console.log(
+            `Cashier "${cashierUsername}" created (id ${createdCashier.id})`,
+          );
+        }
+      } else {
+        console.log(
+          'Cashier user skipped (set SEED_CASHIER_PASSWORD to create one)',
+        );
+      }
+
       // exchange_rates is append-only, so only add the first rate if none exists yet.
       const rates = manager.getRepository(ExchangeRate);
       const pair = { fromCurrency: CurrencyCode.USD, toCurrency: CurrencyCode.KHR };
@@ -269,6 +370,120 @@ async function seed(): Promise<void> {
         newMembers += 1;
       }
       console.log(`Members: ${newMembers} new`);
+
+      const categoryRepo = manager.getRepository(Category);
+      const unitRepo = manager.getRepository(Unit);
+      const productRepo = manager.getRepository(Product);
+      const priceHistoryRepo = manager.getRepository(ProductPriceHistory);
+      const auditRepo = manager.getRepository(AuditLog);
+      const categories = new Map(
+        (await categoryRepo.findBy({ isActive: true })).map((category) => [
+          category.nameEn,
+          category,
+        ]),
+      );
+      const units = new Map(
+        (await unitRepo.findBy({ isActive: true })).map((unit) => [
+          unit.nameEn,
+          unit,
+        ]),
+      );
+      const sampleProducts: Product[] = [];
+      let newProducts = 0;
+
+      for (const sample of SAMPLE_PRODUCTS) {
+        let product = await productRepo.findOneBy({ code: sample.code });
+        if (!product) {
+          const category = categories.get(sample.category);
+          const unit = units.get(sample.unit);
+          if (!category || !unit) {
+            throw new Error(
+              `Missing sample product category or unit for ${sample.code}`,
+            );
+          }
+          const fields = {
+            code: sample.code,
+            nameKm: sample.nameKm,
+            nameEn: sample.nameEn,
+            categoryId: category.id,
+            unitId: unit.id,
+            buyPrice: sample.buyPrice,
+            sellPrice: sample.sellPrice,
+          };
+          product = await productRepo.save(productRepo.create(fields));
+          await priceHistoryRepo.insert({
+            productId: product.id,
+            buyPrice: product.buyPrice,
+            sellPrice: product.sellPrice,
+            changedBy: admin.id,
+          });
+          await auditRepo.save(
+            auditRepo.create({
+              userId: admin.id,
+              action: 'CREATE',
+              entity: 'product',
+              entityId: product.id,
+              after: fields,
+            }),
+          );
+          newProducts += 1;
+        }
+        sampleProducts.push(product);
+      }
+      console.log(`Products: ${newProducts} new`);
+
+      const locationRepo = manager.getRepository(Location);
+      const locationsByCode = new Map(
+        (await locationRepo.find()).map((location) => [
+          location.code,
+          location,
+        ]),
+      );
+      const stockMovements = manager.getRepository(StockMovement);
+      let newStockEntries = 0;
+      for (const product of sampleProducts) {
+        for (const opening of SAMPLE_OPENING_STOCK) {
+          const location = locationsByCode.get(opening.locationCode);
+          if (!location) {
+            throw new Error(
+              `Missing sample stock location ${opening.locationCode}`,
+            );
+          }
+          if (
+            await stockMovements.existsBy({
+              productId: product.id,
+              locationId: location.id,
+              type: MovementType.STOCK_IN,
+              refType: SAMPLE_STOCK_REF_TYPE,
+              note: SAMPLE_STOCK_NOTE,
+            })
+          ) {
+            continue;
+          }
+
+          await manager.query(
+            `INSERT INTO "stock_levels" ("location_id", "product_id", "quantity")
+             VALUES ($1, $2, $3)
+             ON CONFLICT ("location_id", "product_id")
+             DO UPDATE SET "quantity" = "stock_levels"."quantity" + EXCLUDED."quantity",
+               "updated_at" = now()`,
+            [location.id, product.id, opening.quantity],
+          );
+          await stockMovements.insert({
+            productId: product.id,
+            locationId: location.id,
+            qtyChange: opening.quantity,
+            type: MovementType.STOCK_IN,
+            refType: SAMPLE_STOCK_REF_TYPE,
+            refId: null,
+            unitCost: product.buyPrice,
+            userId: admin.id,
+            note: SAMPLE_STOCK_NOTE,
+          });
+          newStockEntries += 1;
+        }
+      }
+      console.log(`Sample stock entries: ${newStockEntries} new`);
 
       const debtMember = await members.findOneBy({ phone: TEST_DEBT_MEMBER_PHONE });
       if (debtMember) {

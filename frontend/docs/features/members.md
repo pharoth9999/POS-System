@@ -10,7 +10,7 @@ Admins and cashiers can view the member directory, search by name, phone, or mem
 
 - `MembersView.vue` renders at `/members` (`AdminLayout`) and `/pos/members` (`CashierLayout`, linked from the cashier top bar in `CashierLayout.vue`) so cashiers can register members directly from the POS workspace.
 - `MemberDetailView.vue` renders at `/members/:id` and `/pos/members/:id`, showing summary KPI cards and tables for recent purchases and debt payment history.
-- `MemberLevelBadge.vue` displays the `Silver`, `Gold`, `Diamond`, or `Standard` pill matching the role badge style in `UsersView.vue`.
+- `MemberLevelBadge.vue` displays the `Silver`, `Gold`, `Diamond`, or `Standard` pill using the stock-status badge shape and distinct tier colors; Standard is gray and Silver is silver-toned.
 - `memberService.ts` wraps `GET /members`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, and `DELETE /members/:id` using the types in `src/types/member.ts`.
 
 ## Behind the scenes
