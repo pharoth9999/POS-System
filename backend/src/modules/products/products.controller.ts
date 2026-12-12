@@ -17,6 +17,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
+  ApiNoContentResponse,
   ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -127,7 +128,7 @@ export class ProductsController {
     return this.productsService.update(id, dto, request.user.id);
   }
 
-  /** Deactivate or reactivate. Products are never deleted, so old sales keep working. */
+  /** Deactivate or reactivate. A product in use can't be deleted, only deactivated, so old sales keep working. */
   @Patch(':id/active')
   @Roles(Role.ADMIN)
   @ApiOkResponse({ type: ProductResponseDto })
@@ -138,6 +139,26 @@ export class ProductsController {
     @Body() dto: SetActiveDto,
   ) {
     return this.productsService.setActive(id, dto.isActive, request.user.id);
+  }
+
+  /**
+   * Delete a product nothing uses, with its price history and image. One with sales, purchases,
+   * transfers or stock history (409, the message gives the counts) can only be deactivated.
+   */
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Deleted, with its price history and image files' })
+  @ApiErrorResponses({
+    400: 'Invalid id',
+    404: 'Unknown product',
+    409: 'In use, e.g. "This product has 37 sales and stock history. Mark it inactive instead."',
+  })
+  remove(
+    @Req() request: Request & { user: AuthUser },
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.productsService.remove(id, request.user.id);
   }
 
   /**

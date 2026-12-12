@@ -1,6 +1,7 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -15,6 +16,13 @@ import { DebtPayment } from '../../debts/entities/debt-payment.entity.js';
 import { Sale } from '../../sales/entities/sale.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 import { MemberLevel } from './member-level.entity.js';
+
+/** Postgres sequence for member codes, created in migration MembersCodeSeqAndSoftDelete. */
+export const MEMBER_CODE_SEQUENCE = 'member_code_seq';
+
+export function formatMemberCode(sequenceValue: string | number): string {
+  return `MBR-${String(sequenceValue).padStart(5, '0')}`;
+}
 
 /** visit_count, total_spend, debt_balance are cached and updated in the sale transaction. */
 @Entity('members')
@@ -51,6 +59,9 @@ export class Member {
 
   @MoneyColumn({ default: 0 })
   debtBalance: string;
+
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
 
   @Column({ type: 'bigint', nullable: true })
   createdBy: string | null;

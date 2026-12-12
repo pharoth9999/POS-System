@@ -49,6 +49,17 @@ export const percent: Validator = (value) => {
   return new Decimal(value).gt(100) ? 'validation.percent' : null
 }
 
+/**
+ * A USD→KHR rate typed by hand: 1,000-10,000 riel, up to 4 decimals (the column's scale). The range
+ * is the one the NBC sync accepts, so a slipped digit (407 or 40710) is caught.
+ */
+export const khrRate: Validator = (value) => {
+  if (typeof value !== 'string' || value === '') return null
+  if (!/^\d{1,5}(\.\d{1,4})?$/.test(value)) return 'settings.rate.setInvalid'
+  const rate = new Decimal(value)
+  return rate.lt(1000) || rate.gt(10000) ? 'settings.rate.setInvalid' : null
+}
+
 /** Runs validators in order and returns the first error key. */
 export const validate = (value: unknown, ...validators: Validator[]): string | null => {
   for (const validator of validators) {

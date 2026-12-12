@@ -21,6 +21,7 @@ interface LineBody {
   reason: string | null;
   receiveNote: string | null;
   resolution: string | null;
+  product: { code: string; unit?: { nameKm: string; abbreviation: string | null } };
 }
 interface TransferBody {
   id: string;
@@ -79,6 +80,47 @@ describe('Transfers (e2e)', () => {
       };
     };
     return body.items.find((item) => item.productId === productId);
+  };
+  /**
+   * A request made before 2026-12-11, still waiting as REQUESTED (new requests ship at once,
+   * so the API can't make one any more). Inserted directly; nothing moves, the amounts are held.
+   */
+  const legacyRequest = async (
+    from: Code,
+    to: Code,
+    ...pairs: Array<[string, string]>
+  ): Promise<string> => {
+    const [transfer] = (await db.query(
+      `INSERT INTO transfers (from_location_id, to_location_id, status, created_by)
+       VALUES ($1, $2, 'REQUESTED', (SELECT id FROM users WHERE username = $3))
+       RETURNING id`,
+      [loc[from], loc[to], process.env.ADMIN_USERNAME],
+    )) as Array<{ id: string }>;
+    for (const [productId, quantity] of pairs)
+      await db.query(
+        `INSERT INTO transfer_lines (transfer_id, product_id, qty_requested) VALUES ($1, $2, $3)`,
+        [transfer!.id, productId, quantity],
+      );
+    return transfer!.id;
+  };
+  /**
+   * Turns a short line back into one written before 2026-12-11, still waiting in IN_TRANSIT for an
+   * admin: puts the shortage back in transit (with its movement, so the ledger stays consistent).
+   */
+  const legacyPending = async (lineId: string, productId: string, short: string) => {
+    await db.query(
+      `INSERT INTO stock_movements (product_id, location_id, qty_change, type, ref_type)
+       VALUES ($1, $2, $3, 'TRANSFER_RETURN', 'transfer')`,
+      [productId, loc.IN_TRANSIT, short],
+    );
+    await db.query(
+      `UPDATE stock_levels SET quantity = quantity + $3 WHERE product_id = $1 AND location_id = $2`,
+      [productId, loc.IN_TRANSIT, short],
+    );
+    await db.query(
+      `UPDATE transfer_lines SET resolution = 'PENDING', resolved_by = NULL, resolved_at = NULL WHERE id = $1`,
+      [lineId],
+    );
   };
   /** Every location's balance equals the sum of its movements (the ledger rule). */
   const expectLedgerConsistent = async (productId: string) => {
@@ -217,10 +259,11 @@ describe('Transfers (e2e)', () => {
     });
   });
 
-  describe('request → send → receive (A → B)', () => {
+  describe('request → receive (A → B)', () => {
     let transfer: TransferBody;
 
-    it('holds requested stock: held up, available down, nothing moves', async () => {
+    it('ships a request at once: IN_TRANSIT, the stock leaves the sender', async () => {
+      const transitBefore = await qty('IN_TRANSIT', p1);
       transfer = (
         await post(
           '/requests',
@@ -228,25 +271,34 @@ describe('Transfers (e2e)', () => {
         ).expect(201)
       ).body as TransferBody;
       expect(transfer).toMatchObject({
-        status: 'REQUESTED',
-        sentAt: null,
+        status: 'IN_TRANSIT',
         fromLocation: { code: 'WH_A' },
         toLocation: { code: 'WH_B' },
       });
+      expect(transfer.sentAt).not.toBeNull();
       expect(transfer.createdByUser).not.toHaveProperty('passwordHash');
       expect(transfer.lines.map((l) => [l.qtyRequested, l.qtySent])).toEqual([
-        ['30.000', null],
-        ['10.000', null],
+        ['30.000', '30.000'],
+        ['10.000', '10.000'],
       ]);
-      expect(await qty('WH_A', p1)).toBe('100.000');
+      // Each line carries its product's unit, for "30 គ្រឿង" in the details.
+      for (const line of transfer.lines)
+        expect(line.product.unit).toMatchObject({ nameKm: expect.any(String) });
+      expect(await qty('WH_A', p1)).toBe('70.000');
+      expect(Number(await qty('IN_TRANSIT', p1)) - Number(transitBefore)).toBe(
+        30,
+      );
       expect(await stockRow('WH_A', p1)).toMatchObject({
-        quantity: '100.000',
-        held: '30.000',
+        quantity: '70.000',
+        held: '0.000',
         available: '70.000',
       });
+      // There is no waiting step to send or cancel.
+      await post(`/${transfer.id}/send`).expect(409);
+      await post(`/${transfer.id}/cancel`).expect(409);
     });
 
-    it('refuses to request, write off or direct-send held stock (409)', async () => {
+    it('refuses to request or direct-send more than is available (409)', async () => {
       const over = await post(
         '/requests',
         req('WH_A', 'WH_B', [p1, '71']),
@@ -255,37 +307,7 @@ describe('Transfers (e2e)', () => {
         `WH_A has only 70.000 TRF-${run}-one available, 71 asked`,
       ]);
       await post('', req('WH_A', 'WH_B', [p1, '71'])).expect(409);
-      const out = await http()
-        .post('/api/stock/out')
-        .set('Cookie', admin)
-        .send({
-          locationId: loc.WH_A,
-          reason: 'DAMAGED',
-          lines: lines([p1, '71']),
-        })
-        .expect(409);
-      expect(out.body.message).toContain('30.000 held for transfer requests');
-    });
-
-    it('sends exactly the requested amounts to IN_TRANSIT and releases the hold', async () => {
-      const transitBefore = await qty('IN_TRANSIT', p1);
-      const { body } = (await post(`/${transfer.id}/send`).expect(200)) as {
-        body: TransferBody;
-      };
-      expect(body.status).toBe('IN_TRANSIT');
-      expect(body.sentAt).not.toBeNull();
-      expect(body.lines.map((l) => l.qtySent)).toEqual(['30.000', '10.000']);
       expect(await qty('WH_A', p1)).toBe('70.000');
-      expect(Number(await qty('IN_TRANSIT', p1)) - Number(transitBefore)).toBe(
-        30,
-      );
-      expect(await stockRow('WH_A', p1)).toMatchObject({
-        held: '0.000',
-        available: '70.000',
-      });
-
-      await post(`/${transfer.id}/send`).expect(409);
-      await post(`/${transfer.id}/cancel`).expect(409); // stock has left
     });
 
     it('receives in full: IN_TRANSIT → WH_B, status RECEIVED', async () => {
@@ -312,19 +334,28 @@ describe('Transfers (e2e)', () => {
     });
   });
 
-  describe('cancel', () => {
-    it('releases the hold without moving stock; only while REQUESTED', async () => {
-      const { body } = (await post(
-        '/requests',
-        req('WH_A', 'WH_B', [p1, '20']),
-      ).expect(201)) as {
-        body: TransferBody;
-      };
+  describe('requests from before 2026-12-11 (still REQUESTED)', () => {
+    it('holds their stock: nothing else may take it', async () => {
+      const id = await legacyRequest('WH_A', 'WH_B', [p1, '20']);
       expect(await stockRow('WH_A', p1)).toMatchObject({
+        quantity: '70.000',
         held: '20.000',
         available: '50.000',
       });
-      const cancelled = (await post(`/${body.id}/cancel`).expect(200))
+      await post('/requests', req('WH_A', 'WH_B', [p1, '51'])).expect(409);
+      const out = await http()
+        .post('/api/stock/out')
+        .set('Cookie', admin)
+        .send({
+          locationId: loc.WH_A,
+          reason: 'DAMAGED',
+          lines: lines([p1, '51']),
+        })
+        .expect(409);
+      expect(out.body.message).toContain('20.000 held for transfer requests');
+
+      // Cancel releases the hold without moving stock; only while REQUESTED.
+      const cancelled = (await post(`/${id}/cancel`).expect(200))
         .body as TransferBody;
       expect(cancelled.status).toBe('CANCELLED');
       expect(cancelled.cancelledAt).not.toBeNull();
@@ -333,14 +364,39 @@ describe('Transfers (e2e)', () => {
         held: '0.000',
         available: '70.000',
       });
-      await post(`/${body.id}/cancel`).expect(409);
-      await post(`/${body.id}/send`).expect(409);
+      await post(`/${id}/cancel`).expect(409);
+      await post(`/${id}/send`).expect(409);
+    });
+
+    it('sends exactly the requested amounts and releases the hold', async () => {
+      const id = await legacyRequest('WH_A', 'WH_B', [p2, '5']);
+      const { body } = (await post(`/${id}/send`).expect(200)) as {
+        body: TransferBody;
+      };
+      expect(body.status).toBe('IN_TRANSIT');
+      expect(body.sentAt).not.toBeNull();
+      expect(body.lines.map((l) => l.qtySent)).toEqual(['5.000']);
+      expect(await stockRow('WH_A', p2)).toMatchObject({
+        quantity: '35.000',
+        held: '0.000',
+      });
+      await post(`/${id}/receive`, {
+        lines: [{ productId: p2, qtyReceived: '5' }],
+      }).expect(200);
+    });
+
+    it('the cashier can cancel a B → C request but not an A → B one', async () => {
+      const ab = await legacyRequest('WH_A', 'WH_B', [p1, '1']);
+      await post(`/${ab}/cancel`, {}, cashier).expect(403);
+      await post(`/${ab}/cancel`).expect(200);
+      const bc = await legacyRequest('WH_B', 'SHOP_C', [p1, '1']);
+      await post(`/${bc}/cancel`, {}, cashier).expect(200);
     });
   });
 
   describe('concurrent requests', () => {
     it('lets only one of two requests take the same last stock', async () => {
-      const available = (await stockRow('WH_A', p2))!.available; // 40
+      const available = (await stockRow('WH_A', p2))!.available; // 35
       const both = await Promise.all([
         post('/requests', req('WH_A', 'WH_B', [p2, available])),
         post('/requests', req('WH_A', 'WH_B', [p2, available])),
@@ -349,7 +405,9 @@ describe('Transfers (e2e)', () => {
         201, 409,
       ]);
       const winner = both.find((r) => r.status === 201)!.body as TransferBody;
-      await post(`/${winner.id}/cancel`).expect(200);
+      await post(`/${winner.id}/receive`, {
+        lines: [{ productId: p2, qtyReceived: available }],
+      }).expect(200);
     });
   });
 
@@ -358,7 +416,7 @@ describe('Transfers (e2e)', () => {
     let damagedLine: LineBody;
     let missingLine: LineBody;
 
-    it('the cashier requests from WH_B and the admin sends', async () => {
+    it("the cashier's request leaves WH_B at once", async () => {
       transfer = (
         await post(
           '/requests',
@@ -366,9 +424,8 @@ describe('Transfers (e2e)', () => {
           cashier,
         ).expect(201)
       ).body as TransferBody;
-      transfer = (await post(`/${transfer.id}/send`).expect(200))
-        .body as TransferBody;
       expect(transfer.status).toBe('IN_TRANSIT');
+      expect(await qty('WH_B', p1)).toBe('10.000');
     });
 
     it('checks the receive body (400)', async () => {
@@ -406,7 +463,7 @@ describe('Transfers (e2e)', () => {
       }).expect(400); // reason on a full line
     });
 
-    it('receives short: good items to SHOP_C, the shortage stays in IN_TRANSIT', async () => {
+    it('receives short: good items to SHOP_C, the shortage is written off at once', async () => {
       const transitBefore = Number(await qty('IN_TRANSIT', p1));
       const { body } = (await post(
         `/${transfer.id}/receive`,
@@ -431,28 +488,33 @@ describe('Transfers (e2e)', () => {
         qtyShort: '3.000',
         reason: 'DAMAGED',
         receiveNote: 'Box crushed in transport, 3 bottles broken',
-        resolution: 'PENDING',
+        resolution: 'LOSS',
+        resolvedAt: expect.any(String),
       });
       expect(missingLine).toMatchObject({
         qtyShort: '2.000',
         reason: 'MISSING',
         receiveNote: null,
+        resolution: 'LOSS',
       });
       expect(await qty('SHOP_C', p1)).toBe('17.000');
       expect(await qty('WH_B', p1)).toBe('10.000');
-      expect(transitBefore - Number(await qty('IN_TRANSIT', p1))).toBe(17);
+      // All 20 leave IN_TRANSIT: 17 to SHOP_C, 3 written off. Nothing waits for an admin.
+      expect(transitBefore - Number(await qty('IN_TRANSIT', p1))).toBe(20);
 
       const { body: pending } = (await http()
         .get('/api/transfers/shortages')
         .query({ limit: 100 })
         .set('Cookie', admin)
         .expect(200)) as { body: { items: Array<{ id: string }> } };
-      expect(pending.items.map((l) => l.id)).toEqual(
-        expect.arrayContaining([damagedLine.id, missingLine.id]),
-      );
+      expect(pending.items.map((l) => l.id)).not.toContain(damagedLine.id);
+      expect(pending.items.map((l) => l.id)).not.toContain(missingLine.id);
+      await post(`/lines/${damagedLine.id}/resolve`, { resolution: 'LOSS' }).expect(409);
     });
 
-    it('resolves LOSS (write-off) and RETURNED (back to the sender), once each', async () => {
+    it('still resolves an older line waiting in IN_TRANSIT: LOSS and RETURNED, once each', async () => {
+      await legacyPending(damagedLine.id, p1, '3');
+      await legacyPending(missingLine.id, p2, '2');
       const transit = Number(await qty('IN_TRANSIT', p1));
       await post(
         `/lines/${damagedLine.id}/resolve`,
@@ -481,22 +543,6 @@ describe('Transfers (e2e)', () => {
       await post('/lines/999999999/resolve', { resolution: 'LOSS' }).expect(
         404,
       );
-    });
-
-    it('the cashier can cancel a B → C request but not an A → B one', async () => {
-      const ab = (
-        await post('/requests', req('WH_A', 'WH_B', [p1, '1'])).expect(201)
-      ).body as TransferBody;
-      await post(`/${ab.id}/cancel`, {}, cashier).expect(403);
-      await post(`/${ab.id}/cancel`).expect(200);
-      const bc = (
-        await post(
-          '/requests',
-          req('WH_B', 'SHOP_C', [p1, '1']),
-          cashier,
-        ).expect(201)
-      ).body as TransferBody;
-      await post(`/${bc.id}/cancel`, {}, cashier).expect(200);
     });
   });
 
@@ -528,6 +574,38 @@ describe('Transfers (e2e)', () => {
         [loc.IN_TRANSIT, p1, p2],
       )) as Array<{ left: string }>;
       expect(Number(row!.left)).toBe(0);
+    });
+
+    it('searches by product code or name and by transfer code', async () => {
+      const list = async (search: string) =>
+        (
+          (await http()
+            .get('/api/transfers')
+            .query({ search, limit: 100 })
+            .set('Cookie', admin)
+            .expect(200)) as { body: { items: TransferBody[] } }
+        ).body.items;
+
+      const byProduct = await list(`TRF-${run}-two`);
+      expect(byProduct.length).toBeGreaterThan(0);
+      for (const transfer of byProduct)
+        expect(transfer.lines.map((l) => l.productId)).toContain(p2);
+      // A matching transfer comes back with all its lines, not only the matching one.
+      expect(
+        byProduct.some((t) => t.lines.some((l) => l.productId === p1)),
+      ).toBe(true);
+      // Names aren't unique across test runs, so earlier runs' transfers may match too.
+      expect((await list('ផ្ទេរ two')).map((t) => t.id)).toEqual(
+        expect.arrayContaining(byProduct.map((t) => t.id)),
+      );
+
+      const id = byProduct[0]!.id;
+      expect(
+        (await list(`TRF-${id.padStart(4, '0')}`)).map((t) => t.id),
+      ).toContain(id);
+      expect((await list(`trf${id}`)).map((t) => t.id)).toContain(id);
+      expect((await list(id)).map((t) => t.id)).toContain(id);
+      expect(await list(`no-such-product-${run}`)).toEqual([]);
     });
 
     it('lists by status and location', async () => {

@@ -135,6 +135,7 @@ describe('App (e2e)', () => {
       await http().post(path).set('Cookie', cookie).send(payload).expect(403);
       await http().patch(`${path}/1`).set('Cookie', cookie).send(payload).expect(403);
       await http().patch(`${path}/1/active`).set('Cookie', cookie).send({ isActive: false }).expect(403);
+      await http().delete(`${path}/1`).set('Cookie', cookie).expect(403);
     });
 
     it('creates, renames and deactivates while keeping both names unique', async () => {
@@ -154,11 +155,44 @@ describe('App (e2e)', () => {
       await patch(entry + '/active', { isActive: 'false' }).expect(400);
       await patch(entry + '/active', { isActive: false }).expect(200);
       await create({ ...payload, nameEn: 'unused-' + suffix }).expect(409);
+      if (collection === 'units') {
+        const plain = await create({ nameKm: `គ្មានអក្សរកាត់-${suffix}` }).expect(201);
+        expect(plain.body.abbreviation).toBeNull();
+      }
       await create({ ...payload, nameKm: 'unused-' + suffix, nameEn: renamed }).expect(409);
       const list = await http().get(path).query({ search: renamed }).set('Cookie', adminCookie).expect(200);
       expect(list.body.items).toMatchObject([{ id: res.body.id, nameEn: renamed, isActive: false }]);
+      const byStatus = (isActive: string) =>
+        http().get(path).query({ search: renamed, isActive }).set('Cookie', adminCookie);
+      expect((await byStatus('false').expect(200)).body.items).toHaveLength(1);
+      expect((await byStatus('true').expect(200)).body.items).toHaveLength(0);
+      await byStatus('yes').expect(400);
       await patch(entry + '/active', { isActive: true }).expect(200);
-      await http().delete(entry).set('Cookie', adminCookie).expect(404);
+
+      // In use by a product: 409, and it stays. Unused: deleted (204), then gone (404).
+      const otherCatalog = collection === 'categories' ? 'units' : 'categories';
+      const otherId = (
+        await http().get(`/api/${otherCatalog}`).query({ isActive: 'true', limit: 1 }).set('Cookie', adminCookie).expect(200)
+      ).body.items[0].id as string;
+      await http().post('/api/products').set('Cookie', adminCookie).send({
+        code: `DEL-${suffix}`, nameKm: `លុប ${suffix}`, buyPrice: '1.00', sellPrice: '2.00',
+        categoryId: collection === 'categories' ? res.body.id : otherId,
+        unitId: collection === 'units' ? res.body.id : otherId,
+      }).expect(201);
+      const label = collection === 'categories' ? 'category' : 'unit';
+      const inUse = await http().delete(entry).set('Cookie', adminCookie).expect(409);
+      expect(inUse.body.message).toBe(`This ${label} is used by 1 product. Deactivate it instead.`);
+
+      // The list tells the client up front: productCount 1 (Delete blocked) and 0 (Delete allowed).
+      const counts = await http().get(path).query({ search: suffix, limit: 100 }).set('Cookie', adminCookie).expect(200);
+      const countOf = (id: string) =>
+        (counts.body.items as Array<{ id: string; productCount: number }>).find((item) => item.id === id)?.productCount;
+      expect(countOf(res.body.id)).toBe(1);
+      expect(countOf(other.body.id)).toBe(0);
+
+      await http().delete(`${path}/${other.body.id}`).set('Cookie', adminCookie).expect(204);
+      await http().delete(`${path}/${other.body.id}`).set('Cookie', adminCookie).expect(404);
+      await http().delete(`${path}/abc`).set('Cookie', adminCookie).expect(400);
     });
   });
 
@@ -217,6 +251,13 @@ describe('App (e2e)', () => {
         .set('Access-Control-Request-Method', 'GET')
         .expect(204);
       expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    });
+
+    it('lets the browser read a download file name', async () => {
+      const res = await http()
+        .get('/api/health')
+        .set('Origin', 'http://localhost:5173');
+      expect(res.headers['access-control-expose-headers']).toBe('Content-Disposition');
     });
 
     it('does not allow other origins', async () => {

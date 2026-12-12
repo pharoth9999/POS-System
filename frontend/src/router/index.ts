@@ -32,6 +32,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.pos' },
       },
       {
+        // The same Stock page, view only (StockView reads the route name): every location's stock.
+        path: 'stock',
+        name: 'posStock',
+        component: () => import('@/views/StockView.vue'),
+        meta: { title: 'nav.stock', padded: true },
+      },
+      {
         // The cashier requests, cancels and receives WH_B → SHOP_C transfers here.
         path: 'transfers',
         name: 'posTransfers',
@@ -42,7 +49,27 @@ export const routes: RouteRecordRaw[] = [
         path: 'transfers/new',
         name: 'posTransferNew',
         component: () => import('@/views/TransferCreateView.vue'),
-        meta: { title: 'transfers.create.titleRequest', padded: true },
+        meta: { title: 'transfers.create.titleRequest', padded: true, nav: 'posTransfers' },
+      },
+      {
+        // A received transfer opens on its own page.
+        path: 'transfers/:id(\\d+)',
+        name: 'posTransferDetail',
+        component: () => import('@/views/TransferDetailView.vue'),
+        meta: { title: 'nav.transfers', padded: true, nav: 'posTransfers' },
+      },
+      {
+        // Cashiers search and register members from the POS workspace.
+        path: 'members',
+        name: 'posMembers',
+        component: () => import('@/views/MembersView.vue'),
+        meta: { title: 'nav.members', padded: true },
+      },
+      {
+        path: 'members/:id',
+        name: 'posMemberDetail',
+        component: () => import('@/views/MemberDetailView.vue'),
+        meta: { title: 'members.detailTitle', padded: true, nav: 'posMembers' },
       },
     ],
   },
@@ -65,10 +92,34 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.products' },
       },
       {
+        path: 'categories',
+        name: 'categories',
+        component: () => import('@/views/CategoriesView.vue'),
+        meta: { title: 'nav.categories' },
+      },
+      {
+        path: 'units',
+        name: 'units',
+        component: () => import('@/views/UnitsView.vue'),
+        meta: { title: 'nav.units' },
+      },
+      {
+        path: 'suppliers',
+        name: 'suppliers',
+        component: () => import('@/views/SuppliersView.vue'),
+        meta: { title: 'nav.suppliers' },
+      },
+      {
         path: 'stock',
         name: 'stock',
         component: () => import('@/views/StockView.vue'),
-        meta: { title: 'nav.stock' },
+        meta: { title: 'nav.stock', stickyPage: true },
+      },
+      {
+        path: 'stock/history',
+        name: 'stockHistory',
+        component: () => import('@/views/StockHistoryView.vue'),
+        meta: { title: 'nav.stockHistory', nav: 'stock', stickyPage: true },
       },
       {
         path: 'transfers',
@@ -84,16 +135,23 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'transfers.create.titleRequest', nav: 'transfers' },
       },
       {
+        // A received transfer opens on its own page.
+        path: 'transfers/:id(\\d+)',
+        name: 'transferDetail',
+        component: () => import('@/views/TransferDetailView.vue'),
+        meta: { title: 'nav.transfers', nav: 'transfers' },
+      },
+      {
         path: 'members',
         name: 'members',
         component: () => import('@/views/MembersView.vue'),
         meta: { title: 'nav.members' },
       },
       {
-        path: 'debts',
-        name: 'debts',
-        component: () => import('@/views/DebtsView.vue'),
-        meta: { title: 'nav.debts' },
+        path: 'members/:id',
+        name: 'memberDetail',
+        component: () => import('@/views/MemberDetailView.vue'),
+        meta: { title: 'members.detailTitle', nav: 'members' },
       },
       {
         path: 'reports',

@@ -24,7 +24,12 @@ export function configureApp(app: INestApplication): INestApplication {
   app.use(cookieParser());
 
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: config.get('corsOrigins', { infer: true }), credentials: true });
+  app.enableCors({
+    origin: config.get('corsOrigins', { infer: true }),
+    credentials: true,
+    // Lets the frontend read the file name of a download (e.g. the products export).
+    exposedHeaders: ['Content-Disposition'],
+  });
   app.enableShutdownHooks();
 
   app.useGlobalPipes(createValidationPipe());

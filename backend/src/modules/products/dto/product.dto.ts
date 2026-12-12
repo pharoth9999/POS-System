@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn } from 'class-validator';
+import { IsIn } from 'class-validator';
+import { BooleanQuery } from '../../../common/decorators/boolean-query.decorator.js';
 import { CatalogText } from '../../../common/decorators/catalog-text.decorator.js';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
@@ -98,15 +98,7 @@ export class ProductListQueryDto extends PaginationQueryDto {
       'true = active only (the POS), false = inactive only. Left out = both.',
   })
   @Optional()
-  // Query values are strings, and implicit conversion would turn "false" into true.
-  @Transform(({ obj }: { obj: { isActive?: unknown } }) =>
-    obj.isActive === 'true'
-      ? true
-      : obj.isActive === 'false'
-        ? false
-        : obj.isActive,
-  )
-  @IsBoolean()
+  @BooleanQuery()
   isActive?: boolean;
 }
 

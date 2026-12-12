@@ -38,17 +38,43 @@ Roles: ADMIN (back office) and CASHIER (sells at Shop C). Default language Khmer
 ## Reuse first (required)
 Before writing a component, composable, util, type or service function, search `src/`. Use what exists.
 If it almost fits, extend it with a prop or option instead of making a near-copy.
-- UI: `BaseButton`, `BaseInput`, `BaseModal`, `BaseTable` (`max-height` prop: rows scroll, header stays), `PagePlaceholder`, `ReceiptPrint`.
+- UI: `BaseButton` (variants `primary`, `secondary`, `danger`, `ghost`, `ghost-danger` = red text, e.g. Remove), `BaseInput` (`grouped`: shows thousands commas while typing, the model stays without them; for quantity and money inputs), `BaseSelect` (styled dropdown, not a native select: give it `<option>` children as usual; a disabled `value=""` option is the placeholder (shown in the empty box, left out of the list); `hide-label` for toolbar filters; `placement="top"` opens upwards (default `auto`: below, or above when there's no room); `size="sm"` for a compact box and list; `add-label` adds a "+ Add …" first row that emits `add` (e.g. create a category from the product form); the list is always as wide as the box; tests open it with a click on `[role="combobox"]` and click `[role="option"][data-value="…"]`), `BaseModal` (`#title-extra` slot for a badge after the title, `#footer` for buttons, `placement="right"` for a drawer; modals can stack: Escape closes only the top one), `BaseTable` (`max-height` prop: rows scroll, header stays; `nowrap`: every cell on one line, the table scrolls sideways (the Stock table);
+  `flush`: no border, for a table inside a card; `fill`: grow inside a flex-column card and scroll the rows; `is-expanded` (row → boolean) + `#expanded` slot: a full-width row under that row, e.g. a short transfer line's reason), `BaseSearchInput` (search box with icon), `BaseImageDropzone` (dashed drop box with "browse" and a preview; emits `pick(file)` / `remove`, the parent checks type and size), `BaseImageViewer` (`v-model:open`, `src`, `alt`: one image full screen on a dark backdrop; Escape, ✕ or a click outside closes; shares the modal stack), `BaseActionMenu` (the ⋮ row-actions menu: `items` with `key`, `label`, `tone`, `disabled`; emits `select`; `text` + `icon` turn the ⋮ into a text button, e.g. the products Export menu), `PagePlaceholder`, `ReceiptPrint`.
+  Table pages fill the screen like Products: the page root is `flex min-h-[36rem] flex-col gap-4 h-page` (`@utility h-page` in `main.css`: screen height minus the top bar and padding), the card `flex min-h-0 flex-1 flex-col`, the table `fill`, the pager `shrink-0`. No `max-height` on page tables.
+  Table pages follow the card layout in `CatalogManagement.vue`: toolbar (count text `text-sm text-slate-500` like UsersView, `BaseSearchInput`, filters) → `BaseTable flush` →
+  `<BasePagination>` footer (range text, page size, numbered pages; wire it to `usePagination()` `goTo` / `setLimit`; with 10 rows or fewer it shows only the range text).
   Icons: `<BaseIcon name="stock" class="size-5 text-ink" />` (inline SVG, takes the text colour;
-  add new icons to `components/base/icons.ts`). Don't use `<img>` for icons.
+  add new icons to `components/base/icons.ts`; an icon with a cut-out symbol, like the Heroicons circles, adds `'evenodd'` as a third entry). `history` (clock with a back arrow) is for history pages. Don't use `<img>` for icons.
   Don't style a raw `<button>` or `<table>` when a Base component exists.
-- Logic: `useMoney`, `usePagination`, `useToast`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
+- Logic: `useMoney`, `usePagination` (`setLimit()` resets to page 1), `useToast` (success/info close after 3.5 s, errors after 6 s, with a progress bar; hover pauses; pass `0` to keep a toast until closed), `utils/pagination.ts` `pageItems()`; `money`, `formatMoney`, `formatDate`, `validators`, `print`.
   Quantities (decimal strings, like money): `utils/quantity.ts` (`isQuantity`, `quantityGreaterThan`, `quantityLessThan`, `formatQuantity`).
-  `addQuantity`, `sumQuantities` too.
-  Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`). `<TransferStatusBadge>`.
-- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `locationService.list()`, `categoryService.list()`.
+  `addQuantity`, `sumQuantities`, `capQuantity(value, max)` (a typed quantity held to the stock; the POS cart), `unitLabel(unit, locale)` (the unit after a quantity: Khmer name in Khmer, abbreviation or name in English) too.
+  Transfer details: `<TransferDetailPanel :transfer :can-resolve @resolve>` (route, steps, note, lines) inside `<TransferDetailModal>` (the drawer) and `TransferDetailView` (the page for received transfers); `useTransferDetail()` (`steps`, `unit`, `exportPng`).
+  Transfer routes and who may do what: `utils/transferRules.ts` (`routesFor`, `canDo`, `transferCode`, `transferTotals`, `isWarehouseRoute`). `<TransferStatusBadge>`.
+  `utils/listImage.ts` `renderListImage({ title, subtitle, meta, columns, rows, footer })`: a list drawn on a canvas as a PNG blob in the app's font (the transfer details' Save as image); save it with `saveFile()`.
+  Products: `<StockStatusBadge :status>` (In stock / Low / Out pill from the backend's `stockStatus`), `utils/download.ts` `saveFile(blob, name)` for downloads.
+- Services: `stockService.levels()` and `allLevels(locationId)` (every page, with `held` / `available`), `stockService.products(query)` (products with stock and status at one location, filtered on the backend), `stockService.summary()` (per location: products held and units on hand), `stockService.allProducts(locationId)` (every product a location holds, all pages), `stockService.inHistory(query)` (stock ins, one entry per purchase or adjustment, paged) and `inHistoryEntry(id)` (one with its product lines; the Stock → History page),
+  `productService.uploadImage()` / `removeImage()` / `exportFile()`, `locationService.list()`, `categoryService.list()`, `memberService`,
+  `supplierService` (`list`, `active()` = every active supplier, `create`, `update`; a supplier is only `code` + `name`).
+- Products UI: `<ProductEditorModal v-model:open v-model:categories v-model:units :product @saved>` is the whole Add / Edit product drawer (ProductForm, "+ Add category / unit", save then image upload); the parent loads categories and units (`fetchAllPages()` in `utils/pagination.ts`) and reloads on `saved(product, created)`. Used by the Products page and Stock in's "+ Create product". Error keys: `utils/productErrors.ts` (`productErrorKey`, `productImageErrorKey`).
+- Audit entries (user page Activity / Account history): `userService.activity(id, query)`, types in `types/audit.ts` (`AuditEntry`, `AUDIT_AREAS`), helpers in `utils/audit.ts` (`actionTone` + `AUDIT_TONE_CLASS`, `fieldChanges`, `auditSummary`, `auditValue`, `periodStart` = midnight in Phnom Penh, `humanize`). `BaseTable` `row-class` highlights rows.
+- POS payment: `<PaymentModal v-model:open :total :rate :member @submit>` (`components/pos/`: method Cash/KHQR → currency → amount, change; a short amount goes on a member's debt by itself, no checkbox; emits the tender list) and `utils/paymentMath.ts` `tenderSummary()` for its numbers. See `docs/features/sales.md`.
+- Exchange rate: `exchangeRateService.current()` (`{ rate, source, sourceRate, effectiveFrom }`), `syncNbc()` and `set(rate)` (a rate typed by hand; validate with `khrRate`); `<ExchangeRateCard>` on Settings.
+- Member UI: `<MemberLevelBadge :level="member.level">` renders the Silver/Gold/Diamond/Standard pill.
+- `components/catalog/CategoryPicker.vue`: the "ប្រភេទទំនិញ ⌄" button that opens a searchable category list (`v-model` = id, `''` = all; `options` with `id`, `label`, optional `searchText` and `count`; `v-model:open` to pause page shortcuts). Used by the cashier Sell screen and Request stock. Tests open it with `[data-testid="category-picker"]` and click `button[data-value="…"]`.
+- Catalog UI: `CatalogManagement.vue` supplies the shared searchable table, form and status confirmation for categories and units.
+  `CatalogEntryForm.vue` is the add/edit form alone (Khmer and English names, validation; units have no abbreviation field since 2026-12-11; emits `save` with trimmed values), also used by the product form's quick add.
 - Layouts: a child route of `CashierLayout` with `meta.padded: true` scrolls and gets padding (e.g. `/pos/transfers`).
   An admin page that belongs to a sidebar item under another route name sets `meta.nav` (e.g. `transferNew` → `transfers`).
+  The admin sidebar is the `NAV` list in `AdminLayout.vue`: a `link`, or a `group` that opens a list of links and has no page of its own
+  (Catalog = products, categories, units, suppliers). A group opens by itself on one of its pages. A new page goes in `NAV` and gets a `nav.<name>` key.
+  Both layouts are built from `components/layout/`: `AppSidebar` (dark sidebar, mobile drawer `v-model:open`, desktop icons-only
+  `v-model:collapsed` with its toggle; slots get `{ collapsed }`, `#footer` for the green bottom button), `SidebarLink` (icon + label,
+  `active`, `collapsed`, `cta` for the green button) and `AppHeader` (☰, "Role / Page" breadcrumb, right-side slot).
+  `useSidebarCollapse()` holds the closed/open choice (`localStorage` `pos.sidebarCollapsed`, shared by both screens).
+  When closed, labels become `lg:sr-only` with a hover `title`, so every sidebar item needs an icon; clicking a group while closed opens the sidebar and the group.
+  The cashier sidebar is `LINKS` in `CashierLayout.vue`; its pages also use `meta.nav` (e.g. `posTransferNew` → `posTransfers`).
+  A back-office page reused in the POS switches on its route name (`posMembers`, `posStock`: `StockView` is view only there).
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.
 - A pattern used in 2+ places becomes a component, composable or util.
 - When you add something reusable, list it above so the next agent finds it.
@@ -72,6 +98,8 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 **Styling**
 - Tailwind utility classes. Theme tokens (`--color-brand-*`, font) live in `@theme` in `assets/main.css`.
 - Touch targets are at least 44px (`min-h-11`): POS screens are touchscreens.
+- Clickable elements get the hand cursor from one rule in `main.css` (buttons, links, tabs, `role="option"` / `"menuitem"`, checkboxes…;
+  disabled ones get `not-allowed`). Don't add `cursor-pointer` by hand; use a semantic element or role instead of a clickable `<div>`.
 - Khmer needs room: `line-height` 1.5 or more, and never fixed heights on text containers.
 - Dates: always `formatDate()`, which shows Asia/Phnom_Penh time on any device.
 
@@ -83,7 +111,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 ## Money (no exceptions)
 - Money comes from the API as strings ("12.50") and stays `MoneyString` in types and stores.
 - All money math goes through `src/utils/money.ts` (decimal.js, mirrors `backend/src/common/money/money.ts`):
-  `sumMoney`, `lineTotal`, `percentDiscount`, `applyPercentDiscount`, `money(x).plus/minus/times`.
+  `sumMoney`, `lineTotal`, `percentDiscount`, `applyPercentDiscount`, `money(x).plus/minus/times`, `moneyAtLeast(a, b)` (exact a ≥ b, false if invalid).
 - Never use `+ - * /`, `Number()`, `parseFloat()`, `toFixed()` or `Math.*` on money.
 - **No money math in components.** Totals come from `cartStore` or the API. Components only format with `useMoney().format()`.
 - Keep intermediate values unrounded. Round half-up to 2 decimals only at the end with `toMoneyString()`.
@@ -91,6 +119,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
 
 ## Receipts
 - `<ReceiptPrint :receipt format="80mm|a4">` renders the receipt. It's hidden on screen and is the only thing printed.
+- A sale without a member prints "Customer: General" (អតិថិជន: ទូទៅ); the POS doesn't ask a walk-in buyer for a name or phone.
 - `printReceipt('80mm' | 'a4')` from `utils/print.ts` sets the `@page` size and calls `window.print()`.
 - Print rules live in `assets/print.css` (`@media print`). Test both formats in the browser's print preview.
 

@@ -6,6 +6,9 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BasePagination from '@/components/base/BasePagination.vue'
+import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import ReceiveTransferModal from '@/components/transfers/ReceiveTransferModal.vue'
 import TransferDetailModal from '@/components/transfers/TransferDetailModal.vue'
@@ -17,26 +20,40 @@ import { locationService } from '@/services/locationService'
 import { transferService } from '@/services/transferService'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type {
-  Location,
-  PendingShortage,
-  Role,
-  TableColumn,
-  Transfer,
-  TransferListQuery,
+import {
+  TransferStatus,
+  type Location,
+  type Role,
+  type TableColumn,
+  type Transfer,
+  type TransferListQuery,
 } from '@/types'
 import { formatDate } from '@/utils/formatDate'
-import { formatQuantity } from '@/utils/quantity'
-import { canDo, type TransferAction } from '@/utils/transferRules'
+import { formatQuantity, quantityGreaterThan } from '@/utils/quantity'
+import {
+  canDo,
+  isWarehouseRoute,
+  routesFor,
+  transferCode,
+  transferTotals,
+  type TransferAction,
+} from '@/utils/transferRules'
 
 /**
- * Transfers WH_A → WH_B → SHOP_C (backend/docs/features/transfers.md).
- * Used in both layouts: the admin sees everything; the cashier (under /pos) sees transfers to
- * Shop C and can request, cancel and receive them.
+ * Transfers WH_A → WH_B → SHOP_C (backend/docs/features/transfers.md), in the shared table
+ * design: count, route / status filters and search on top, rows that scroll, the pager below.
+ * A row's › opens its details, where the actions are (send, receive, cancel, and for the admin,
+ * resolving short lines). Used in both layouts: the admin sees everything; the cashier,
+ * under /pos, sees transfers to Shop C and can request, cancel and receive them.
  */
-type Tab = 'open' | 'inTransit' | 'shortages' | 'history'
-type TransferRow = Transfer & { route: string; items: number; actions: string }
-type ShortageRow = PendingShortage & { name: string; actions: string }
+type TransferRow = Transfer & {
+  code: string
+  routeLabel: string
+  items: number
+  sent: string
+  received: string
+  open: string
+}
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -44,19 +61,22 @@ const route = useRoute()
 const router = useRouter()
 const settings = useSettingsStore()
 const toast = useToast()
-const pager = usePagination({ limit: 20 })
+const pager = usePagination({ limit: 10 })
 
 const role = computed<Role>(() => auth.user?.role ?? 'CASHIER')
 const isAdmin = computed(() => role.value === 'ADMIN')
-const TABS: readonly Tab[] = ['open', 'inTransit', 'shortages', 'history']
-/** ?tab= opens a tab, e.g. after a new request the page returns to "open". */
-const tab = ref<Tab>(TABS.find((name) => name === route.query.tab) ?? 'open')
-const tabs = computed<Tab[]>(() =>
-  isAdmin.value ? ['open', 'inTransit', 'shortages', 'history'] : ['open', 'inTransit', 'history'],
-)
+/**
+ * The status filter. No Requested: since 2026-12-11 a request ships at once (In transit).
+ * Older requests still waiting show their Requested badge and Send / Cancel under All.
+ */
+const STATUSES = Object.values(TransferStatus).filter((value) => value !== TransferStatus.REQUESTED)
+/** ?status=IN_TRANSIT opens the list filtered, e.g. after a new request. */
+const status = ref<string>(STATUSES.find((value) => value === route.query.status) ?? '')
+/** '' = every route, else "WH_A>WH_B". */
+const routeFilter = ref('')
+const search = ref('')
 const locations = ref<Location[]>([])
 const transfers = ref<Transfer[]>([])
-const shortages = ref<PendingShortage[]>([])
 const loading = ref(false)
 const pageError = ref('')
 let sequence = 0
@@ -77,35 +97,46 @@ const confirm = ref<Confirm | null>(null)
 const confirmOpen = ref(false)
 const confirming = ref(false)
 
-const STATUS_BY_TAB: Partial<Record<Tab, TransferListQuery['status']>> = {
-  open: 'REQUESTED',
-  inTransit: 'IN_TRANSIT',
-}
+const byCode = computed(() => new Map(locations.value.map((l) => [l.code, l])))
+/** The admin can filter both routes; the cashier only has WH_B → SHOP_C. */
+const routeOptions = computed(() =>
+  routesFor(role.value, 'request').map((option) => ({
+    value: `${option.from}>${option.to}`,
+    label: t('transfers.routeLabel', {
+      from: byCode.value.get(option.from)?.name ?? option.from,
+      to: byCode.value.get(option.to)?.name ?? option.to,
+    }),
+    from: byCode.value.get(option.from)?.id,
+    to: byCode.value.get(option.to)?.id,
+  })),
+)
 
-const shopC = computed(() => locations.value.find((location) => location.code === 'SHOP_C'))
+const listQuery = computed<TransferListQuery>(() => {
+  const chosen = routeOptions.value.find((option) => option.value === routeFilter.value)
+  // The cashier works for Shop C only.
+  const shopC = byCode.value.get('SHOP_C')
+  return {
+    page: pager.page.value,
+    limit: pager.limit.value,
+    ...(pager.search.value ? { search: pager.search.value } : {}),
+    ...(status.value ? { status: status.value as TransferListQuery['status'] } : {}),
+    ...(chosen?.from && chosen.to ? { fromLocationId: chosen.from, toLocationId: chosen.to } : {}),
+    ...(!isAdmin.value && shopC ? { toLocationId: shopC.id } : {}),
+  }
+})
 
 async function load() {
   const current = ++sequence
   loading.value = true
   pageError.value = ''
   try {
-    if (tab.value === 'shortages') {
-      const page = await transferService.shortages(pager.query.value)
-      if (current !== sequence) return
-      shortages.value = page.items
-      pager.setMeta(page.meta)
-    } else {
-      const page = await transferService.list({
-        page: pager.page.value,
-        limit: pager.limit.value,
-        status: STATUS_BY_TAB[tab.value],
-        // The cashier works for Shop C only.
-        ...(!isAdmin.value && shopC.value ? { toLocationId: shopC.value.id } : {}),
-      })
-      if (current !== sequence) return
-      transfers.value = page.items
-      pager.setMeta(page.meta)
-    }
+    const page = await transferService.list(listQuery.value)
+    if (current !== sequence) return
+    transfers.value = page.items
+    pager.setMeta(page.meta)
+    // Keep an open detail in step after an action (e.g. a resolved short line).
+    if (selected.value)
+      selected.value = page.items.find((item) => item.id === selected.value!.id) ?? selected.value
   } catch (error: unknown) {
     if (current !== sequence) return
     pageError.value = t(toApiError(error).isNetworkError ? 'errors.network' : 'errors.unexpected')
@@ -114,56 +145,56 @@ async function load() {
   }
 }
 
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(search, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    pager.resetToFirstPage()
+    pager.search.value = value.trim()
+  }, 300)
+})
+watch([status, routeFilter], pager.resetToFirstPage, { flush: 'sync' })
 onMounted(async () => {
   try {
     locations.value = await locationService.list()
   } catch {
-    // The list still loads; without locations the cashier filter is skipped.
+    // The list still loads; without locations the route filter is empty.
   }
-  await load()
+  watch(listQuery, () => void load(), { immediate: true })
 })
-watch(tab, () => {
-  const wasFirst = pager.page.value === 1
-  pager.resetToFirstPage()
-  if (wasFirst) void load()
-})
-watch(pager.page, () => void load())
 
 const transferRows = computed<TransferRow[]>(() =>
-  transfers.value.map((transfer) => ({
-    ...transfer,
-    route: t('transfers.routeLabel', {
-      from: transfer.fromLocation.name,
-      to: transfer.toLocation.name,
-    }),
-    items: transfer.lines.length,
-    actions: '',
-  })),
+  transfers.value.map((transfer) => {
+    const totals = transferTotals(transfer)
+    return {
+      ...transfer,
+      code: transferCode(transfer.id),
+      routeLabel: t('transfers.routeLabel', {
+        from: transfer.fromLocation.name,
+        to: transfer.toLocation.name,
+      }),
+      items: transfer.lines.length,
+      sent: totals.sent,
+      received: totals.received ?? '',
+      open: '',
+    }
+  }),
 )
 const transferColumns = computed<TableColumn<TransferRow>[]>(() => [
-  { key: 'id', label: t('transfers.columns.id'), class: 'w-20' },
-  { key: 'route', label: t('transfers.columns.route') },
-  { key: 'status', label: t('transfers.columns.status') },
-  { key: 'items', label: t('transfers.columns.items'), align: 'right' },
-  { key: 'createdAt', label: t('transfers.columns.created') },
-  { key: 'actions', label: t('transfers.columns.actions'), align: 'right' },
-])
-
-const shortageRows = computed<ShortageRow[]>(() =>
-  shortages.value.map((line) => ({ ...line, name: line.product.nameKm, actions: '' })),
-)
-const shortageColumns = computed<TableColumn<ShortageRow>[]>(() => [
-  { key: 'transferId', label: t('transfers.columns.id'), class: 'w-20' },
-  { key: 'name', label: t('transfers.columns.product') },
-  { key: 'qtyShort', label: t('transfers.columns.short'), align: 'right' },
-  { key: 'reason', label: t('transfers.columns.reason') },
-  { key: 'actions', label: t('transfers.columns.actions'), align: 'right' },
+  { key: 'code', label: t('transfers.columns.code') },
+  { key: 'routeLabel', label: t('transfers.columns.route') },
+  { key: 'createdAt', label: t('transfers.columns.date') },
+  { key: 'items', label: t('transfers.columns.items') },
+  { key: 'sent', label: t('transfers.columns.sent') },
+  { key: 'received', label: t('transfers.columns.received') },
+  { key: 'status', label: t('transfers.columns.status'), align: 'center' },
+  { key: 'open', label: '', align: 'right', class: 'w-14' },
 ])
 
 const can = (action: TransferAction, transfer: Transfer) => canDo(role.value, action, transfer)
-const when = (value: string) => formatDate(value, 'datetime', settings.intlLocale)
+const shortBy = (row: TransferRow) => transferTotals(row).short
+const isShort = (row: TransferRow) => quantityGreaterThan(shortBy(row), '0')
 
-/** The request page: under /pos for the cashier layout, /transfers for the admin's. */
 function openForm(mode: 'request' | 'sendDirect') {
   void router.push({
     name: route.name === 'posTransfers' ? 'posTransferNew' : 'transferNew',
@@ -187,17 +218,27 @@ function onConflict() {
   void load()
 }
 
+/** A received transfer opens on its own page; the others (still to act on) in the drawer. */
 function showDetail(transfer: Transfer) {
+  if (transfer.status === 'RECEIVED' || transfer.status === 'RECEIVED_SHORT') {
+    void router.push({
+      name: route.name === 'posTransfers' ? 'posTransferDetail' : 'transferDetail',
+      params: { id: transfer.id },
+    })
+    return
+  }
   selected.value = transfer
   detailOpen.value = true
 }
 
 function startReceive(transfer: Transfer) {
+  detailOpen.value = false
   selected.value = transfer
   receiveOpen.value = true
 }
 
 function ask(next: Confirm) {
+  detailOpen.value = false
   confirm.value = next
   confirmOpen.value = true
 }
@@ -221,27 +262,6 @@ function askCancel(transfer: Transfer) {
     variant: 'danger',
     run: () => transferService.cancel(transfer.id),
     done: t('transfers.toast.cancelled'),
-  })
-}
-
-function askResolve(line: PendingShortage, resolution: 'LOSS' | 'RETURNED') {
-  const values = {
-    qty: formatQuantity(line.qtyShort),
-    product: line.product.nameKm,
-    location: line.transfer.fromLocation.name,
-  }
-  ask({
-    title: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossTitle' : 'transfers.confirm.returnTitle',
-    ),
-    body: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossBody' : 'transfers.confirm.returnBody',
-      values,
-    ),
-    label: t(resolution === 'LOSS' ? 'transfers.actions.loss' : 'transfers.actions.returned'),
-    variant: resolution === 'LOSS' ? 'danger' : 'primary',
-    run: () => transferService.resolve(line.id, { resolution }),
-    done: t('transfers.toast.resolved'),
   })
 }
 
@@ -273,7 +293,14 @@ async function runConfirm() {
 </script>
 
 <template>
-  <section class="space-y-3">
+  <!--
+    Fills the screen below the admin top bar (4.25rem + 1px border) minus the page padding
+    (1 / 1.5 / 2rem per side): the card reaches the bottom and only the rows scroll. On a short
+    screen it keeps 36rem and the page scrolls instead.
+  -->
+  <section
+    class="flex min-h-[36rem] flex-col gap-4 h-page"
+  >
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.transfers') }}</h1>
@@ -290,139 +317,129 @@ async function runConfirm() {
       </div>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div role="tablist" class="flex gap-1 overflow-x-auto border-b border-slate-100 p-2">
-        <button
-          v-for="name in tabs"
-          :key="name"
-          type="button"
-          role="tab"
-          :aria-selected="tab === name"
-          class="min-h-11 whitespace-nowrap rounded-lg px-4 text-sm font-semibold"
-          :class="tab === name ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'"
-          @click="tab = name"
+    <p v-if="pageError" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+      {{ pageError }}
+      <button type="button" class="ml-2 font-semibold underline" @click="load">
+        {{ t('common.retry') }}
+      </button>
+    </p>
+
+    <div
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+    >
+      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+        <p
+          class="text-sm text-slate-500"
         >
-          {{ t(`transfers.tabs.${name}`) }}
-        </button>
+          {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
+        </p>
+        <div class="hidden flex-1 sm:block" />
+        <BaseSearchInput
+          v-model="search"
+          :label="t('transfers.list.search')"
+          :placeholder="t('transfers.list.searchPlaceholder')"
+          class="w-full sm:w-80"
+        />
+        <BaseSelect
+          v-model="routeFilter"
+          :label="t('transfers.columns.route')"
+          hide-label
+          class="sm:!w-39"
+        >
+          <option value="">{{ t('transfers.list.allRoutes') }}</option>
+          <option v-for="option in routeOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </BaseSelect>
+        <BaseSelect
+          v-model="status"
+          :label="t('transfers.columns.status')"
+          hide-label
+          class="sm:!w-40"
+        >
+          <option value="">{{ t('transfers.list.allStatuses') }}</option>
+          <option v-for="value in STATUSES" :key="value" :value="value">
+            {{ t(`transfers.status.${value}`) }}
+          </option>
+        </BaseSelect>
       </div>
 
-      <p
-        v-if="pageError"
-        role="alert"
-        class="m-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      >
-        {{ pageError }}
-        <button type="button" class="ml-2 font-semibold underline" @click="load">
-          {{ t('common.retry') }}
-        </button>
-      </p>
-
       <BaseTable
-        v-if="tab === 'shortages'"
-        :columns="shortageColumns"
-        :rows="shortageRows"
-        row-key="id"
-        :loading="loading"
-        :empty-text="t('transfers.empty.shortages')"
-        max-height="max(18rem, calc(100dvh - 22rem))"
-      >
-        <template #cell-transferId="{ row }">#{{ row.transferId }}</template>
-        <template #cell-name="{ row }">
-          <p class="font-medium text-slate-800">{{ row.name }}</p>
-          <p class="text-xs text-slate-500">
-            {{
-              t('transfers.routeLabel', {
-                from: row.transfer.fromLocation.name,
-                to: row.transfer.toLocation.name,
-              })
-            }}
-          </p>
-        </template>
-        <template #cell-qtyShort="{ row }">
-          <span class="font-semibold text-red-700">{{ formatQuantity(row.qtyShort) }}</span>
-        </template>
-        <template #cell-reason="{ row }">
-          <p>{{ row.reason ? t(`transfers.reasons.${row.reason}`) : '–' }}</p>
-          <p v-if="row.receiveNote" class="text-xs text-slate-500">{{ row.receiveNote }}</p>
-        </template>
-        <template #cell-actions="{ row }">
-          <div class="flex justify-end gap-2">
-            <BaseButton size="sm" variant="secondary" @click="askResolve(row, 'RETURNED')">
-              {{ t('transfers.actions.returned') }}
-            </BaseButton>
-            <BaseButton size="sm" variant="danger" @click="askResolve(row, 'LOSS')">
-              {{ t('transfers.actions.loss') }}
-            </BaseButton>
-          </div>
-        </template>
-      </BaseTable>
-
-      <BaseTable
-        v-else
         :columns="transferColumns"
         :rows="transferRows"
         row-key="id"
         :loading="loading"
-        :empty-text="t(`transfers.empty.${tab}`)"
-        max-height="max(18rem, calc(100dvh - 22rem))"
+        flush
+        :empty-text="
+          search || status || routeFilter
+            ? t('transfers.list.emptyFiltered')
+            : t('transfers.empty.history')
+        "
+        fill
       >
-        <template #cell-id="{ row }">#{{ row.id }}</template>
-        <template #cell-route="{ row }">
-          <span class="font-medium text-slate-800">{{ row.route }}</span>
+        <template #cell-code="{ row }">
+          <span class="font-semibold whitespace-nowrap text-slate-900">{{ row.code }}</span>
         </template>
-        <template #cell-status="{ row }"><TransferStatusBadge :status="row.status" /></template>
-        <template #cell-items="{ row }">{{ t('transfers.itemsCount', row.items) }}</template>
+        <template #cell-routeLabel="{ row }">
+          <span
+            class="inline-flex min-h-7 items-center rounded-md px-3 text-xs font-medium whitespace-nowrap"
+            :class="
+              isWarehouseRoute(row) ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'
+            "
+          >
+            {{ row.routeLabel }}
+          </span>
+        </template>
         <template #cell-createdAt="{ row }">
-          <p>{{ when(row.createdAt) }}</p>
-          <p class="text-xs text-slate-500">{{ row.createdByUser.fullName }}</p>
+          <p class="whitespace-nowrap text-slate-700">
+            {{ formatDate(row.createdAt, 'date', settings.intlLocale) }}
+          </p>
+          <p class="text-xs text-slate-400">
+            {{ formatDate(row.createdAt, 'time', settings.intlLocale) }}
+          </p>
         </template>
-        <template #cell-actions="{ row }">
-          <div class="flex flex-wrap justify-end gap-2">
-            <BaseButton size="sm" variant="ghost" @click="showDetail(row)">
-              {{ t('transfers.actions.view') }}
-            </BaseButton>
-            <BaseButton v-if="can('send', row)" size="sm" @click="askSend(row)">
-              {{ t('transfers.actions.send') }}
-            </BaseButton>
-            <BaseButton v-if="can('receive', row)" size="sm" @click="startReceive(row)">
-              {{ t('transfers.actions.receive') }}
-            </BaseButton>
-            <BaseButton
-              v-if="can('cancel', row)"
-              size="sm"
-              variant="secondary"
-              @click="askCancel(row)"
-            >
-              {{ t('transfers.actions.cancel') }}
-            </BaseButton>
-          </div>
+        <template #cell-items="{ row }">
+          <span class="text-slate-700">{{ row.items }}</span>
+        </template>
+        <template #cell-sent="{ row }">
+          <span class="font-medium text-slate-800">{{ formatQuantity(row.sent) }}</span>
+        </template>
+        <template #cell-received="{ row }">
+          <span v-if="!row.received" class="text-slate-400">—</span>
+          <span v-else-if="isShort(row)" class="font-semibold text-orange-600">
+            {{ formatQuantity(row.received) }} (−{{ formatQuantity(shortBy(row)) }})
+          </span>
+          <span v-else class="font-semibold text-emerald-700">{{
+            formatQuantity(row.received)
+          }}</span>
+        </template>
+        <template #cell-status="{ row }">
+          <TransferStatusBadge :status="row.status" />
+        </template>
+        <template #cell-open="{ row }">
+          <BaseButton
+            variant="ghost"
+            size="sm"
+            class="!px-2"
+            :aria-label="t('transfers.list.open', { code: row.code })"
+            :title="t('transfers.actions.view')"
+            @click="showDetail(row)"
+          >
+            <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
+          </BaseButton>
         </template>
       </BaseTable>
 
-      <div
-        v-if="pager.totalPages.value > 1"
-        class="flex items-center justify-between gap-3 border-t border-slate-100 p-3 text-sm"
-      >
-        <BaseButton
-          size="sm"
-          variant="secondary"
-          :disabled="!pager.hasPrev.value"
-          @click="pager.prev"
-        >
-          {{ t('common.previous') }}
-        </BaseButton>
-        <span class="text-slate-500">
-          {{ t('common.pageOf', { page: pager.page.value, total: pager.totalPages.value }) }}
-        </span>
-        <BaseButton
-          size="sm"
-          variant="secondary"
-          :disabled="!pager.hasNext.value"
-          @click="pager.next"
-        >
-          {{ t('common.next') }}
-        </BaseButton>
-      </div>
+      <BasePagination
+        class="shrink-0 border-t border-slate-100"
+        :page="pager.page.value"
+        :total-pages="pager.totalPages.value"
+        :total="pager.total.value"
+        :limit="pager.limit.value"
+        :disabled="loading"
+        @update:page="pager.goTo"
+        @update:limit="pager.setLimit"
+      />
     </div>
 
     <ReceiveTransferModal
@@ -431,7 +448,31 @@ async function runConfirm() {
       @saved="onReceived"
       @conflict="onConflict"
     />
-    <TransferDetailModal v-model:open="detailOpen" :transfer="selected" />
+    <TransferDetailModal
+      v-model:open="detailOpen"
+      :transfer="selected"
+    >
+      <template
+        v-if="
+          selected && (can('send', selected) || can('receive', selected) || can('cancel', selected))
+        "
+        #actions
+      >
+        <BaseButton
+          v-if="selected && can('cancel', selected)"
+          variant="secondary"
+          @click="askCancel(selected)"
+        >
+          {{ t('transfers.actions.cancel') }}
+        </BaseButton>
+        <BaseButton v-if="selected && can('send', selected)" @click="askSend(selected)">
+          {{ t('transfers.actions.send') }}
+        </BaseButton>
+        <BaseButton v-if="selected && can('receive', selected)" @click="startReceive(selected)">
+          {{ t('transfers.actions.receive') }}
+        </BaseButton>
+      </template>
+    </TransferDetailModal>
 
     <BaseModal v-model:open="confirmOpen" :title="confirm?.title ?? ''" size="sm">
       <p class="text-slate-700">{{ confirm?.body }}</p>

@@ -44,7 +44,10 @@ export class TransfersController {
   constructor(private readonly transfers: TransfersService) {}
 
   @Get()
-  @ApiPaginatedResponse(Transfer, 'Newest first, with lines and locations')
+  @ApiPaginatedResponse(
+    Transfer,
+    'Newest first, with lines and locations. search matches the code (TRF-0012 or 12) or a product code / name.',
+  )
   @ApiErrorResponses({ 400: 'Invalid query' })
   list(@Query() query: TransferListQueryDto) {
     return this.transfers.findAll(query);
@@ -69,7 +72,7 @@ export class TransfersController {
     return this.transfers.findOne(id);
   }
 
-  /** The receiver asks for stock. The quantities are held at the sender. Status REQUESTED. */
+  /** The receiver asks for stock and it ships at once: sender → IN_TRANSIT. Status IN_TRANSIT (no REQUESTED step since 2026-12-11). */
   @Post('requests')
   @ApiCreatedResponse({ type: Transfer })
   @ApiErrorResponses({

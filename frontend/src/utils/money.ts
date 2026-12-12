@@ -69,6 +69,15 @@ export function toMoneyString(value: MoneyInput): MoneyString {
 }
 
 /** Half-up to whole units as a string, for currencies without cents (KHR). */
+/** a >= b, exactly (no float). False when either isn't a valid amount, so callers can skip warnings. */
+export function moneyAtLeast(a: MoneyInput, b: MoneyInput): boolean {
+  try {
+    return money(a).gte(money(b))
+  } catch {
+    return false
+  }
+}
+
 export function toWholeMoneyString(value: MoneyInput): string {
   return money(value).toFixed(0, Decimal.ROUND_HALF_UP)
 }

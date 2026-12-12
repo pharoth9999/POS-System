@@ -5,8 +5,10 @@ import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import { toApiError } from '@/services/api'
 import { transferService } from '@/services/transferService'
+import { useSettingsStore } from '@/stores/settingsStore'
 import {
   NOTE_REQUIRED_REASONS,
   ShortageReason,
@@ -14,7 +16,7 @@ import {
   type Transfer,
   type TransferLine,
 } from '@/types'
-import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan } from '@/utils/quantity'
+import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan, unitLabel } from '@/utils/quantity'
 
 /**
  * The receiver confirms what arrived in good condition. Less than sent is a shortage:
@@ -32,6 +34,7 @@ interface Row {
 }
 
 const { t } = useI18n()
+const settings = useSettingsStore()
 const rows = ref<Row[]>([])
 const saving = ref(false)
 const formError = ref('')
@@ -130,10 +133,12 @@ async function submit() {
         >
           <div class="flex flex-wrap items-start gap-3">
             <div class="min-w-40 flex-1">
-              <p class="font-medium text-slate-800">{{ row.line.product.nameKm }}</p>
-              <p class="text-xs text-slate-500">
-                {{ row.line.product.code }} · {{ t('transfers.columns.sent') }}
-                {{ formatQuantity(row.line.qtySent) }}
+              <p class="text-slate-800 font-semibold" data-testid="receive-line-name">
+                <span class="font-medium">{{ row.line.product.nameKm }}</span> • {{ row.line.product.code }}
+              </p>
+              <p class="text-sm text-slate-500" data-testid="receive-line-sent">
+                {{ t('transfers.columns.sent') }} {{ formatQuantity(row.line.qtySent) }}
+                {{ unitLabel(row.line.product.unit, settings.locale) }}
               </p>
             </div>
             <div class="w-40">
@@ -146,23 +151,18 @@ async function submit() {
             </div>
           </div>
           <div v-if="isShort(row)" class="grid gap-3 sm:grid-cols-[12rem_1fr]">
-            <label class="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-              {{ t('transfers.columns.reason') }}
-              <select
-                v-model="row.reason"
-                class="min-h-11 rounded-lg border bg-white px-3 text-base font-normal text-slate-900 outline-none focus:ring-2 focus:ring-brand-100"
-                :class="showErrors && reasonError(row) ? 'border-red-500' : 'border-slate-300'"
-                :aria-invalid="showErrors && reasonError(row) ? true : undefined"
-              >
-                <option value="" disabled>{{ t('transfers.receive.reasonPlaceholder') }}</option>
-                <option v-for="reason in REASONS" :key="reason" :value="reason">
-                  {{ t(`transfers.reasons.${reason}`) }}
-                </option>
-              </select>
-              <span v-if="showErrors && reasonError(row)" class="font-normal text-red-600">
-                {{ reasonError(row) }}
-              </span>
-            </label>
+            <BaseSelect
+              :model-value="row.reason"
+              :label="t('transfers.columns.reason')"
+              :error="showErrors ? reasonError(row) : null"
+              required
+              @update:model-value="row.reason = $event as ShortageReason"
+            >
+              <option value="" disabled>{{ t('transfers.receive.reasonPlaceholder') }}</option>
+              <option v-for="reason in REASONS" :key="reason" :value="reason">
+                {{ t(`transfers.reasons.${reason}`) }}
+              </option>
+            </BaseSelect>
             <BaseInput
               v-model="row.note"
               maxlength="500"

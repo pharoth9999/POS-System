@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Decimal } from 'decimal.js';
-import type { DataSource, EntityManager } from 'typeorm';
+import { Brackets, type DataSource, type EntityManager } from 'typeorm';
 import { paginate } from '../../common/dto/pagination.dto.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -73,6 +73,24 @@ export class TransfersService {
       qb.andWhere('t.fromLocationId = :from', { from: query.fromLocationId });
     if (query.toLocationId)
       qb.andWhere('t.toLocationId = :to', { to: query.toLocationId });
+
+    // search: the transfer's code ("TRF-0012", "12") or any line's product code / name.
+    // EXISTS keeps every line of a matching transfer in the result, not only the matching one.
+    const search = query.search?.trim();
+    if (search) {
+      const id = /^(?:TRF-?)?0*(\d{1,18})$/i.exec(search)?.[1];
+      qb.andWhere(
+        new Brackets((where) => {
+          if (id) where.orWhere('t.id = :searchId', { searchId: id });
+          where.orWhere(
+            `EXISTS (SELECT 1 FROM "transfer_lines" sl JOIN "products" sp ON sp."id" = sl."product_id"
+              WHERE sl."transfer_id" = "t"."id"
+              AND (sp."code" ILIKE :term OR sp."name_km" ILIKE :term OR sp."name_en" ILIKE :term))`,
+            { term: `%${search.replace(/[\\%_]/g, '\\$&')}%` },
+          );
+        }),
+      );
+    }
     return paginate(await qb.getManyAndCount(), query);
   }
 
@@ -102,39 +120,15 @@ export class TransfersService {
   }
 
   /**
-   * The receiver asks the sender for stock. Each quantity must fit the sender's available
-   * stock (on hand − held), and is then held until the transfer is sent or cancelled.
-   * No stock moves.
+   * The receiver asks the sender for stock, and it ships at once (since 2026-12-11 there is no
+   * waiting REQUESTED step): each quantity must fit the sender's available stock, then moves
+   * sender → IN_TRANSIT. qty_requested = qty_sent; the requester is also the sender. Status
+   * IN_TRANSIT, so the receiver confirms what arrived next.
    */
   request(dto: CreateTransferDto, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const { from, to } = await this.route(manager, dto, actor, 'request');
-      await this.checkAvailable(manager, from, dto.lines);
-      const transfer = await manager.save(
-        manager.create(Transfer, {
-          fromLocationId: from.id,
-          toLocationId: to.id,
-          status: TransferStatus.REQUESTED,
-          createdBy: actor.id,
-          sentAt: null,
-          note: dto.note ?? null,
-        }),
-      );
-      await manager.insert(
-        TransferLine,
-        dto.lines.map((line) => ({
-          transferId: transfer.id,
-          productId: line.productId,
-          qtyRequested: line.quantity,
-        })),
-      );
-      return this.finish(
-        manager,
-        transfer.id,
-        actor,
-        'REQUESTED',
-        'TRANSFER_REQUEST',
-      );
+      return this.shipNow(manager, dto, actor, from, to, true);
     });
   }
 
@@ -142,41 +136,14 @@ export class TransfersService {
   sendDirect(dto: CreateTransferDto, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const { from, to } = await this.route(manager, dto, actor, 'send');
-      const products = await this.checkAvailable(manager, from, dto.lines);
-      const transfer = await manager.save(
-        manager.create(Transfer, {
-          fromLocationId: from.id,
-          toLocationId: to.id,
-          status: TransferStatus.IN_TRANSIT,
-          createdBy: actor.id,
-          sentBy: actor.id,
-          sentAt: new Date(),
-          note: dto.note ?? null,
-        }),
-      );
-      const lines = dto.lines.map((line) => ({
-        productId: line.productId,
-        qtySent: line.quantity,
-      }));
-      await manager.insert(
-        TransferLine,
-        lines.map((line) => ({ transferId: transfer.id, ...line })),
-      );
-      await this.moveToTransit(
-        manager,
-        transfer.id,
-        from,
-        lines,
-        products,
-        actor,
-      );
-      return this.finish(manager, transfer.id, actor, 'SENT', 'TRANSFER_SEND');
+      return this.shipNow(manager, dto, actor, from, to, false);
     });
   }
 
   /**
    * Sends a request: exactly the requested quantities move sender → IN_TRANSIT.
-   * Can't fail for lack of stock, because the quantities were held.
+   * Can't fail for lack of stock, because the quantities were held. Only for requests made
+   * before 2026-12-11, which waited as REQUESTED; new requests ship when they are made.
    */
   send(id: string, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
@@ -218,7 +185,10 @@ export class TransfersService {
     });
   }
 
-  /** The requester takes a request back before it's sent. The hold is released; no stock moves. */
+  /**
+   * The requester takes a request back before it's sent. The hold is released; no stock moves.
+   * Only for requests still REQUESTED from before 2026-12-11.
+   */
   cancel(id: string, actor: AuthUser): Promise<Transfer> {
     return this.dataSource.transaction(async (manager) => {
       const transfer = await this.lock(manager, id, TransferStatus.REQUESTED);
@@ -295,16 +265,20 @@ export class TransfersService {
         },
       );
       const transit = await this.transitLocation(manager);
+      const now = new Date();
+      // Since 2026-12-11 a shortage is written off on receipt (LOSS): nothing waits in IN_TRANSIT
+      // for an admin. Older lines still PENDING can be resolved with resolveShortage().
       for (const { line, input, short } of received) {
         await manager.update(TransferLine, line.id, {
           qtyReceived: input.qtyReceived,
           reason: short.gt(0) ? input.reason! : null,
           receiveNote: short.gt(0) ? (input.receiveNote ?? null) : null,
-          resolution: short.gt(0) ? ShortageResolution.PENDING : null,
+          resolution: short.gt(0) ? ShortageResolution.LOSS : null,
+          resolvedBy: short.gt(0) ? actor.id : null,
+          resolvedAt: short.gt(0) ? now : null,
         });
       }
-      for (const { line, input } of sortByProduct(received)) {
-        if (new Decimal(input.qtyReceived).isZero()) continue;
+      for (const { line, input, short } of sortByProduct(received)) {
         const product = products.get(line.productId)!;
         const move = {
           product,
@@ -312,6 +286,14 @@ export class TransfersService {
           refId: id,
           userId: actor.id,
         };
+        if (short.gt(0))
+          await this.stock.move(manager, {
+            ...move,
+            locationId: transit.id,
+            qtyChange: short.negated().toFixed(),
+            type: MovementType.TRANSFER_LOSS,
+          });
+        if (new Decimal(input.qtyReceived).isZero()) continue;
         await this.stock.move(manager, {
           ...move,
           locationId: transit.id,
@@ -500,6 +482,61 @@ export class TransfersService {
     return products;
   }
 
+  /**
+   * Creates an IN_TRANSIT transfer and moves its lines sender → IN_TRANSIT. A request also
+   * records the asked amounts (`qty_requested` = `qty_sent`) and is audited as TRANSFER_REQUEST.
+   */
+  private async shipNow(
+    manager: EntityManager,
+    dto: CreateTransferDto,
+    actor: AuthUser,
+    from: Location,
+    to: Location,
+    requested: boolean,
+  ): Promise<Transfer> {
+    const products = await this.checkAvailable(manager, from, dto.lines);
+    const transfer = await manager.save(
+      manager.create(Transfer, {
+        fromLocationId: from.id,
+        toLocationId: to.id,
+        status: TransferStatus.IN_TRANSIT,
+        createdBy: actor.id,
+        sentBy: actor.id,
+        sentAt: new Date(),
+        note: dto.note ?? null,
+      }),
+    );
+    const lines = dto.lines.map((line) => ({
+      productId: line.productId,
+      qtySent: line.quantity,
+    }));
+    await manager.insert(
+      TransferLine,
+      lines.map((line) => ({
+        transferId: transfer.id,
+        ...line,
+        ...(requested ? { qtyRequested: line.qtySent } : {}),
+      })),
+    );
+    await this.moveToTransit(
+      manager,
+      transfer.id,
+      from,
+      lines,
+      products,
+      actor,
+    );
+    return requested
+      ? this.finish(
+          manager,
+          transfer.id,
+          actor,
+          'REQUESTED',
+          'TRANSFER_REQUEST',
+        )
+      : this.finish(manager, transfer.id, actor, 'SENT', 'TRANSFER_SEND');
+  }
+
   /** TRANSFER_OUT at the sender, TRANSFER_IN at IN_TRANSIT, per line in product order. */
   private async moveToTransit(
     manager: EntityManager,
@@ -609,7 +646,9 @@ export class TransfersService {
       .innerJoinAndSelect('t.fromLocation', 'fromLocation')
       .innerJoinAndSelect('t.toLocation', 'toLocation')
       .innerJoinAndSelect('t.lines', 'line')
-      .innerJoinAndSelect('line.product', 'product');
+      .innerJoinAndSelect('line.product', 'product')
+      // The unit goes with each quantity in the transfer details ("4 គ្រឿង").
+      .leftJoinAndSelect('product.unit', 'unit');
     for (const [relation, alias] of [
       ['createdByUser', 'creator'],
       ['sentByUser', 'sender'],

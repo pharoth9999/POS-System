@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsNotEmpty,
@@ -57,7 +58,11 @@ export class StockInDto {
   @IsEnum(StockInType)
   type: StockInType;
 
-  @ApiProperty({ example: '1', description: 'Location id (not IN_TRANSIT)' })
+  @ApiProperty({
+    example: '1',
+    description:
+      'Location id: WH_A only (other locations get stock through transfers)',
+  })
   @IsId()
   locationId: string;
 
@@ -91,6 +96,17 @@ export class StockInDto {
   @IsNotEmpty()
   @MaxLength(500)
   reason?: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      "PURCHASE only: set each product's buy price to this line's unit cost (in USD), recorded in the price history. false = a one-off price that doesn't change the product.",
+  })
+  @Optional()
+  // Keep the raw JSON value: implicit conversion would turn "false" or "no" into true.
+  @Transform(({ obj }: { obj: { updateCost: unknown } }) => obj.updateCost)
+  @IsBoolean()
+  updateCost?: boolean;
 
   @ApiProperty({ type: [StockInLineDto] })
   @IsArray()

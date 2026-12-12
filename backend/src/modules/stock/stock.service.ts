@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Decimal } from 'decimal.js';
@@ -15,6 +16,7 @@ import {
   toMoneyString,
 } from '../../common/money/money.js';
 import { AuditService } from '../audit/audit.service.js';
+import type { Location } from '../locations/entities/location.entity.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { Product } from '../products/entities/product.entity.js';
 import { ProductsService } from '../products/products.service.js';
@@ -22,8 +24,21 @@ import { SettingsService } from '../settings/settings.service.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { type StockInDto, StockInType } from './dto/stock-in.dto.js';
 import type { StockOutDto } from './dto/stock-out.dto.js';
-import type { StockChangeResultDto } from './dto/stock-response.dto.js';
-import type { StockQueryDto } from './dto/stock-query.dto.js';
+import type {
+  LastSupplierDto,
+  LocationStockSummaryDto,
+  ProductStockDto,
+  StockChangeResultDto,
+  StockInHistoryDetailDto,
+  StockInHistoryEntryDto,
+  StockInHistoryProductDto,
+  StockInHistoryUserDto,
+} from './dto/stock-response.dto.js';
+import type {
+  ProductStockQueryDto,
+  StockInHistoryQueryDto,
+  StockQueryDto,
+} from './dto/stock-query.dto.js';
 import { Purchase } from './entities/purchase.entity.js';
 import { PurchaseLine } from './entities/purchase-line.entity.js';
 import { StockLevel } from './entities/stock-level.entity.js';
@@ -31,6 +46,62 @@ import {
   MovementType,
   StockMovement,
 } from './entities/stock-movement.entity.js';
+import { stockStatusOf, stockStatusSql } from './stock-status.js';
+import { NO_USAGE } from '../products/product-usage.js';
+import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
+import { TelegramService } from '../telegram/telegram.service.js';
+
+/**
+ * Stock enters and leaves the business by hand (stock in, stock out) only at Warehouse A.
+ * WH_B and SHOP_C get stock through transfers and lose it through sales and transfer
+ * shortages (docs/features/stock.md). Matched on the code, since the name can be edited.
+ */
+export const STOCK_ENTRY_LOCATION = 'WH_A';
+
+function assertStockEntryLocation(
+  location: Location,
+  change: 'in' | 'out',
+): void {
+  if (location.code !== STOCK_ENTRY_LOCATION)
+    throw new BadRequestException(
+      `Stock ${change} is only allowed at ${STOCK_ENTRY_LOCATION}, not ${location.code}. Other locations get stock through transfers.`,
+    );
+}
+
+/** The ledger type each kind of stock in writes (see stockIn). */
+const STOCK_IN_MOVEMENT: Record<StockInType, MovementType> = {
+  [StockInType.PURCHASE]: MovementType.STOCK_IN,
+  [StockInType.ADJUSTMENT]: MovementType.ADJUSTMENT,
+};
+
+/**
+ * The movements of one stock in share all of these: they are saved in one transaction, so
+ * created_at (the transaction time) is equal, as are the user, the purchase (ref_id) and an
+ * adjustment's reason (note). Grouping by them gives one entry per purchase or adjustment.
+ */
+const STOCK_IN_GROUP = `m."type", m."location_id", m."created_at", m."user_id", m."ref_id", m."note"`;
+
+/** The columns of a grouped stock in (`ids` is added by each query). */
+const STOCK_IN_GROUP_COLUMNS = `
+  MIN(m."id")::text AS "id", m."type", m."location_id"::text AS "location_id", m."created_at",
+  m."user_id"::text AS "user_id", m."ref_id"::text AS "ref_id", m."note",
+  COUNT(*)::int AS "line_count",
+  SUM(m."qty_change" * m."unit_cost")::text AS "total_cost"`;
+
+/** A grouped stock-in row as Postgres returns it. */
+interface StockInGroupRow {
+  id: string;
+  type: MovementType;
+  location_id: string;
+  created_at: Date;
+  user_id: string | null;
+  ref_id: string | null;
+  note: string | null;
+  line_count: number;
+  total_cost: string | null;
+  /** The list: the first 3 product ids. The detail: every movement id. */
+  ids: string[];
+}
 
 /** One line of a stock change after validation, with the USD cost to record on the movement. */
 interface MovementLine {
@@ -76,6 +147,35 @@ const HELD_SQL = `
   WHERE t."status" = 'REQUESTED' AND t."from_location_id" = $1 AND l."product_id" = ANY($2::bigint[])
   GROUP BY l."product_id"`;
 
+/**
+ * Per active location: products with a stock row and the units on hand. One grouped query
+ * (the LEFT JOIN keeps a location with no rows, at 0), so the stock page doesn't download
+ * every balance to count them.
+ */
+/**
+ * Per product: the supplier of its newest purchase at one location ($1) for these products ($2).
+ * DISTINCT ON keeps the first row per product in the ORDER BY, i.e. the latest purchase.
+ */
+const LAST_SUPPLIER_SQL = `
+  SELECT DISTINCT ON (pl."product_id")
+    pl."product_id", s."id"::text AS "id", s."code", s."name"
+  FROM "purchase_lines" pl
+  JOIN "purchases" pu ON pu."id" = pl."purchase_id"
+  JOIN "suppliers" s ON s."id" = pu."supplier_id"
+  WHERE pu."location_id" = $1 AND pl."product_id" = ANY($2::bigint[])
+  ORDER BY pl."product_id", pu."created_at" DESC, pu."id" DESC
+`;
+
+const SUMMARY_SQL = `
+  SELECT l."id"::text AS "locationId",
+         COUNT(sl."product_id")::int AS "products",
+         COALESCE(SUM(sl."quantity"), 0)::text AS "quantity"
+  FROM "locations" l
+  LEFT JOIN "stock_levels" sl ON sl."location_id" = l."id"
+  WHERE l."is_active"
+  GROUP BY l."id"
+  ORDER BY l."id"`;
+
 @Injectable()
 export class StockService {
   constructor(
@@ -85,7 +185,21 @@ export class StockService {
     private readonly suppliers: SuppliersService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly telegram: TelegramService,
   ) {}
+
+  /** Per active location (IN_TRANSIT included): products with a stock row and the units on hand. */
+  async summary(): Promise<LocationStockSummaryDto[]> {
+    const rows = (await this.dataSource.query(SUMMARY_SQL)) as Array<{
+      locationId: string;
+      products: number;
+      quantity: string;
+    }>;
+    return rows.map((row) => ({
+      ...row,
+      quantity: toQuantityString(row.quantity),
+    }));
+  }
 
   /** Current balance per product per location, sorted by product name then location. */
   async findLevels(query: StockQueryDto): Promise<Paginated<StockLevel>> {
@@ -125,6 +239,266 @@ export class StockService {
       });
     }
     return paginate([levels, total], query);
+  }
+
+  /**
+   * Products (the GET /products filters and order) with on hand, held, available and stock
+   * status at one location. The stock-status filter runs in SQL, so paging stays correct.
+   * A product with no stock_levels row there has 0.
+   */
+  async findProducts(
+    query: ProductStockQueryDto,
+  ): Promise<Paginated<ProductStockDto>> {
+    const manager = this.dataSource.manager;
+    const location = await this.locations.getForStockChange(
+      manager,
+      query.locationId,
+    );
+    const threshold = await this.settings.getLowStockThreshold(manager);
+    // stock_levels has one row per (location, product), so the join keeps one row per product.
+    const qb = this.products
+      .listQuery(query)
+      .leftJoin(
+        StockLevel,
+        'sl',
+        'sl.productId = p.id AND sl.locationId = :locationId',
+        { locationId: location.id },
+      );
+    if (query.stocked !== undefined)
+      qb.andWhere(
+        query.stocked ? 'sl.productId IS NOT NULL' : 'sl.productId IS NULL',
+      );
+    if (query.stockStatus)
+      qb.andWhere(
+        stockStatusSql('COALESCE(sl.quantity, 0)', query.stockStatus),
+        { threshold },
+      );
+    if (query.supplierId)
+      // Same "newest purchase at this location" rule as LAST_SUPPLIER_SQL.
+      qb.andWhere(
+        `(SELECT pu."supplier_id" FROM "purchase_lines" pl
+          JOIN "purchases" pu ON pu."id" = pl."purchase_id"
+          WHERE pl."product_id" = p.id AND pu."location_id" = :locationId
+          ORDER BY pu."created_at" DESC, pu."id" DESC LIMIT 1) = :supplierId`,
+        { supplierId: query.supplierId },
+      );
+    const [products, total] = await qb
+      .offset(query.skip)
+      .limit(query.limit)
+      .getManyAndCount();
+
+    const ids = products.map((product) => product.id);
+    const usage = await this.products.usage(manager, ids);
+    const onHand = new Map<string, string>();
+    const held = new Map<string, string>();
+    const lastSupplier = new Map<string, LastSupplierDto>();
+    if (ids.length) {
+      const levels = (await manager.query(
+        `SELECT "product_id", "quantity" FROM "stock_levels"
+         WHERE "location_id" = $1 AND "product_id" = ANY($2::bigint[])`,
+        [location.id, ids],
+      )) as Array<{ product_id: string; quantity: string }>;
+      for (const row of levels) onHand.set(row.product_id, row.quantity);
+      const rows = (await manager.query(HELD_SQL, [
+        location.id,
+        ids,
+      ])) as Array<{
+        product_id: string;
+        held: string;
+      }>;
+      for (const row of rows) held.set(row.product_id, row.held);
+      const suppliers = (await manager.query(LAST_SUPPLIER_SQL, [
+        location.id,
+        ids,
+      ])) as Array<LastSupplierDto & { product_id: string }>;
+      for (const { product_id, ...supplier } of suppliers)
+        lastSupplier.set(product_id, supplier);
+    }
+
+    const items = products.map((product) => {
+      const quantity = new Decimal(onHand.get(product.id) ?? '0');
+      const reserved = new Decimal(held.get(product.id) ?? '0');
+      return Object.assign(this.products.withImageUrls(product), {
+        quantity: quantity.toFixed(3),
+        held: reserved.toFixed(3),
+        available: quantity.minus(reserved).toFixed(3),
+        stockStatus: stockStatusOf(quantity.toFixed(), threshold),
+        usage: usage.get(product.id) ?? { ...NO_USAGE },
+        lastSupplier: lastSupplier.get(product.id) ?? null,
+      });
+    });
+    return paginate([items, total], query);
+  }
+
+  /**
+   * Stock ins, newest first: one entry per purchase or adjustment, with its line count,
+   * total cost and first products. Grouped from the append-only ledger (see STOCK_IN_GROUP).
+   */
+  async findStockInHistory(
+    query: StockInHistoryQueryDto,
+  ): Promise<Paginated<StockInHistoryEntryDto>> {
+    const params: unknown[] = [
+      query.type
+        ? [STOCK_IN_MOVEMENT[query.type]]
+        : Object.values(STOCK_IN_MOVEMENT),
+    ];
+    const where = [`m."type" = ANY($1::movement_type[])`];
+    if (query.locationId) {
+      params.push(query.locationId);
+      where.push(`m."location_id" = $${params.length}`);
+    }
+    if (query.supplierId) {
+      params.push(query.supplierId);
+      where.push(
+        `m."type" = 'STOCK_IN' AND m."ref_id" IN (SELECT pu."id" FROM "purchases" pu WHERE pu."supplier_id" = $${params.length})`,
+      );
+    }
+    let having = '';
+    if (query.search) {
+      params.push(`%${query.search.replace(/[\\%_]/g, '\\$&')}%`);
+      const n = params.length;
+      // An entry matches when any of its products does.
+      having = `HAVING bool_or(p."code" ILIKE $${n} OR p."name_km" ILIKE $${n} OR p."name_en" ILIKE $${n})`;
+    }
+    const grouped = `
+      SELECT ${STOCK_IN_GROUP_COLUMNS},
+             (array_agg(m."product_id" ORDER BY m."id"))[1:3]::text[] AS "ids"
+      FROM "stock_movements" m
+      JOIN "products" p ON p."id" = m."product_id"
+      WHERE ${where.join(' AND ')}
+      GROUP BY ${STOCK_IN_GROUP}
+      ${having}`;
+    const [count] = (await this.dataSource.query(
+      `SELECT COUNT(*)::int AS "total" FROM (${grouped}) g`,
+      params,
+    )) as Array<{ total: number }>;
+    const rows = (await this.dataSource.query(
+      `${grouped} ORDER BY m."created_at" DESC, MIN(m."id") DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, query.limit, query.skip],
+    )) as StockInGroupRow[];
+
+    const products = await this.historyProducts(rows.flatMap((row) => row.ids));
+    const entries = await this.toHistoryEntries(rows);
+    const items = entries.map((entry, index) => ({
+      ...entry,
+      products: rows[index]!.ids.flatMap((id) => {
+        const product = products.get(id);
+        return product ? [product] : [];
+      }),
+    }));
+    return paginate([items, count?.total ?? 0], query);
+  }
+
+  /** One stock in with every product line. 404 unless `id` is a stock-in movement. */
+  async findStockInEntry(id: string): Promise<StockInHistoryDetailDto> {
+    // Every movement of the same stock in as movement `id` (here `ids` holds all of them).
+    const [row] = (await this.dataSource.query(
+      `SELECT ${STOCK_IN_GROUP_COLUMNS},
+              array_agg(m."id" ORDER BY m."id")::text[] AS "ids"
+       FROM "stock_movements" m
+       JOIN "stock_movements" a ON a."id" = $1 AND a."type" = ANY($2::movement_type[])
+         AND m."type" = a."type" AND m."location_id" = a."location_id"
+         AND m."created_at" = a."created_at"
+         AND m."user_id" IS NOT DISTINCT FROM a."user_id"
+         AND m."ref_id" IS NOT DISTINCT FROM a."ref_id"
+         AND m."note" IS NOT DISTINCT FROM a."note"
+       GROUP BY ${STOCK_IN_GROUP}`,
+      [id, Object.values(STOCK_IN_MOVEMENT)],
+    )) as StockInGroupRow[];
+    if (!row) throw new NotFoundException(`Stock in ${id} not found`);
+
+    const movements = await this.dataSource
+      .getRepository(StockMovement)
+      .createQueryBuilder('m')
+      .innerJoinAndSelect('m.product', 'product')
+      .innerJoinAndSelect('product.unit', 'unit')
+      .where('m.id IN (:...ids)', { ids: row.ids })
+      .orderBy('m.id', 'ASC')
+      .getMany();
+    const lines = movements.map((m) => ({
+      id: m.id,
+      product: {
+        id: m.product.id,
+        code: m.product.code,
+        nameKm: m.product.nameKm,
+        nameEn: m.product.nameEn,
+        unit: m.product.unit,
+      },
+      quantity: toQuantityString(m.qtyChange),
+      unitCost: m.unitCost ?? '0.00',
+      lineTotal: toMoneyString(lineTotal(m.unitCost ?? '0', m.qtyChange)),
+    }));
+    const [entry] = await this.toHistoryEntries([row]);
+    return {
+      ...entry!,
+      products: lines.slice(0, 3).map((line) => ({
+        id: line.product.id,
+        code: line.product.code,
+        nameKm: line.product.nameKm,
+        nameEn: line.product.nameEn,
+      })),
+      lines,
+    };
+  }
+
+  /** Product id → code and names, for the history preview. */
+  private async historyProducts(
+    ids: string[],
+  ): Promise<Map<string, StockInHistoryProductDto>> {
+    if (!ids.length) return new Map();
+    const rows = (await this.dataSource.query(
+      `SELECT "id"::text AS "id", "code", "name_km" AS "nameKm", "name_en" AS "nameEn"
+       FROM "products" WHERE "id" = ANY($1::bigint[])`,
+      [[...new Set(ids)]],
+    )) as StockInHistoryProductDto[];
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** Grouped rows → entries with supplier and user (one query each for the page). */
+  private async toHistoryEntries(
+    rows: StockInGroupRow[],
+  ): Promise<Array<Omit<StockInHistoryEntryDto, 'products'>>> {
+    const purchaseIds = rows.flatMap((row) =>
+      row.type === MovementType.STOCK_IN && row.ref_id ? [row.ref_id] : [],
+    );
+    const userIds = rows.flatMap((row) => (row.user_id ? [row.user_id] : []));
+    const suppliers = new Map<string, LastSupplierDto>();
+    if (purchaseIds.length) {
+      const found = (await this.dataSource.query(
+        `SELECT pu."id"::text AS "purchase_id", s."id"::text AS "id", s."code", s."name"
+         FROM "purchases" pu JOIN "suppliers" s ON s."id" = pu."supplier_id"
+         WHERE pu."id" = ANY($1::bigint[])`,
+        [purchaseIds],
+      )) as Array<LastSupplierDto & { purchase_id: string }>;
+      for (const { purchase_id, ...supplier } of found)
+        suppliers.set(purchase_id, supplier);
+    }
+    const users = new Map<string, StockInHistoryUserDto>();
+    if (userIds.length) {
+      const found = (await this.dataSource.query(
+        `SELECT "id"::text AS "id", "full_name" AS "fullName" FROM "users" WHERE "id" = ANY($1::bigint[])`,
+        [[...new Set(userIds)]],
+      )) as StockInHistoryUserDto[];
+      for (const user of found) users.set(user.id, user);
+    }
+    return rows.map((row) => {
+      const isPurchase = row.type === MovementType.STOCK_IN;
+      const purchaseId = isPurchase ? row.ref_id : null;
+      return {
+        id: row.id,
+        createdAt: row.created_at,
+        type: isPurchase ? StockInType.PURCHASE : StockInType.ADJUSTMENT,
+        locationId: row.location_id,
+        purchaseId,
+        supplier: purchaseId ? (suppliers.get(purchaseId) ?? null) : null,
+        reason: isPurchase ? null : row.note,
+        user: row.user_id ? (users.get(row.user_id) ?? null) : null,
+        lineCount: row.line_count,
+        // Summed unrounded in SQL (numeric), rounded once here.
+        totalCost: toMoneyString(row.total_cost ?? '0'),
+      };
+    });
   }
 
   /**
@@ -206,6 +580,12 @@ export class StockService {
       userId: move.userId,
       note: move.note ?? null,
     });
+    await this.checkLowStock(
+      manager,
+      move.locationId,
+      move.product.id,
+      balance,
+    );
     return balance;
   }
 
@@ -239,6 +619,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'in');
       const products = await this.products.findForStockChange(
         manager,
         productIds,
@@ -264,6 +645,18 @@ export class StockService {
             note: null,
           },
         );
+        const costUpdates =
+          dto.updateCost === false
+            ? []
+            : await this.products.applyPurchaseCosts(
+                manager,
+                purchase.lines.map((line) => ({
+                  productId: line.productId,
+                  buyPrice: line.unitCostUsd,
+                })),
+                actorId,
+                purchase.id,
+              );
         await this.audit.record(manager, {
           userId: actorId,
           action: 'STOCK_IN',
@@ -278,9 +671,15 @@ export class StockService {
             total: purchase.total,
             totalUsd: purchase.totalUsd,
             movements,
+            costUpdates,
           },
         });
-        return { locationId: location.id, purchaseId: purchase.id, movements };
+        return {
+          locationId: location.id,
+          purchaseId: purchase.id,
+          movements,
+          costUpdates,
+        };
       }
 
       const lines = dto.lines.map((line) => ({
@@ -312,7 +711,12 @@ export class StockService {
           movements,
         },
       });
-      return { locationId: location.id, purchaseId: null, movements };
+      return {
+        locationId: location.id,
+        purchaseId: null,
+        movements,
+        costUpdates: [],
+      };
     });
   }
 
@@ -324,6 +728,7 @@ export class StockService {
         manager,
         dto.locationId,
       );
+      assertStockEntryLocation(location, 'out');
       // Inactive products may still be written off.
       const products = await this.products.findForStockChange(
         manager,
@@ -368,6 +773,7 @@ export class StockService {
           qtyChange: toQuantityString(movement.qtyChange),
           balance,
         });
+        await this.checkLowStock(manager, location.id, line.productId, balance);
       }
 
       await this.audit.record(manager, {
@@ -382,7 +788,12 @@ export class StockService {
           movements,
         },
       });
-      return { locationId: location.id, purchaseId: null, movements };
+      return {
+        locationId: location.id,
+        purchaseId: null,
+        movements,
+        costUpdates: [],
+      };
     });
   }
 
@@ -487,6 +898,12 @@ export class StockService {
         qtyChange: toQuantityString(saved.qtyChange),
         balance: row!.quantity,
       });
+      await this.checkLowStock(
+        manager,
+        locationId,
+        line.productId,
+        row!.quantity,
+      );
     }
     return result;
   }
@@ -517,6 +934,58 @@ export class StockService {
       `Not enough stock for ${product.code}: ${current?.quantity ?? '0'} available, ${quantity} requested`,
     );
   }
+
+  /** Re-arm on recovery and enqueue one message when a balance first becomes low. */
+  private async checkLowStock(
+    manager: EntityManager,
+    locationId: string,
+    productId: string,
+    quantity: string,
+  ): Promise<void> {
+    const [context] = (await manager.query(
+      `SELECT l."code" AS "locationCode", l."name" AS "locationName", p."code" AS "productCode",
+              p."name_km" AS "productName"
+       FROM "locations" l CROSS JOIN "products" p
+       WHERE l."id" = $1 AND p."id" = $2`,
+      [locationId, productId],
+    )) as Array<{
+      locationCode: string;
+      locationName: string;
+      productCode: string;
+      productName: string;
+    }>;
+    if (!context || context.locationCode === 'IN_TRANSIT') return;
+
+    const threshold = await this.settings.getLowStockThreshold(manager);
+    if (stockStatusOf(quantity, threshold) === 'IN_STOCK') {
+      await manager.query(
+        `UPDATE "low_stock_alerts" SET "cleared_at" = now()
+         WHERE "location_id" = $1 AND "product_id" = $2 AND "cleared_at" IS NULL`,
+        [locationId, productId],
+      );
+      return;
+    }
+
+    const reactivated = (await manager.query(
+      `INSERT INTO "low_stock_alerts" ("location_id", "product_id", "alerted_at", "cleared_at")
+       VALUES ($1, $2, now(), NULL)
+       ON CONFLICT ("location_id", "product_id") DO UPDATE
+       SET "alerted_at" = now(), "cleared_at" = NULL
+       WHERE "low_stock_alerts"."cleared_at" IS NOT NULL
+       RETURNING "location_id"`,
+      [locationId, productId],
+    )) as Array<{ location_id: string }>;
+    if (reactivated.length) {
+      await this.telegram.enqueue(manager, OutboxKind.LOW_STOCK, {
+        location: context.locationName,
+        product: context.productName,
+        code: context.productCode,
+        quantity,
+        threshold,
+        time: new Date().toISOString(),
+      });
+    }
+  }
 }
 
 /** Quantities as Postgres returns them, e.g. "10" -> "10.000". */
@@ -525,7 +994,9 @@ function toQuantityString(value: string): string {
 }
 
 /** Rejects a product listed twice in one request; returns the ids. */
-function uniqueProductIds(lines: Array<{ productId: string }>): string[] {
+export function uniqueProductIds(
+  lines: Array<{ productId: string }>,
+): string[] {
   const ids = lines.map((line) => line.productId);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) {

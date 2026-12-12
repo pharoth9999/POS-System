@@ -117,12 +117,14 @@ describe('telegram messages', () => {
       credit: true,
       currency: 'USD',
       total: '7.5',
+      payments: [{ method: 'CASH', currency: 'KHR', amount: '10000' }],
       lines: [{ name: 'Coca-Cola', qty: '3.000', amount: '7.5' }],
       time: '2026-12-04T03:30:00.000Z',
     });
     expect(receipt).toContain('<b>🧾 វិក្កយបត្រ #C-000123</b> (ជំពាក់)');
     expect(receipt).toContain('• Coca-Cola × 3 = $7.50');
     expect(receipt).toContain('<b>សរុប: $7.50</b>');
+    expect(receipt).toContain('CASH 10000៛');
 
     const khr = outboxMessage(OutboxKind.RECEIPT, {
       receiptNo: '1',
@@ -142,6 +144,8 @@ describe('telegram messages', () => {
       threshold: '10.000',
       time: '2026-12-04T03:30:00.000Z',
     });
-    expect(low).toContain('ផ្សារ: នៅសល់ <b>4</b> (កម្រិត 10)');
+    expect(low).toContain('<b>⚠️ ស្តុកជិតអស់</b> 📍 ផ្សារ');
+    expect(low).toContain('Coca-Cola <code>P12</code> ស្តុកនៅសល់: <b>4</b>');
+    expect(low).toContain('🕒 04/12/2026 10:30');
   });
 });

@@ -1,12 +1,9 @@
-/**
- * Sales API: backend/src/modules/sales.
- *
- * Empty until that backend module has endpoints. Add one function per
- * endpoint, typed with @/types, calling `api` from './api', e.g.
- *
- *   async list(query: PaginationQuery = {}) {
- *     const { data } = await api.get<Paginated<X>>('/sales', { params: query })
- *     return data
- *   },
- */
-export const saleService = {}
+import type { SaleCreateRequest, SaleReceipt } from '@/types'
+import { api } from './api'
+
+export const saleService = {
+  async create(body: SaleCreateRequest): Promise<SaleReceipt> {
+    const { data } = await api.post<SaleReceipt>('/sales', body)
+    return data
+  },
+}

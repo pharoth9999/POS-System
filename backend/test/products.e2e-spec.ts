@@ -307,7 +307,7 @@ describe('Products (e2e)', () => {
   });
 
   describe('deactivate', () => {
-    it('hides the product from active lists and audits it; it never deletes', async () => {
+    it('hides the product from active lists and audits it, keeping the row', async () => {
       const product = (await create(valid('off')).expect(201))
         .body as ProductBody;
       const { body } = (await http()
@@ -329,6 +329,102 @@ describe('Products (e2e)', () => {
         .send({ isActive: true })
         .expect(200);
       expect((await audits(product.id)).at(-1)?.action).toBe('ACTIVATE');
+    });
+  });
+
+  describe('delete', () => {
+    const remove = (id: string, cookie = adminCookie) =>
+      http().delete(`/api/products/${id}`).set('Cookie', cookie);
+    const exists = async (id: string) =>
+      ((await db.query(`SELECT 1 FROM products WHERE id = $1`, [id])) as unknown[])
+        .length > 0;
+
+    it('deletes an unused product with its price history and low-stock alerts, and audits it', async () => {
+      const product = (await create(valid('del-free')).expect(201)).body as ProductBody;
+      await http()
+        .patch(`/api/products/${product.id}`)
+        .set('Cookie', adminCookie)
+        .send({ sellPrice: '2.50' })
+        .expect(200);
+      expect(await priceHistory(product.id)).toHaveLength(2);
+      await db.query(
+        `INSERT INTO low_stock_alerts (location_id, product_id, alerted_at)
+         VALUES ((SELECT min(id) FROM locations), $1, now())`,
+        [product.id],
+      );
+
+      await remove(product.id).expect(204);
+
+      expect(await exists(product.id)).toBe(false);
+      expect(await priceHistory(product.id)).toEqual([]);
+      expect(
+        await db.query(`SELECT 1 FROM low_stock_alerts WHERE product_id = $1`, [product.id]),
+      ).toEqual([]);
+      expect((await audits(product.id)).at(-1)).toMatchObject({
+        action: 'DELETE',
+        before: { code: code('del-free'), sellPrice: '2.50' },
+        after: null,
+      });
+      await remove(product.id).expect(404);
+    });
+
+    it('refuses a product with stock history (an adjustment), names it, and changes nothing', async () => {
+      const product = (await create(valid('del-used')).expect(201)).body as ProductBody;
+      const [warehouse] = (await db.query(
+        `SELECT id FROM locations WHERE code = 'WH_A'`,
+      )) as Array<{ id: string }>;
+      await http()
+        .post('/api/stock/in')
+        .set('Cookie', adminCookie)
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouse!.id,
+          reason: 'Count',
+          lines: [{ productId: product.id, quantity: '3' }],
+        })
+        .expect(201);
+
+      const res = await remove(product.id).expect(409);
+      expect(res.body.message).toBe(
+        'This product has stock history. Mark it inactive instead.',
+      );
+      expect(await exists(product.id)).toBe(true);
+      expect(await priceHistory(product.id)).toHaveLength(1);
+      expect((await audits(product.id)).at(-1)?.action).not.toBe('DELETE');
+    });
+
+    it('counts sales in the message', async () => {
+      const product = (await create(valid('del-sold')).expect(201)).body as ProductBody;
+      // Written directly (the sales module isn't built yet; only the reference matters),
+      // and removed again afterwards so no fake sale stays in the database.
+      const [sale] = (await db.query(
+        `INSERT INTO sales (receipt_no, location_id, cashier_id, total, paid_amount, exchange_rate_id, rate, total_khr)
+         SELECT $1, (SELECT id FROM locations WHERE code = 'SHOP_C'), (SELECT min(id) FROM users),
+                '2.00', '2.00', r.id, r.rate, 8200
+         FROM exchange_rates r ORDER BY r.id LIMIT 1
+         RETURNING id`,
+        [`E2E-${run}`],
+      )) as Array<{ id: string }>;
+      try {
+        await db.query(
+          `INSERT INTO sale_items (sale_id, product_id, product_name, quantity, unit_price, unit_cost, line_total)
+           VALUES ($1, $2, 'E2E', '1', '2.00', '1.00', '2.00')`,
+          [sale!.id, product.id],
+        );
+        const res = await remove(product.id).expect(409);
+        expect(res.body.message).toBe('This product has 1 sale. Mark it inactive instead.');
+      } finally {
+        await db.query(`DELETE FROM sale_items WHERE sale_id = $1`, [sale!.id]);
+        await db.query(`DELETE FROM sales WHERE id = $1`, [sale!.id]);
+      }
+      await remove(product.id).expect(204);
+    });
+
+    it('is admin only, and 404 for an unknown product', async () => {
+      const product = (await create(valid('del-cashier')).expect(201)).body as ProductBody;
+      await remove(product.id, cashierCookie).expect(403);
+      await remove('999999999').expect(404);
+      await remove(product.id).expect(204);
     });
   });
 

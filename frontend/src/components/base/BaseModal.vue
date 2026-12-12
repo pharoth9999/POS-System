@@ -2,6 +2,9 @@
 import { nextTick, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseIcon from '@/components/base/BaseIcon.vue'
+import { openModals } from '@/components/base/modalStack'
+
 const open = defineModel<boolean>('open', { default: false })
 
 const props = withDefaults(
@@ -19,6 +22,7 @@ const { t } = useI18n()
 const titleId = useId()
 const panel = useTemplateRef<HTMLDivElement>('panel')
 let previouslyFocused: HTMLElement | null = null
+const self = Symbol('modal')
 
 const WIDTHS = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' }
 
@@ -27,26 +31,33 @@ function close() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') close()
+  if (event.key === 'Escape' && openModals.at(-1) === self) close()
+}
+
+function release() {
+  const index = openModals.indexOf(self)
+  if (index >= 0) openModals.splice(index, 1)
+  if (!openModals.length) document.body.style.overflow = ''
 }
 
 watch(open, async (isOpen) => {
   if (isOpen) {
     previouslyFocused = document.activeElement as HTMLElement | null
+    openModals.push(self)
     document.addEventListener('keydown', onKeydown)
     document.body.style.overflow = 'hidden'
     await nextTick()
     panel.value?.focus()
   } else {
     document.removeEventListener('keydown', onKeydown)
-    document.body.style.overflow = ''
+    release()
     previouslyFocused?.focus()
   }
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
+  release()
 })
 </script>
 
@@ -84,14 +95,18 @@ onBeforeUnmount(() => {
           <header
             class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4"
           >
-            <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
+            <div class="flex min-w-0 flex-wrap items-center gap-3">
+              <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
+              <!-- Optional: a badge or tag right after the title, e.g. a status. -->
+              <slot name="title-extra" />
+            </div>
             <button
               type="button"
-              class="grid size-9 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100"
+              class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               :aria-label="t('common.close')"
               @click="close"
             >
-              ×
+              <BaseIcon name="x-mark" class="size-5" />
             </button>
           </header>
           <div class="overflow-y-auto px-5 py-4" :class="props.placement === 'right' && 'flex-1'">

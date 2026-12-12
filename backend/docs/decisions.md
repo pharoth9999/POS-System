@@ -2,6 +2,41 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-10: A purchase updates the product's cost (last purchase cost)
+**Decision:** a `PURCHASE` stock in sets each product's `buy_price` to the line's USD unit cost (`purchase_lines.unit_cost_usd`, so a KHR purchase uses the converted price), unless the request sends `updateCost: false`. It runs in the purchase's transaction through `ProductsService.applyPurchaseCosts()`: the product row is locked FOR UPDATE, and each real change writes a `product_price_history` row and a `CHANGE_PRICE` audit row that names the purchase. Sell prices, adjustments, transfers and stock out never change the cost. The response lists the changes in `costUpdates`.
+**Reason:** sales snapshot `buy_price` as their cost for profit, so a stale cost made every sale's profit wrong, and the tables kept showing the old cost. The owner chose "last purchase cost" over a weighted average: what you type is what the tables show, and the history keeps every price.
+**Cost:** the cost follows the newest purchase, not the average of the stock on hand, so stock valued at quantity × cost can be off when prices move (10 at $50 + 10 at $60 shows $60, not $55). Switching to a weighted average later only changes `applyPurchaseCosts()`.
+
+## 2026-12-10: Suppliers store only a code and a name
+**Decision:** `suppliers` keeps `id`, `code` (new, `varchar(50) not null unique`, typed by the admin), `name`, `is_active` and `created_at`. The contact columns `contact_name`, `phone`, `telegram`, `email`, `address` and `note` (and the phone index) were dropped (migration `SupplierCodeOnly1796800000000`, DBML updated). Existing suppliers got the code `SUP-<id>`. Code and name are each unique ignoring case (409). The list takes `isActive` like categories and units.
+**Reason:** the owner's request: a supplier is identified by its code and name only, and nothing in the app used the contact details.
+**Cost:** the contact details are gone (the migration's `down` re-adds the columns empty). Bringing them back means a new migration.
+
+## 2026-12-10: e2e tests use their own database, rebuilt every run
+**Decision:** `npm run test:e2e` runs against `<DB_NAME>_e2e` (`pos_e2e` locally, `pos_ci_e2e` in CI) on the same Postgres server, never the development database. A Vitest global setup (`test/e2e-global-setup.ts`) drops it (`WITH (FORCE)`), creates it, runs `migration:run` and `seed` on it, and `vitest.config.e2e.ts` points the test workers at it through `env`. It refuses to run against a non-local host or with `NODE_ENV=production`.
+**Reason:** the suites create products, categories, units, sales, transfers and suppliers and don't remove them, so every run (required before each backend commit) filled the development database with test data that showed up in the app. A fresh database per run also makes the tests independent of what's in the developer's data.
+**Cost:** each run spends a few seconds on two builds, the migrations and the seed. Product image tests still upload to the shared MinIO bucket (they delete their own files).
+
+## 2026-12-09: Stock in and stock out only at WH_A
+**Decision:** `POST /stock/in` (purchases and adjustments) and `POST /stock/out` (write-offs) are allowed only at the location with code `WH_A` (named ឃ្លាំងពូជា locally). WH_B and SHOP_C return 400 "Stock in is only allowed at WH_A, not WH_B. Other locations get stock through transfers." They get stock through transfers and lose it through sales and transfer shortages. The check matches the code, not the name, because names can be edited.
+**Reason:** the owner's request: goods enter the business at Warehouse A only, so every unit at B and C can be traced to a transfer.
+**Cost:** WH_B and SHOP_C can't record damage, loss or a count correction after the goods have arrived. Damage on arrival is recorded when the transfer is received (`RECEIVED_SHORT` with a reason). Anything later needs a new feature (e.g. an admin-only adjustment at B and C) if the shop asks for it.
+
+## 2026-12-08: Products can be hard-deleted, but only when nothing uses them
+**Decision:** `DELETE /products/:id` deletes a product and its own rows (price history, low-stock alerts, image files) only when no sale, purchase, transfer, stock movement or stock balance references it; otherwise 409 with the counts ("This product has 37 sales and stock history. Mark it inactive instead."). Deactivating stays the way to retire a product that was ever used. The check and the delete share one transaction with the product row locked FOR UPDATE.
+**Reason:** products added by mistake (a typo'd code, a duplicate) cluttered the list forever. Anything with history must stay, so receipts, reports and the stock ledger never lose their product. The lock makes concurrent sales wait and then fail, instead of referencing a product being deleted.
+**Cost:** the audit log keeps the deleted product's id and fields, but nothing else does.
+
+## 2026-12-08: Stock status: low at or below the threshold, 10 by default
+**Decision:** a product is `OUT` at 0 on hand, `LOW` when on hand is above 0 and at or below `settings.low_stock_threshold`, and `IN_STOCK` above it (`modules/stock/stock-status.ts`). While the setting isn't set, the threshold is `10` (`DEFAULT_LOW_STOCK_THRESHOLD`). The status uses on hand, not available. Responses with CORS also expose `Content-Disposition`, so the browser can read a download's file name.
+**Reason:** the products page needed the status before the Settings page and the low-stock alert exist. One function for both the TypeScript and the SQL keeps the page, the filter and the future Telegram alert in step. "At or below" matches the stock page's demo rule.
+**Cost:** until the admin sets the threshold, every product with 1–10 on hand shows as low, whatever its usual volume.
+
+## 2026-12-08: Members: `member_code_seq`, debt-checked soft delete, and cashier registration
+**Decision:** Added PostgreSQL sequence `member_code_seq` and `members.deleted_at` in migration `MembersCodeSeqAndSoftDelete` (without `is_active`). Member codes are auto-generated server-side as `MBR-00001` (5+ digits) on creation. Both `ADMIN` and `CASHIER` can list, view, and create members (`GET /members`, `GET /members/:id`, `POST /members`); only `ADMIN` can edit (`PATCH /members/:id`) or soft-delete (`DELETE /members/:id`), and deletion is blocked (`409 Conflict`) if `debt_balance > 0`.
+**Reason:** A DB sequence avoids duplicate code races under concurrent registrations at the counter. Cashiers need to register new customers on the spot at Shop C, while edits and deletion remain admin-controlled. Soft delete preserves `sales` and `debt_payments` foreign keys while protecting unpaid debt balances.
+**Cost:** `database/pos-schema.dbml` carries `deleted_at` beyond the initial schema, and clearing an existing member's optional phone number is not supported via `PATCH` because `@Optional()` rejects `null`.
+
 ## 2026-12-04: Telegram: outbox + @nestjs/schedule worker, one group with three topics
 **Decision:** messages are written to `telegram_outbox` in the change's own transaction and sent by `TelegramOutboxWorker` every 5 s (`FOR UPDATE SKIP LOCKED`, backoff from 30 s to 1 h, `FAILED` after 10 attempts). One group, three forum topics: invoice, stock alert, transfer. The bot token, chat id and topic ids come from `.env` (`TELEGRAM_*`), not from the `settings` table yet. Nothing is sent when `NODE_ENV=test`.
 **Reason:** a sale must never fail or wait because of Telegram, and a message must not be lost if Telegram is down. There's no Settings page yet; when it's built, the chat id and topics can move to `settings`. Tests run against the same local database as development, so the worker must never post test data to the real group.
@@ -127,3 +162,20 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 ## 2026-11-21: Postgres on port 5433 locally
 **Decision:** `infra/docker-compose.yml` publishes Postgres on 5433.
 **Reason:** Another local Postgres container already uses 5432.
+
+## 2026-12-11: A transfer shortage is written off on receipt
+**Decision:** when the receiver confirms less than was sent, the shortage is written off in the same transaction (`TRANSFER_LOSS` at `IN_TRANSIT`, line `resolution` = `LOSS`). There is no Write off / Return to sender step on the screens.
+**Reason:** the shop asked for it: a broken or missing item is a loss, and waiting for an admin left stock parked in transit. The reason and note are still required, so the record says what happened.
+**Consequences:** nothing stays in `IN_TRANSIT` after a receipt. `POST /transfers/lines/:lineId/resolve` and `GET /transfers/shortages` remain for lines still `PENDING` from before this change. Returning a shortage to the sender now needs a new transfer back.
+
+## 2026-12-11: A transfer request ships at once
+**Decision:** creating a request moves the stock sender → IN_TRANSIT immediately (status IN_TRANSIT); there is no REQUESTED waiting step, no Send and no Cancel for new requests. The receiver confirms what arrived as before.
+**Reason:** the shop owner asked for it: the warehouse doesn't need to press Send, and the requester goes straight to confirming receipt. Trade-off: the sender can no longer check a request before stock leaves; a wrong request is fixed by receiving short and resolving (RETURNED), or by a transfer back. Older REQUESTED rows still work with send / cancel.
+
+## 2026-12-11: The exchange rate follows the National Bank of Cambodia, exactly
+**Decision:** USD→KHR is fetched automatically (start-up, 08:30 and 17:30 Phnom Penh) from Frankfurter's NBC provider and used without rounding; a new rate row only when it changes. See `docs/features/exchange-rates.md`.
+**Reason:** the shop owner wants the official rate. NBC has no public API, and Frankfurter is free, keyless and republishes NBC's daily table. A failed fetch keeps the last rate, so sales never stop.
+
+## 2026-12-12: A rate set by hand stays until NBC publishes a new figure
+**Decision:** Settings has a **Set rate** field (`POST /api/exchange-rates`, source `MANUAL`). The NBC sync no longer replaces it with the NBC figure it already saved; only a different NBC figure does.
+**Reason:** Frankfurter can lag NBC's website by a day (NBC showed 4,071 while Frankfurter still had 4,073). Without this, the next scheduled sync would put the stale figure back over the admin's correction.

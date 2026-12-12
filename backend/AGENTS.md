@@ -18,6 +18,8 @@ Only the database runs in Docker in development. The backend and frontend run lo
 - `npm run start:dev`: http://localhost:3000/api, Swagger at /api/docs
 - `npm run migration:generate -- src/database/migrations/<Name>`, `npm run migration:run`, `npm run seed`
 - Before every commit: `npm run lint && npm test && npm run test:e2e`
+- `test:e2e` runs against its own database, `<DB_NAME>_e2e` (`pos_e2e`), which `test/e2e-global-setup.ts` drops and rebuilds
+  (migrations + seed) before every run. Never point e2e tests at the development database.
 - CI (`.github/workflows/ci.yml`, on push/PR to `main` and `develop`) runs `check:lint` (Oxlint, warnings fail),
   `type-check`, `test`, `build`, `migration:run`, `migration:check` (fails if an entity changed without a migration),
   `seed` and `test:e2e`, against a fresh Postgres 17. Run `npm run migration:check` locally after changing entities.
@@ -39,7 +41,9 @@ the module's own folder and other modules' exported services. Use what exists. I
 - Already in `src/common/`: `@MoneyColumn()` (`{ precision: 14 }` for payment-currency amounts),
   `@QuantityColumn()` / `@RateColumn()` / `@DecimalColumn(p, s)` (`columns/`), `ParseIdPipe` (bigint route ids),
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
-  `PaginationQueryDto` + `paginate()`, filters.
+  `PaginationQueryDto` + `paginate()`, `CatalogQueryDto` (adds `isActive`), filters.
+  `@BooleanQuery()` (`decorators/`) for a `true`/`false` query param (implicit conversion would read "false" as true).
+  Sale and stock lines use `ProductQuantityDto` (productId and quantity).
   DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
   They take decimals as strings and reject JSON numbers.
   Swagger (`decorators/api-docs.decorator.ts`): `@ApiCookieSession()` on a controller behind login,
@@ -47,18 +51,27 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `MembersService.getForSale()`,
+  `MembersService.recordSale(manager, memberId, saleTotal, creditAmount?)`,
+  `MembersService.reverseSale(manager, memberId, saleTotal, creditAmount)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
   `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
   Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
+  Stock-in history is `StockService.findStockInHistory()` (one entry per purchase or adjustment, `GET /stock/in-history`) and `findStockInEntry(id)` (its lines, `GET /stock/in-history/:id`); entries are ledger rows grouped by `STOCK_IN_GROUP`. Read it from there, not `purchase_lines`.
+- Exchange rate: `SettingsService.getCurrentRate(manager)` for sales; `NbcRateService.sync()` fetches NBC's rate (see `docs/features/exchange-rates.md`). `UsersService.systemActorId()` is the user automatic changes are recorded under.
+- Reading the audit log: `AuditService.findForUser(userId, query)` (`GET /users/:id/activity`; adds actor and a looked-up `target` name per entity via `TARGET_SQL`). `AUDIT_AREAS` and `withoutSecrets()` in `audit/audit-areas.ts`: put a newly audited entity in an area, and never return before/after without `withoutSecrets()`.
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
   Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
 - Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
   money as `{ decimal }` number cells). Return them as a `StreamableFile` with `disposition: attachment` (see `ProductsController.export`).
 - Seeds and scripts: a script that must follow the app's rules boots `NestFactory.createApplicationContext(AppModule)`
   and calls the services (see `import-products.ts`).
-- Products: `ProductsService` `create()`, `setImage()` and `findForStockChange()`. Prices change only through it, so `product_price_history` stays complete.
+- Products: `ProductsService` `create()`, `setImage()`, `findForStockChange()`, `usage(manager, ids)` (what references each product: sales, purchases, transfers, stock) and `remove()` (hard delete, only when unused). Prices change only through it, so `product_price_history` stays complete.
+  `ProductsService.applyPurchaseCosts(manager, costs, actorId, purchaseId)` sets buy prices from a purchase (price history + audit); `StockService.stockIn` calls it unless `updateCost: false`.
+  `ProductsService.listQuery(filters)` is the product list's query builder (alias `p`, search/category/active filters, order): join onto it instead of copying the filters (see `StockService.findProducts()`).
+- Low stock: `SettingsService.getLowStockThreshold(manager)` (the global threshold, `10` while unset) and `stockStatusOf(quantity, threshold)` / `stockStatusSql(expr, status)`
+  in `stock/stock-status.ts` (OUT / LOW at or below the threshold / IN_STOCK). The low-stock alert must use these so it agrees with the products page.
 - Files: `StorageService` (`modules/storage/`, S3: MinIO locally, R2 in production) with `upload()`, `delete()`
   and `getPublicUrl()`. Never return a storage key or credential: `ProductsService.withImageUrls(product)` adds
   `imageUrl` / `thumbnailUrl` to any product a route returns. See `docs/features/products.md`.
@@ -104,13 +117,15 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Business rules
 - **Stock:** tracked per product per location. Every change is written to stock history.
+  Stock in (purchase, adjustment) and stock out (write-off) only at `WH_A`. WH_B and SHOP_C get stock through transfers and lose it through sales.
 - **Transfers:** only WH_A → WH_B and WH_B → SHOP_C, through the virtual `IN_TRANSIT` location. Full spec: `docs/features/transfers.md`.
-  - The receiver usually **requests** first (`REQUESTED`). The requested amount is **held** at the sender:
-    available = on hand − open requests. Requests, direct sends and stock out may only use available stock.
-  - The sender can't reject a request and sends **exactly** the requested amount (`IN_TRANSIT`). Direct sends without a request are allowed.
-  - The requester can cancel before sending (`CANCELLED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
+  - **A request ships at once** (since 2026-12-11): it goes straight to `IN_TRANSIT`, the stock leaves the sender, and `qty_requested` = `qty_sent`.
+    There is no waiting `REQUESTED` step, no Send and no Cancel for new requests. Direct sends without a request are allowed too.
+  - Requests, direct sends and stock out may only use **available** stock (on hand − held). Only requests still `REQUESTED` from before 2026-12-11 hold stock;
+    `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
-  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. An admin resolves it (`LOSS` / `RETURNED`).
+  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
+    (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. `resolve` (`LOSS` / `RETURNED`) remains only for older `PENDING` lines.
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).

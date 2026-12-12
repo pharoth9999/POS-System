@@ -30,7 +30,7 @@ export interface TransferPayload {
   }>;
 }
 
-/** For the sales module (not built yet): one row per sale. */
+/** Written in the checkout transaction, once per receipt. */
 export interface ReceiptPayload {
   receiptNo: string;
   location?: string;
@@ -40,6 +40,11 @@ export interface ReceiptPayload {
   credit?: boolean;
   currency: 'USD' | 'KHR';
   total: string;
+  payments?: Array<{
+    method: string;
+    currency: 'USD' | 'KHR';
+    amount: string;
+  }>;
   lines: Array<{ name: string; qty: string; amount: string }>;
   time: string;
 }
@@ -165,19 +170,29 @@ export function receiptMessage(p: ReceiptPayload): string {
     [
       '',
       `<b>សរុប: ${money(p.total)}</b>`,
+      ...(p.payments?.length
+        ? [`💳 ${p.payments.map((payment) => `${escapeHtml(payment.method)} ${formatMoney(payment.amount, payment.currency)}`).join(' + ')}`]
+        : []),
       ...(p.member ? [`👥 ${escapeHtml(p.member)}`] : []),
       `👤 ${escapeHtml(p.cashier)} · ${phnomPenhTime(p.time)}`,
     ],
   );
 }
 
+function formatMoney(amount: string, currency: 'USD' | 'KHR'): string {
+  return currency === 'KHR'
+    ? `${new Decimal(amount).toFixed(0)}៛`
+    : `$${new Decimal(amount).toFixed(2)}`;
+}
+
 export function lowStockMessage(p: LowStockPayload): string {
-  return [
-    '<b>📉 ស្តុកជិតអស់</b>',
-    `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code>`,
-    `${escapeHtml(p.location)}: នៅសល់ <b>${qty(p.quantity)}</b> (កម្រិត ${qty(p.threshold)})`,
-    phnomPenhTime(p.time),
-  ].join('\n');
+  return compose(
+    [`<b>⚠️ ស្តុកជិតអស់</b> 📍 ${escapeHtml(p.location)}`, ''],
+    [
+      `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code> ស្តុកនៅសល់: <b>${qty(p.quantity)}</b>`,
+    ],
+    ['', `🕒 ${phnomPenhTime(p.time)}`],
+  );
 }
 
 /** The text for one outbox row. */
