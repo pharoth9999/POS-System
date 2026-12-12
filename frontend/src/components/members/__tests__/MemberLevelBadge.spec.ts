@@ -23,7 +23,13 @@ describe('MemberLevelBadge', () => {
     expect(wrappers.map((wrapper) => wrapper.classes())).toEqual([
       expect.arrayContaining(['min-w-24', 'rounded-full',       'font-medium', 'bg-slate-100']),
       expect.arrayContaining(['min-w-24', 'rounded-full',       'font-medium', 'bg-amber-50']),
-      expect.arrayContaining(['min-w-24', 'rounded-full',       'font-medium', 'bg-sky-50']),
+      expect.arrayContaining([
+        'min-w-24',
+        'rounded-full',
+        'font-medium',
+        'bg-[#B9F2FF]',
+        'text-cyan-700',
+      ]),
     ])
     expect(wrappers.every((wrapper) => !wrapper.classes().includes('border'))).toBe(true)
     wrappers.forEach((wrapper) => wrapper.unmount())
