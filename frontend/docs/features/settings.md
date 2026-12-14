@@ -13,4 +13,3 @@ Under it, **Set rate** (2026-12-12) lets the admin type the rate by hand (e.g. 4
 `utils/validators.ts` allows 1,000–10,000 ៛ with up to 4 decimals, `exchangeRateService.set(rate)` saves it as source `MANUAL` ("Set by hand"),
 and it stays until NBC publishes a different figure.
 Tests: `components/settings/__tests__/ExchangeRateCard.spec.ts`.
-

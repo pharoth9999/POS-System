@@ -16,6 +16,7 @@ const { t } = useI18n()
 const route = useRoute()
 
 type NavName =
+  | 'reports'
   | 'dashboard'
   | 'products'
   | 'categories'
@@ -34,6 +35,7 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
+  { kind: 'link', name: 'reports', icon: 'dashboard' },
   {
     kind: 'group',
     key: 'catalog',
@@ -96,9 +98,10 @@ function onGroupClick(key: string) {
 
 <template>
   <div class="min-h-dvh lg:flex" :class="stickyPage && 'h-dvh overflow-hidden'">
-    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed">
+    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed" tone="light">
       <template v-for="entry in NAV" :key="entry.kind === 'link' ? entry.name : entry.key">
         <SidebarLink
+          tone="light"
           v-if="entry.kind === 'link'"
           :to="{ name: entry.name }"
           :icon="entry.icon"
@@ -109,11 +112,11 @@ function onGroupClick(key: string) {
         <div v-else>
           <button
             type="button"
-            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-800 hover:text-white"
+            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-blue-700"
             :class="[
-              groupActive(entry.children) ? 'text-white' : 'text-slate-300',
+              groupActive(entry.children) ? 'text-blue-700' : 'text-slate-600',
               collapsed && 'lg:justify-center',
-              collapsed && groupActive(entry.children) && 'lg:bg-brand-600',
+              collapsed && groupActive(entry.children) && 'lg:bg-blue-50',
             ]"
             :aria-expanded="openGroups.has(entry.key)"
             :aria-controls="`nav-group-${entry.key}`"
@@ -144,8 +147,8 @@ function onGroupClick(key: string) {
               v-for="child in entry.children"
               :key="child"
               :to="{ name: child }"
-              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
-              :class="navName === child && '!bg-brand-600 !text-white'"
+              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+              :class="navName === child && '!bg-blue-50 !text-blue-700'"
             >
               {{ t(`nav.${child}`) }}
             </RouterLink>
@@ -154,6 +157,7 @@ function onGroupClick(key: string) {
       </template>
       <template #footer>
         <SidebarLink
+          tone="light"
           :to="{ name: 'pos' }"
           icon="cart"
           :label="t('nav.openPos')"

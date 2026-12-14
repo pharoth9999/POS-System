@@ -16,6 +16,7 @@ const props = defineProps<{
   active?: boolean
   collapsed?: boolean
   cta?: boolean
+  tone?: 'dark' | 'light'
 }>()
 </script>
 
@@ -25,9 +26,14 @@ const props = defineProps<{
     class="flex min-h-11 items-center rounded-lg px-3"
     :class="[
       props.cta
-        ? 'justify-center bg-emerald-600 font-medium text-white hover:bg-emerald-700'
-        : 'font-semibold text-slate-300 hover:bg-slate-800 hover:text-white',
-      props.active && '!bg-brand-600 !text-white',
+        ? props.tone === 'light'
+          ? 'justify-center bg-brand-600 font-medium text-white hover:bg-brand-700'
+          : 'justify-center bg-emerald-600 font-medium text-white hover:bg-emerald-700'
+        : props.tone === 'light'
+          ? 'font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700'
+          : 'font-semibold text-slate-300 hover:bg-slate-800 hover:text-white',
+      props.active &&
+        (props.tone === 'light' ? '!bg-blue-50 !text-blue-700' : '!bg-brand-600 !text-white'),
       props.collapsed && 'lg:justify-center',
     ]"
     :title="props.collapsed ? props.label : undefined"
