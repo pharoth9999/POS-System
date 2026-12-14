@@ -48,7 +48,7 @@ html[data-print='A4'] .print-area {
 }
 
 .receipt-shop-name {
-  font-size: 1.45em;
+  font-size: 1.6em;
   font-weight: 700;
   line-height: 1.35;
 }
@@ -58,10 +58,25 @@ html[data-print='A4'] .print-area {
   font-size: 0.9em;
 }
 
-.receipt-pos-label,
 .receipt-title {
   font-weight: 700;
 }
+
+.receipt-shop-english {
+  color: #1e3a5f;
+  font-size: 1.3em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.receipt-shop-tagline {
+  margin-top: 1mm;
+  font-weight: 700;
+}
+
+.receipt-shop-contact { overflow-wrap: anywhere; }
+.receipt-contact-a4 { display: none; }
+.receipt-contact-thermal { display: block; }
 
 .receipt-title {
   margin-top: 1mm;
@@ -70,16 +85,18 @@ html[data-print='A4'] .print-area {
 
 .receipt-details {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 1mm 2mm;
   padding: 2mm 0;
   border-top: 1px dashed #777;
   border-bottom: 1px dashed #777;
 }
 
+.receipt-details dt::after { content: ':'; margin-left: 1mm; }
+
 .receipt-details dd {
   min-width: 0;
-  text-align: right;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
@@ -121,9 +138,15 @@ html[data-print='A4'] .print-area {
   overflow-wrap: anywhere;
 }
 
-.receipt-unit-price {
+.receipt-product-code {
   display: block;
   font-size: 0.85em;
+  font-weight: 700;
+}
+
+.receipt-product-name {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .receipt-line {
@@ -161,14 +184,19 @@ html[data-print='A4'] .print-area {
 }
 
 html[data-print='A4'] .receipt-header { padding-bottom: 7mm; }
-html[data-print='A4'] .receipt-shop-name { font-size: 26px; color: #1e3a5f; }
+html[data-print='A4'] .receipt-shop-name { font-size: 30px; color: #1e3a5f; }
+html[data-print='A4'] .receipt-shop-english { font-size: 23px; }
 html[data-print='A4'] .receipt-shop-address { font-size: 12px; }
+html[data-print='A4'] .receipt-contact-a4 { display: block; }
+html[data-print='A4'] .receipt-contact-thermal { display: none; }
 html[data-print='A4'] .receipt-title { margin: 5mm 0; font-size: 22px; text-transform: uppercase; }
-html[data-print='A4'] .receipt-details { grid-template-columns: 1fr 1fr; gap: 2mm 8mm; padding: 4mm 0; }
+html[data-print='A4'] .receipt-details { grid-template-columns: max-content minmax(0, 1fr); gap: 2mm 2mm; padding: 4mm 0; }
 html[data-print='A4'] .receipt-details dd { text-align: left; }
 html[data-print='A4'] .receipt-items { margin-top: 6mm; }
 html[data-print='A4'] .receipt-items th,
 html[data-print='A4'] .receipt-items td { padding: 3mm 2mm; border: 1px solid #9ca3af; }
+html[data-print='A4'] .receipt-items thead th { text-align: center; }
+html[data-print='A4'] .receipt-quantity { text-align: center; }
 html[data-print='A4'] .receipt-index { width: 6%; }
 html[data-print='A4'] .receipt-item-name { width: 50%; }
 html[data-print='A4'] .receipt-quantity { width: 10%; }

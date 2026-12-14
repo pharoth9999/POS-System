@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 
@@ -16,20 +17,44 @@ import { formatDate } from '@/utils/formatDate'
  *
  * Every number is already computed by the backend: this only formats.
  */
-defineProps<{ receipt: Receipt }>()
+const props = defineProps<{ receipt: Receipt }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { format: money } = useMoney()
 const { intlLocale } = storeToRefs(useSettingsStore())
+const memberLevelLabel = computed(() => {
+  if (!props.receipt.memberLevel) return ''
+  if (props.receipt.memberLevel === 'noLevel') return t('members.noLevel')
+  const key = `members.levels.${props.receipt.memberLevel}`
+  return te(key) ? t(key) : props.receipt.memberLevel
+})
+const walkInCustomerLabel = computed(() => {
+  const name = props.receipt.customerName?.trim()
+  return !name || name === t('receipt.general') ? t('members.noLevel') : name
+})
+
+function receiptQuantity(value: string) {
+  return new Intl.NumberFormat(intlLocale.value, {
+    numberingSystem: 'latn',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 3,
+  }).format(value as `${number}`)
+}
 </script>
 
 <template>
   <Teleport to="body">
   <div class="print-area" aria-hidden="true">
     <header class="receipt-header">
-      <p class="receipt-shop-name">{{ receipt.shopName }}</p>
-      <p v-if="receipt.shopAddress" class="receipt-shop-address">{{ receipt.shopAddress }}</p>
-      <p class="receipt-pos-label">POS</p>
+      <p class="receipt-shop-name">ជា នី</p>
+      <p class="receipt-shop-english">CHEA NY</p>
+      <p class="receipt-shop-tagline">លក់ដុំ និងលក់រាយសម្ភារៈអគ្គិសនី</p>
+      <div class="receipt-shop-contact">
+        <p class="receipt-shop-address receipt-contact-a4">ផ្សារអូរឫស្សី · តូប ៥០–៥៣</p>
+        <p class="receipt-shop-address receipt-contact-a4">085 93 93 00 · 097 693 9300 · 015 616 615</p>
+        <p class="receipt-shop-address receipt-contact-thermal">អាសយដ្ឋាន · ផ្សារអូរឫស្សី · តូប ៥០–៥៣</p>
+        <p class="receipt-shop-address receipt-contact-thermal">ទូរស័ព្ទ · 085 93 93 00 · 097 693 9300 · 015 616 615</p>
+      </div>
       <h1 class="receipt-title">{{ t('receipt.title') }}</h1>
     </header>
 
@@ -41,7 +66,10 @@ const { intlLocale } = storeToRefs(useSettingsStore())
       <dt>{{ t('receipt.cashier') }}</dt>
       <dd>{{ receipt.cashierName }}</dd>
       <dt>{{ receipt.memberName ? t('receipt.member') : t('receipt.customer') }}</dt>
-      <dd>{{ receipt.memberName || receipt.customerName || t('receipt.general') }}</dd>
+      <dd>
+        {{ receipt.memberName || walkInCustomerLabel }}
+        <span v-if="receipt.memberName && memberLevelLabel">({{ memberLevelLabel }})</span>
+      </dd>
     </dl>
 
     <table class="receipt-items">
@@ -57,9 +85,10 @@ const { intlLocale } = storeToRefs(useSettingsStore())
         <tr v-for="(line, index) in receipt.lines" :key="index" class="receipt-line align-top">
           <td class="receipt-index">{{ index + 1 }}</td>
           <td class="receipt-item-name">
-            {{ line.name }}<span class="receipt-unit-price"> @ {{ money(line.unitPrice) }}</span>
+            <span v-if="line.code" class="receipt-product-code">{{ line.code }}</span>
+            <span class="receipt-product-name">{{ line.name }}</span>
           </td>
-          <td class="receipt-quantity tabular">{{ line.quantity }}</td>
+          <td class="receipt-quantity tabular">{{ receiptQuantity(line.quantity) }}</td>
           <td class="receipt-amount tabular">{{ money(line.lineTotal) }}</td>
         </tr>
       </tbody>

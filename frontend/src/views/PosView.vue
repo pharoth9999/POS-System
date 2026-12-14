@@ -160,9 +160,18 @@ async function pay(payments: SaleTender[]) {
     receipt.value = {
       number: sale.receiptNo, issuedAt: sale.createdAt,
       shopName: shop.value?.name ?? 'Shop', cashierName: auth.user?.full_name ?? '',
-      ...(selectedMember.value ? { memberName: selectedMember.value.name } : {}),
+      ...(selectedMember.value ? {
+        memberName: selectedMember.value.name,
+        memberLevel: selectedMember.value.level?.name ?? 'noLevel',
+      } : {}),
       ...(!selectedMember.value && sale.customerName ? { customerName: sale.customerName } : {}),
-      lines: sale.items.map(item => ({ name: item.productName, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.lineTotal })),
+      lines: sale.items.map((item, index) => ({
+        code: skuByProductId.value.get(cart.lines[index]?.productId ?? ''),
+        name: item.productName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        lineTotal: item.lineTotal,
+      })),
       subtotal: sale.total, discountPercent: '0', discountAmount: '0.00',
       total: sale.total, totalKhr: sale.totalKhr,
       payments: sale.payments.map(({ direction, currency, amount }) => ({ direction, currency, amount })),
@@ -239,20 +248,30 @@ async function pay(payments: SaleTender[]) {
   <PaymentModal v-model:open="paymentOpen" :total="cart.total" :rate="exchangeRate" :member="Boolean(selectedMember)" :busy="busy" @submit="pay" />
     <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm">
       <p>{{ receipt?.number }}</p>
-      <label class="mt-4 block text-sm font-medium text-slate-700">
-        {{ t('pos.paper') }}
-        <select
-          :value="settings.receiptPaperSize"
-          class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2"
-          @change="settings.setReceiptPaperSize(($event.target as HTMLSelectElement).value as '80mm' | 'A4')"
-        >
-          <option value="80mm">80 mm thermal</option>
-          <option value="A4">A4</option>
-        </select>
-      </label>
+      <fieldset class="mt-4">
+        <legend class="mb-2 text-sm font-medium text-slate-700">{{ t('pos.paper') }}</legend>
+        <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.paper')">
+          <BaseButton
+            :variant="settings.receiptPaperSize === '80mm' ? 'primary' : 'secondary'"
+            :aria-pressed="settings.receiptPaperSize === '80mm'"
+            data-testid="receipt-paper-80mm"
+            @click="settings.setReceiptPaperSize('80mm')"
+          >
+            80 mm
+          </BaseButton>
+          <BaseButton
+            :variant="settings.receiptPaperSize === 'A4' ? 'primary' : 'secondary'"
+            :aria-pressed="settings.receiptPaperSize === 'A4'"
+            data-testid="receipt-paper-a4"
+            @click="settings.setReceiptPaperSize('A4')"
+          >
+            A4
+          </BaseButton>
+        </div>
+      </fieldset>
       <template #footer>
-        <BaseButton @click="printCurrentReceipt">{{ t('pos.print') }}</BaseButton>
         <BaseButton variant="secondary" @click="receipt=null">{{ t('common.close') }}</BaseButton>
+        <BaseButton @click="printCurrentReceipt">{{ t('pos.print') }}</BaseButton>
       </template>
     </BaseModal>
     <ReceiptPrint v-if="receipt" :receipt="receipt" />

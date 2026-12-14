@@ -9,6 +9,7 @@ import type { SaleCurrency } from './sale'
  * TODO(sales): align with the sale DTO once backend/src/modules/sales exists.
  */
 export interface ReceiptLine {
+  code?: string
   name: string
   quantity: string
   unitPrice: MoneyString
@@ -22,6 +23,7 @@ export interface Receipt {
   shopAddress?: string
   cashierName: string
   memberName?: string
+  memberLevel?: string
   customerName?: string
   lines: ReceiptLine[]
   subtotal: MoneyString
