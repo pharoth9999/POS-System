@@ -258,7 +258,7 @@ async function send() {
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
     <!-- Products at the sender -->
     <section class="min-w-0 space-y-5">
       <div>
@@ -352,7 +352,7 @@ async function send() {
 
     <!-- The transfer being built -->
     <aside
-      class="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+      class="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)]"
     >
       <!-- The route: a dropdown when there's a choice (admin), plain text otherwise (cashier). -->
       <BaseSelect

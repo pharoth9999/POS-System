@@ -13,11 +13,11 @@ const { t } = useI18n()
 
 <template>
   <header
-    class="sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur"
+    class="sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white/90 px-2 py-2 backdrop-blur sm:gap-3 sm:px-4 sm:py-3"
   >
     <button
       type="button"
-      class="grid size-11 place-items-center rounded-lg text-2xl hover:bg-slate-100 lg:hidden"
+      class="grid size-11 shrink-0 place-items-center rounded-lg text-2xl hover:bg-slate-100 lg:hidden"
       :aria-label="t('nav.menu')"
       :aria-expanded="menuOpen"
       @click="menuOpen = !menuOpen"
@@ -25,17 +25,17 @@ const { t } = useI18n()
       ☰
     </button>
     <div
-      class="flex min-w-0 flex-1 items-center gap-2 truncate text-sm text-slate-500"
+      class="flex min-w-0 flex-1 items-center gap-2 truncate text-xs text-slate-500 sm:text-sm"
       :aria-label="`${props.role} / ${props.page}`"
     >
       <span
-        class="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700"
+        class="hidden shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 sm:inline-flex"
       >
         {{ props.role }}
       </span>
-      <span aria-hidden="true">/</span>
+      <span class="hidden sm:inline" aria-hidden="true">/</span>
       <span class="truncate font-bold text-slate-800">{{ props.page }}</span>
     </div>
-    <slot />
+    <div class="flex shrink-0 items-center gap-1 sm:gap-2"><slot /></div>
   </header>
 </template>
