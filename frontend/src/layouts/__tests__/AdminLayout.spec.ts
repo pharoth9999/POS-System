@@ -8,6 +8,7 @@ import { i18n } from '@/locales'
 
 const PAGES = [
   'dashboard',
+  'reports',
   'products',
   'categories',
   'units',
@@ -86,7 +87,7 @@ describe('AdminLayout sidebar', () => {
     const units = groupList(wrapper)
       .findAll('a')
       .find((a) => a.text() === 'Units')
-    expect(units?.classes()).toContain('!bg-brand-600')
+    expect(units?.classes()).toContain('!bg-blue-50')
     expect(wrapper.text()).toContain('Units')
   })
 

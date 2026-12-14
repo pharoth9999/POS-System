@@ -12,6 +12,7 @@ const { t } = useI18n()
 const route = useRoute()
 
 type NavName =
+  | 'reports'
   | 'dashboard'
   | 'products'
   | 'categories'
@@ -30,6 +31,7 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
+  { kind: 'link', name: 'reports', icon: 'dashboard' },
   { kind: 'group', key: 'catalog', icon: 'product', children: ['products', 'categories', 'units'] },
   { kind: 'link', name: 'stock', icon: 'stock' },
   { kind: 'link', name: 'transfers', icon: 'transfer' },
@@ -85,7 +87,7 @@ watch(
     />
 
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-100 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white text-slate-700 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <div class="px-5 py-5 text-lg font-semibold">{{ t('app.name') }}</div>
@@ -94,9 +96,9 @@ watch(
           <RouterLink
             v-if="entry.kind === 'link'"
             :to="{ name: entry.name }"
-            class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
-            active-class="!bg-brand-600 !text-white"
-            :class="navName === entry.name && '!bg-brand-600 !text-white'"
+            class="flex min-h-11 items-center rounded-lg px-3 font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+            active-class="!bg-blue-50 !text-blue-700"
+            :class="navName === entry.name && '!bg-blue-50 !text-blue-700'"
           >
             <BaseIcon :name="entry.icon" class="mr-3 size-5 shrink-0" />
             {{ t(`nav.${entry.name}`) }}
@@ -104,8 +106,8 @@ watch(
           <div v-else>
             <button
               type="button"
-              class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-800 hover:text-white"
-              :class="groupActive(entry.children) ? 'text-white' : 'text-slate-300'"
+              class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-blue-700"
+              :class="groupActive(entry.children) ? 'text-blue-700' : 'text-slate-600'"
               :aria-expanded="openGroups.has(entry.key)"
               :aria-controls="`nav-group-${entry.key}`"
               @click="toggleGroup(entry.key)"
@@ -127,9 +129,9 @@ watch(
                 v-for="child in entry.children"
                 :key="child"
                 :to="{ name: child }"
-                class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
-                active-class="!bg-brand-600 !text-white"
-                :class="navName === child && '!bg-brand-600 !text-white'"
+                class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                active-class="!bg-blue-50 !text-blue-700"
+                :class="navName === child && '!bg-blue-50 !text-blue-700'"
               >
                 {{ t(`nav.${child}`) }}
               </RouterLink>
@@ -137,10 +139,10 @@ watch(
           </div>
         </template>
       </nav>
-      <div class="border-t-2 border-black p-3">
+      <div class="border-t border-slate-200 p-3">
         <RouterLink
           :to="{ name: 'pos' }"
-          class="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 font-medium text-white hover:bg-emerald-700"
+          class="flex min-h-11 items-center justify-center rounded-lg bg-brand-600 font-medium text-white hover:bg-brand-700"
         >
           {{ t('nav.openPos') }}
         </RouterLink>
