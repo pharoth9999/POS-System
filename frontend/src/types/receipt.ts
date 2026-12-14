@@ -1,4 +1,5 @@
 import type { IsoDateString, MoneyString } from './api'
+import type { SaleCurrency } from './sale'
 
 /**
  * What <ReceiptPrint> renders. Every amount is computed by the backend
@@ -8,6 +9,7 @@ import type { IsoDateString, MoneyString } from './api'
  * TODO(sales): align with the sale DTO once backend/src/modules/sales exists.
  */
 export interface ReceiptLine {
+  code?: string
   name: string
   quantity: string
   unitPrice: MoneyString
@@ -18,14 +20,18 @@ export interface Receipt {
   number: string
   issuedAt: IsoDateString
   shopName: string
+  shopAddress?: string
   cashierName: string
   memberName?: string
+  memberLevel?: string
+  customerName?: string
   lines: ReceiptLine[]
   subtotal: MoneyString
   discountPercent: string
   discountAmount: MoneyString
   total: MoneyString
+  totalKhr: MoneyString
+  payments: { direction: 'IN' | 'CHANGE'; currency: SaleCurrency; amount: MoneyString }[]
+  creditAmount: MoneyString
   isCredit: boolean
 }
-
-export type PaperFormat = '80mm' | 'a4'

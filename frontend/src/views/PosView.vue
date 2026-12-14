@@ -17,7 +17,8 @@ import { locationService } from '@/services/locationService'
 import { exchangeRateService } from '@/services/exchangeRateService'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
-import type { Category, Member, PaperFormat, Product, Receipt, SaleCreateRequest, SaleTender } from '@/types'
+import { useSettingsStore } from '@/stores/settingsStore'
+import type { Category, Location, Member, Product, Receipt, SaleCreateRequest, SaleTender } from '@/types'
 import { toApiError } from '@/services/api'
 import { printReceipt } from '@/utils/print'
 import { addQuantity, capQuantity, formatQuantity, quantityLessThan } from '@/utils/quantity'
@@ -27,6 +28,7 @@ const { format } = useMoney()
 const toast = useToast()
 const cart = useCartStore()
 const auth = useAuthStore()
+const settings = useSettingsStore()
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
 const available = ref<Record<string, string>>({})
@@ -41,8 +43,8 @@ const busy = ref(false)
 const paymentOpen = ref(false)
 const receipt = ref<Receipt | null>(null)
 const receiptOpen = computed({ get: () => !!receipt.value, set: (open: boolean) => { if (!open) receipt.value = null } })
-const paper = ref<PaperFormat>('80mm')
 const exchangeRate = ref('4100')
+const shop = ref<Location | null>(null)
 const skuByProductId = computed(() => new Map(products.value.map(product => [product.id, product.code])))
 const cartItemCount = computed(() => cart.lines.reduce((count, line) => count + Number(line.quantity), 0))
 const matchesProduct = (product: Product, query: string) =>
@@ -65,6 +67,11 @@ const errorText = (e: unknown) => {
   return t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
 }
 
+async function printCurrentReceipt() {
+  if (!receipt.value) return
+  await printReceipt(settings.receiptPaperSize)
+}
+
 async function loadProducts() {
   try {
     const [cats, locations] = await Promise.all([
@@ -72,10 +79,11 @@ async function loadProducts() {
       locationService.list(),
     ])
     categories.value = cats.items
-    const shop = locations.find(l => l.canSell && l.isActive)
-    if (!shop) throw new Error('shop')
-    locationId.value = shop.id
-    const catalog = await stockService.allProducts(shop.id)
+    const sellingShop = locations.find(l => l.canSell && l.isActive)
+    if (!sellingShop) throw new Error('shop')
+    shop.value = sellingShop
+    locationId.value = sellingShop.id
+    const catalog = await stockService.allProducts(sellingShop.id)
     products.value = catalog
     available.value = Object.fromEntries(catalog.map(product => [product.id, product.available]))
     // The cart outlives the page (Pinia): lower any line that is now above the shop's stock.
@@ -151,25 +159,37 @@ async function pay(payments: SaleTender[]) {
     const sale = await saleService.create(body)
     receipt.value = {
       number: sale.receiptNo, issuedAt: sale.createdAt,
-      shopName: 'Shop', cashierName: auth.user?.full_name ?? '',
-      ...(selectedMember.value ? { memberName: selectedMember.value.name } : {}),
-      lines: sale.items.map(item => ({ name: item.productName, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.lineTotal })),
-      subtotal: sale.total, discountPercent: '0', discountAmount: '0.00', total: sale.total, isCredit: sale.creditAmount !== '0.00',
+      shopName: shop.value?.name ?? 'Shop', cashierName: auth.user?.full_name ?? '',
+      ...(selectedMember.value ? {
+        memberName: selectedMember.value.name,
+        memberLevel: selectedMember.value.level?.name ?? 'noLevel',
+      } : {}),
+      ...(!selectedMember.value && sale.customerName ? { customerName: sale.customerName } : {}),
+      lines: sale.items.map((item, index) => ({
+        code: skuByProductId.value.get(cart.lines[index]?.productId ?? ''),
+        name: item.productName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        lineTotal: item.lineTotal,
+      })),
+      subtotal: sale.total, discountPercent: '0', discountAmount: '0.00',
+      total: sale.total, totalKhr: sale.totalKhr,
+      payments: sale.payments.map(({ direction, currency, amount }) => ({ direction, currency, amount })),
+      creditAmount: sale.creditAmount, isCredit: sale.creditAmount !== '0.00',
     }
     paymentOpen.value = false
     cart.clear()
     toast.success(t('pos.saleComplete'))
     await loadProducts()
-    setTimeout(() => printReceipt(paper.value), 250)
   } catch (e) { toast.error(errorText(e)) }
   finally { busy.value = false }
 }
 </script>
 
 <template>
-  <div class="h-full min-h-0">
-  <div class="grid h-full min-h-0 grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.9fr)] xl:grid-cols-[minmax(0,1.65fr)_minmax(380px,0.9fr)]">
-    <section class="flex min-h-0 flex-col gap-3 overflow-hidden rounded-xl bg-white p-3 shadow-sm sm:p-4">
+  <div class="min-h-full xl:h-full xl:min-h-0">
+  <div class="grid min-h-full grid-cols-1 auto-rows-min gap-3 p-2 sm:p-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1.65fr)_minmax(22rem,0.9fr)] xl:grid-rows-1">
+    <section class="flex min-h-[24rem] flex-col gap-3 overflow-hidden rounded-xl bg-white p-3 shadow-sm sm:p-4 xl:min-h-0">
       <div class="shrink-0">
         <h1 class="text-2xl font-bold leading-tight text-slate-900">{{ t('pos.saleHeading') }}</h1>
         <p class="mt-1 text-sm text-slate-500">{{ t('pos.saleSubtitle') }}</p>
@@ -190,8 +210,8 @@ async function pay(payments: SaleTender[]) {
           @click.stop="add(p, $event)"
           @keydown.enter.stop
         >
-          <div class="mb-2 grid h-40 place-items-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
-            <img v-if="p.thumbnailUrl" :src="p.thumbnailUrl" class="h-40 w-full object-contain p-1" :alt="displayName(p)" />
+        <div class="mb-2 grid h-28 place-items-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50 sm:h-40">
+            <img v-if="p.thumbnailUrl" :src="p.thumbnailUrl" class="h-28 w-full object-contain p-1 sm:h-40" :alt="displayName(p)" />
             <span v-else class="text-2xl font-semibold text-slate-300" aria-hidden="true">{{ displayName(p).slice(0, 1) }}</span>
           </div>
           <p class="truncate text-xs text-slate-500">{{ displayName(p.category) }}</p>
@@ -205,7 +225,7 @@ async function pay(payments: SaleTender[]) {
         <p v-if="!visibleProducts.length && !error" class="col-span-full py-10 text-center text-sm text-slate-500">{{ t('common.noData') }}</p>
       </div>
     </section>
-    <section class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
+    <section class="flex min-h-[24rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm sm:p-4 xl:min-h-0">
       <div class="mb-4">
         <div class="mb-2 flex items-center justify-between"><p class="text-sm font-semibold text-slate-800">{{ t('pos.memberSearch') }}</p><BaseButton v-if="selectedMember" size="sm" variant="secondary" @click="selectedMember=null">{{ t('common.remove') }}</BaseButton></div>
         <MemberPicker v-if="!selectedMember" v-model="selectedMember" v-model:open="memberSearchOpen" />
@@ -226,7 +246,34 @@ async function pay(payments: SaleTender[]) {
     </section>
   </div>
   <PaymentModal v-model:open="paymentOpen" :total="cart.total" :rate="exchangeRate" :member="Boolean(selectedMember)" :busy="busy" @submit="pay" />
-    <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm"><p>{{ receipt?.number }}</p><label>{{ t('pos.paper') }} <select v-model="paper"><option value="80mm">80mm</option><option value="a4">A4</option></select></label><template #footer><BaseButton @click="receipt && printReceipt(paper);receipt=null">{{ t('pos.print') }}</BaseButton><BaseButton variant="secondary" @click="receipt=null">{{ t('common.close') }}</BaseButton></template></BaseModal>
-    <ReceiptPrint v-if="receipt" :receipt="receipt" :format="paper" />
+    <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm">
+      <p>{{ receipt?.number }}</p>
+      <fieldset class="mt-4">
+        <legend class="mb-2 text-sm font-medium text-slate-700">{{ t('pos.paper') }}</legend>
+        <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.paper')">
+          <BaseButton
+            :variant="settings.receiptPaperSize === '80mm' ? 'primary' : 'secondary'"
+            :aria-pressed="settings.receiptPaperSize === '80mm'"
+            data-testid="receipt-paper-80mm"
+            @click="settings.setReceiptPaperSize('80mm')"
+          >
+            80 mm
+          </BaseButton>
+          <BaseButton
+            :variant="settings.receiptPaperSize === 'A4' ? 'primary' : 'secondary'"
+            :aria-pressed="settings.receiptPaperSize === 'A4'"
+            data-testid="receipt-paper-a4"
+            @click="settings.setReceiptPaperSize('A4')"
+          >
+            A4
+          </BaseButton>
+        </div>
+      </fieldset>
+      <template #footer>
+        <BaseButton variant="secondary" @click="receipt=null">{{ t('common.close') }}</BaseButton>
+        <BaseButton @click="printCurrentReceipt">{{ t('pos.print') }}</BaseButton>
+      </template>
+    </BaseModal>
+    <ReceiptPrint v-if="receipt" :receipt="receipt" />
   </div>
 </template>

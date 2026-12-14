@@ -356,6 +356,9 @@
     "subtotal": "Subtotal",
     "discount": "Discount ({percent}%)",
     "total": "Total",
+    "totalKhr": "Total (KHR)",
+    "payment": "Paid",
+    "change": "Change",
     "credit": "Credit sale (unpaid)",
     "thanks": "Thank you!"
   },

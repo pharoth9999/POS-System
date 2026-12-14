@@ -1,88 +1,124 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 
 import { useMoney } from '@/composables/useMoney'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { PaperFormat, Receipt } from '@/types'
+import type { Receipt } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 
 /**
  * The printable receipt. Hidden on screen and the only thing visible when
  * printing (assets/print.css). Usage:
  *
- *   <ReceiptPrint :receipt="receipt" format="80mm" />
- *   printReceipt('80mm')   // from utils/print
+ *   <ReceiptPrint :receipt="receipt" />
+ *   printReceipt()   // from utils/print
  *
  * Every number is already computed by the backend: this only formats.
  */
-const props = defineProps<{ receipt: Receipt; format: PaperFormat }>()
+const props = defineProps<{ receipt: Receipt }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { format: money } = useMoney()
 const { intlLocale } = storeToRefs(useSettingsStore())
+const memberLevelLabel = computed(() => {
+  if (!props.receipt.memberLevel) return ''
+  if (props.receipt.memberLevel === 'noLevel') return t('members.noLevel')
+  const key = `members.levels.${props.receipt.memberLevel}`
+  return te(key) ? t(key) : props.receipt.memberLevel
+})
+const walkInCustomerLabel = computed(() => {
+  const name = props.receipt.customerName?.trim()
+  return !name || name === t('receipt.general') ? t('members.noLevel') : name
+})
+
+function receiptQuantity(value: string) {
+  return new Intl.NumberFormat(intlLocale.value, {
+    numberingSystem: 'latn',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 3,
+  }).format(value as `${number}`)
+}
 </script>
 
 <template>
-  <div class="print-area" :data-format="props.format" aria-hidden="true">
-    <header class="text-center">
-      <p class="text-[1.3em] font-bold">{{ receipt.shopName }}</p>
-      <p>{{ t('receipt.title') }}</p>
+  <Teleport to="body">
+  <div class="print-area" aria-hidden="true">
+    <header class="receipt-header">
+      <p class="receipt-shop-name">ជា នី</p>
+      <p class="receipt-shop-english">CHEA NY</p>
+      <p class="receipt-shop-tagline">លក់ដុំ និងលក់រាយសម្ភារៈអគ្គិសនី</p>
+      <div class="receipt-shop-contact">
+        <p class="receipt-shop-address receipt-contact-a4">ផ្សារអូរឫស្សី · តូប ៥០–៥៣</p>
+        <p class="receipt-shop-address receipt-contact-a4">085 93 93 00 · 097 693 9300 · 015 616 615</p>
+        <p class="receipt-shop-address receipt-contact-thermal">អាសយដ្ឋាន · ផ្សារអូរឫស្សី · តូប ៥០–៥៣</p>
+        <p class="receipt-shop-address receipt-contact-thermal">ទូរស័ព្ទ · 085 93 93 00 · 097 693 9300 · 015 616 615</p>
+      </div>
+      <h1 class="receipt-title">{{ t('receipt.title') }}</h1>
     </header>
 
-    <dl class="mt-[1em] grid grid-cols-[auto_1fr] gap-x-[1em]">
+    <dl class="receipt-details">
       <dt>{{ t('receipt.number') }}</dt>
-      <dd class="text-right">{{ receipt.number }}</dd>
+      <dd>{{ receipt.number }}</dd>
       <dt>{{ t('receipt.date') }}</dt>
-      <dd class="text-right">{{ formatDate(receipt.issuedAt, 'datetime', intlLocale) }}</dd>
+      <dd>{{ formatDate(receipt.issuedAt, 'datetime', intlLocale) }}</dd>
       <dt>{{ t('receipt.cashier') }}</dt>
-      <dd class="text-right">{{ receipt.cashierName }}</dd>
-      <template v-if="receipt.memberName">
-        <dt>{{ t('receipt.member') }}</dt>
-        <dd class="text-right">{{ receipt.memberName }}</dd>
-      </template>
-      <template v-else>
-        <dt>{{ t('receipt.customer') }}</dt>
-        <dd class="text-right">{{ t('receipt.general') }}</dd>
-      </template>
+      <dd>{{ receipt.cashierName }}</dd>
+      <dt>{{ receipt.memberName ? t('receipt.member') : t('receipt.customer') }}</dt>
+      <dd>
+        {{ receipt.memberName || walkInCustomerLabel }}
+        <span v-if="receipt.memberName && memberLevelLabel">({{ memberLevelLabel }})</span>
+      </dd>
     </dl>
 
-    <table class="mt-[1em] w-full border-y border-dashed border-black">
+    <table class="receipt-items">
       <thead>
         <tr>
-          <th class="text-left">{{ t('receipt.item') }}</th>
-          <th class="text-right">{{ t('receipt.qty') }}</th>
-          <th v-if="format === 'a4'" class="text-right">{{ t('receipt.price') }}</th>
-          <th class="text-right">{{ t('receipt.amount') }}</th>
+          <th class="receipt-index">#</th>
+          <th class="receipt-item-name">{{ t('receipt.item') }}</th>
+          <th class="receipt-quantity">{{ t('receipt.qty') }}</th>
+          <th class="receipt-amount">{{ t('receipt.amount') }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(line, index) in receipt.lines" :key="index" class="receipt-line align-top">
-          <td>
-            {{ line.name }}
-            <span v-if="format === '80mm'" class="block">@ {{ money(line.unitPrice) }}</span>
+          <td class="receipt-index">{{ index + 1 }}</td>
+          <td class="receipt-item-name">
+            <span v-if="line.code" class="receipt-product-code">{{ line.code }}</span>
+            <span class="receipt-product-name">{{ line.name }}</span>
           </td>
-          <td class="tabular text-right">{{ line.quantity }}</td>
-          <td v-if="format === 'a4'" class="tabular text-right">{{ money(line.unitPrice) }}</td>
-          <td class="tabular text-right">{{ money(line.lineTotal) }}</td>
+          <td class="receipt-quantity tabular">{{ receiptQuantity(line.quantity) }}</td>
+          <td class="receipt-amount tabular">{{ money(line.lineTotal) }}</td>
         </tr>
       </tbody>
     </table>
 
-    <dl class="tabular mt-[0.5em] grid grid-cols-[1fr_auto] gap-x-[1em]">
-      <dt>{{ t('receipt.subtotal') }}</dt>
-      <dd class="text-right">{{ money(receipt.subtotal) }}</dd>
+    <dl class="receipt-totals tabular">
       <template v-if="receipt.discountPercent !== '0'">
+        <dt>{{ t('receipt.subtotal') }}</dt>
+        <dd>{{ money(receipt.subtotal) }}</dd>
         <dt>{{ t('receipt.discount', { percent: receipt.discountPercent }) }}</dt>
-        <dd class="text-right">−{{ money(receipt.discountAmount) }}</dd>
+        <dd>−{{ money(receipt.discountAmount) }}</dd>
       </template>
-      <dt class="text-[1.2em] font-bold">{{ t('receipt.total') }}</dt>
-      <dd class="text-right text-[1.2em] font-bold">{{ money(receipt.total) }}</dd>
+      <dt class="receipt-grand-total">{{ t('receipt.total') }}</dt>
+      <dd class="receipt-grand-total">{{ money(receipt.total) }}</dd>
+      <dt>{{ t('receipt.totalKhr') }}</dt>
+      <dd>{{ money(receipt.totalKhr, 'KHR') }}</dd>
     </dl>
 
-    <p v-if="receipt.isCredit" class="mt-[0.5em] text-center font-bold">
-      {{ t('receipt.credit') }}
-    </p>
-    <p class="mt-[1em] text-center">{{ t('receipt.thanks') }}</p>
+    <dl v-if="receipt.payments.length || receipt.isCredit" class="receipt-payments tabular">
+      <template v-for="(payment, index) in receipt.payments" :key="index">
+        <dt>{{ payment.direction === 'CHANGE' ? t('receipt.change') : t('receipt.payment') }}</dt>
+        <dd>{{ money(payment.amount, payment.currency) }}</dd>
+      </template>
+      <template v-if="receipt.isCredit">
+        <dt>{{ t('receipt.credit') }}</dt>
+        <dd>{{ money(receipt.creditAmount) }}</dd>
+      </template>
+    </dl>
+
+    <footer class="receipt-footer">{{ t('receipt.thanks') }}</footer>
   </div>
+  </Teleport>
 </template>
