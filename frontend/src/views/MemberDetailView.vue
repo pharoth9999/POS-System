@@ -240,15 +240,15 @@ onMounted(() => void load())
         </BaseButton>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
-        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 lg:col-span-5">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-5">
           <div class="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <span class="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
               <BaseIcon name="member" class="size-4" />
             </span>
             <span>{{ t('members.infoTitle') }}</span>
           </div>
-          <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             <div>
               <dt class="text-m text-slate-500">{{ t('members.phone') }}</dt>
               <dd class="mt-0.5 font-bold text-slate-900">{{ member.phone ?? '—' }}</dd>
@@ -270,7 +270,7 @@ onMounted(() => void load())
           </dl>
         </div>
 
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
+        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-3">
           <div class="flex items-center gap-2.5">
             <span class="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600">
               <BaseIcon name="debt" class="size-4" />
@@ -284,7 +284,7 @@ onMounted(() => void load())
           </div>
         </div>
 
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
           <div class="flex items-center gap-2.5">
             <span class="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
               <BaseIcon name="cart" class="size-4" />
@@ -298,7 +298,7 @@ onMounted(() => void load())
           </div>
         </div>
 
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
           <div class="flex items-center gap-2.5">
             <span class="grid size-8 place-items-center rounded-lg bg-red-50 text-red-600">
               <BaseIcon name="debt" class="size-4" />
@@ -318,7 +318,7 @@ onMounted(() => void load())
 
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div
-          class="flex gap-6 border-b border-slate-100 px-5"
+          class="flex gap-2 border-b border-slate-100 px-3 sm:gap-6 sm:px-5"
           role="tablist"
           :aria-label="t('members.historyTabsLabel')"
         >
@@ -326,7 +326,7 @@ onMounted(() => void load())
             type="button"
             role="tab"
             :aria-selected="activeTab === 'sales'"
-            class="-mb-px border-b-2 py-3.5 text-sm transition-colors"
+            class="-mb-px min-w-0 flex-1 border-b-2 py-3.5 text-xs transition-colors sm:flex-none sm:text-sm"
             :class="
               activeTab === 'sales'
                 ? 'border-brand-600 font-semibold text-brand-600'
@@ -340,7 +340,7 @@ onMounted(() => void load())
             type="button"
             role="tab"
             :aria-selected="activeTab === 'debts'"
-            class="-mb-px border-b-2 py-3.5 text-sm transition-colors"
+            class="-mb-px min-w-0 flex-1 border-b-2 py-3.5 text-xs transition-colors sm:flex-none sm:text-sm"
             :class="
               activeTab === 'debts'
                 ? 'border-brand-600 font-semibold text-brand-600'
