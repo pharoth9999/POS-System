@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseInput from '@/components/base/BaseInput.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { exchangeRateService } from '@/services/exchangeRateService'
@@ -10,10 +11,12 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import type { CurrentExchangeRate } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 import { formatQuantityGrouped } from '@/utils/quantity'
+import { khrRate, required, validate } from '@/utils/validators'
 
 /**
  * Settings → Exchange rate: the USD→KHR rate sales use now. It follows the National Bank of
- * Cambodia exactly and updates itself every working day; "Update now" fetches it at once.
+ * Cambodia exactly and updates itself every working day; "Update now" fetches it at once. "Set rate"
+ * types one by hand (e.g. NBC's site is ahead of the feed); the next new NBC figure replaces it.
  */
 const { t } = useI18n()
 const toast = useToast()
@@ -54,6 +57,27 @@ async function syncNow() {
   }
 }
 
+const manual = ref('')
+const manualError = ref('')
+const setting = ref(false)
+async function setManual() {
+  if (setting.value) return
+  const key = validate(manual.value.trim(), required, khrRate)
+  manualError.value = key ? t(key === 'validation.required' ? 'settings.rate.setInvalid' : key) : ''
+  if (key) return
+  setting.value = true
+  try {
+    current.value = await exchangeRateService.set(manual.value.trim())
+    toast.success(t('settings.rate.setSaved', { rate: riel(current.value.rate) }))
+    manual.value = ''
+  } catch (error: unknown) {
+    const { status, isNetworkError } = toApiError(error)
+    toast.error(t(status === 400 ? 'settings.rate.setInvalid' : isNetworkError ? 'errors.network' : 'errors.unexpected'))
+  } finally {
+    setting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -86,5 +110,29 @@ onMounted(load)
         {{ t('settings.rate.updateNow') }}
       </BaseButton>
     </div>
+
+    <form
+      v-if="!loadError"
+      class="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4"
+      novalidate
+      data-testid="exchange-rate-manual"
+      @submit.prevent="setManual"
+    >
+      <div class="w-full max-w-xs">
+        <BaseInput
+          v-model="manual"
+          grouped
+          inputmode="decimal"
+          :label="t('settings.rate.setLabel')"
+          :placeholder="t('settings.rate.setPlaceholder')"
+          :error="manualError"
+          :hint="manualError ? undefined : t('settings.rate.setHint')"
+          :disabled="setting"
+        />
+      </div>
+      <BaseButton type="submit" :loading="setting" data-testid="exchange-rate-set">
+        {{ t('settings.rate.setButton') }}
+      </BaseButton>
+    </form>
   </section>
 </template>

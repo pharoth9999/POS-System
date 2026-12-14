@@ -175,3 +175,7 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 ## 2026-12-11: The exchange rate follows the National Bank of Cambodia, exactly
 **Decision:** USD→KHR is fetched automatically (start-up, 08:30 and 17:30 Phnom Penh) from Frankfurter's NBC provider and used without rounding; a new rate row only when it changes. See `docs/features/exchange-rates.md`.
 **Reason:** the shop owner wants the official rate. NBC has no public API, and Frankfurter is free, keyless and republishes NBC's daily table. A failed fetch keeps the last rate, so sales never stop.
+
+## 2026-12-12: A rate set by hand stays until NBC publishes a new figure
+**Decision:** Settings has a **Set rate** field (`POST /api/exchange-rates`, source `MANUAL`). The NBC sync no longer replaces it with the NBC figure it already saved; only a different NBC figure does.
+**Reason:** Frankfurter can lag NBC's website by a day (NBC showed 4,071 while Frankfurter still had 4,073). Without this, the next scheduled sync would put the stale figure back over the admin's correction.

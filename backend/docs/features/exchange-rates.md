@@ -9,13 +9,14 @@ The rate updates itself: at start-up and at 08:30 and 17:30 Phnom Penh time. An 
 - `NbcRateService` (`modules/settings/nbc-rate.service.ts`) fetches `NBC_RATE_URL`, by default Frankfurter's free NBC provider
   (`https://api.frankfurter.dev/v2/rates?base=USD&quotes=KHR&providers=nbc`, no key). NBC itself has no public API; Frankfurter republishes its daily table.
 - `parseNbcRate()` takes the newest `USD → KHR` row and checks it is a number between 1,000 and 10,000; anything else is a 502 and nothing is saved.
-- `sync()` appends an `exchange_rates` row **only when the rate changed**: `source = NBC`, `rate = source_rate =` the published rate, `effective_from = now`,
+- `sync()` appends an `exchange_rates` row **only when NBC publishes a new figure** (it differs from the current rate and from the last NBC row): `source = NBC`, `rate = source_rate =` the published rate, `effective_from = now`,
   `created_by` = the admin who pressed Update now, or for the schedule `UsersService.systemActorId()` (the oldest active admin). One sync at a time.
 - A failed fetch (NBC down, timeout after 10 s, odd answer) logs a warning and keeps the last rate. NBC publishes on working days only, so the
   Friday rate stays over the weekend.
 - `GET /api/exchange-rates/current` (admin, cashier) now returns `{ rate, source, sourceRate, effectiveFrom }`.
   `POST /api/exchange-rates/sync-nbc` (admin) returns `{ status: saved | unchanged, nbcDate, current }`, 502 when NBC can't be read.
-- `POST /api/exchange-rates` (a rate typed by hand, source `MANUAL`) still works; the next NBC update replaces it when NBC's rate differs.
+- `POST /api/exchange-rates` (admin; Settings → **Set rate**) saves a rate typed by hand, source `MANUAL`. It stays until NBC publishes a figure it
+  hasn't published before: a sync that still sees the old NBC figure (Frankfurter often runs a day behind NBC's website) is `unchanged` and keeps it.
 - Each sale keeps the rate it used (`exchange_rate_id`, `rate`), so old receipts don't change.
 
 ## Settings
@@ -28,5 +29,6 @@ The rate updates itself: at start-up and at 08:30 and 17:30 Phnom Penh time. An 
 
 ## How to test
 `npm test` (`nbc-rate.service.spec.ts`: parsing, newest day, bad answers) and `npm run test:e2e` (`test/exchange-rates.e2e-spec.ts`, fetch stubbed:
-admin only, saved once then unchanged, the cashier reads the same rate, 502 keeps the rate). By hand: start the backend and check the log line
+admin only, saved once then unchanged, the cashier reads the same rate, 502 keeps the rate, a hand-set rate survives a sync with the old NBC figure
+and is replaced by a new one). By hand: start the backend and check the log line
 `USD→KHR set to NBC …`, or Settings → Update now.

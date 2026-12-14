@@ -186,12 +186,13 @@ function formatMoney(amount: string, currency: 'USD' | 'KHR'): string {
 }
 
 export function lowStockMessage(p: LowStockPayload): string {
-  return [
-    '<b>📉 ស្តុកជិតអស់</b>',
-    `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code>`,
-    `${escapeHtml(p.location)}: នៅសល់ <b>${qty(p.quantity)}</b> (កម្រិត ${qty(p.threshold)})`,
-    phnomPenhTime(p.time),
-  ].join('\n');
+  return compose(
+    [`<b>⚠️ ស្តុកជិតអស់</b> 📍 ${escapeHtml(p.location)}`, ''],
+    [
+      `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code> ស្តុកនៅសល់: <b>${qty(p.quantity)}</b>`,
+    ],
+    ['', `🕒 ${phnomPenhTime(p.time)}`],
+  );
 }
 
 /** The text for one outbox row. */

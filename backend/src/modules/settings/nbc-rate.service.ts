@@ -79,7 +79,10 @@ export class NbcRateService implements OnApplicationBootstrap {
     }
   }
 
-  /** Fetches NBC's latest rate and saves it if it differs from the current one. One at a time. */
+  /**
+   * Fetches NBC's latest rate and saves it when NBC published a new figure (it differs from the last
+   * NBC rate saved). A rate the admin set by hand stays until NBC publishes something new. One at a time.
+   */
   sync(actorId?: string): Promise<NbcSyncResult> {
     this.running ??= this.syncOnce(actorId).finally(() => {
       this.running = null;
@@ -94,11 +97,18 @@ export class NbcRateService implements OnApplicationBootstrap {
         fromCurrency: CurrencyCode.USD,
         toCurrency: CurrencyCode.KHR,
       };
-      const current = await manager.findOne(ExchangeRate, {
-        where: pair,
-        order: { effectiveFrom: 'DESC', id: 'DESC' },
+      const order = { effectiveFrom: 'DESC', id: 'DESC' } as const;
+      const current = await manager.findOne(ExchangeRate, { where: pair, order });
+      const lastNbc = await manager.findOne(ExchangeRate, {
+        where: { ...pair, source: RateSource.NBC },
+        order,
       });
-      if (current && new Decimal(current.rate).eq(nbc.rate))
+      const known = lastNbc?.sourceRate ?? lastNbc?.rate;
+      if (
+        current &&
+        (new Decimal(current.rate).eq(nbc.rate) ||
+          (known !== undefined && new Decimal(known).eq(nbc.rate)))
+      )
         return { status: 'unchanged' as const, nbc, rate: current };
       const saved = await manager.save(
         manager.create(ExchangeRate, {

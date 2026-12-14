@@ -12,6 +12,7 @@ vi.mock('@/services/exchangeRateService', () => ({
   exchangeRateService: {
     current: vi.fn<typeof exchangeRateService.current>(),
     syncNbc: vi.fn<typeof exchangeRateService.syncNbc>(),
+    set: vi.fn<typeof exchangeRateService.set>(),
   },
 }))
 
@@ -36,6 +37,33 @@ describe('ExchangeRateCard', () => {
     const wrapper = await mountCard()
     expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,100 ៛')
     expect(wrapper.get('[data-testid="exchange-rate-source"]').text()).toBe('Set by hand')
+  })
+
+  it('sets the rate by hand: checks the range, saves it and shows "Set by hand"', async () => {
+    vi.mocked(exchangeRateService.current).mockResolvedValue(NBC)
+    vi.mocked(exchangeRateService.set).mockResolvedValue({
+      rate: '4071.0000',
+      source: 'MANUAL',
+      sourceRate: null,
+      effectiveFrom: '2026-12-12T02:00:00.000Z',
+    })
+    const wrapper = await mountCard()
+    const input = wrapper.get('[data-testid="exchange-rate-manual"] input')
+    const form = wrapper.get('[data-testid="exchange-rate-manual"]')
+
+    await input.setValue('407') // a slipped digit
+    await form.trigger('submit')
+    expect(exchangeRateService.set).not.toHaveBeenCalled()
+    expect(form.text()).toContain('Enter a rate between 1,000 and 10,000')
+
+    await input.setValue('4071')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(exchangeRateService.set).toHaveBeenCalledWith('4071')
+    expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,071 ៛')
+    expect(wrapper.get('[data-testid="exchange-rate-source"]').text()).toBe('Set by hand')
+    expect(useToast().toasts.value.at(-1)?.message).toBe('Rate set to 4,071 ៛.')
+    expect((input.element as HTMLInputElement).value).toBe('')
   })
 
   it('updates from NBC now and shows the exact NBC rate', async () => {
