@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import { groupDigits, ungroupDigits } from '@/utils/numberInput'
 
 defineOptions({ inheritAttrs: false })
 
@@ -14,13 +15,42 @@ const props = withDefaults(
     hint?: string
     required?: boolean
     disabled?: boolean
+    /**
+     * Show thousands commas while typing ("1,213,432"). The model stays without commas ("1213432"),
+     * so it can be validated and sent as is. For quantity and money inputs with `type="text"`.
+     */
+    grouped?: boolean
   }>(),
-  { label: '', type: 'text', error: null, hint: '', required: false, disabled: false },
+  {
+    label: '',
+    type: 'text',
+    error: null,
+    hint: '',
+    required: false,
+    disabled: false,
+    grouped: false,
+  },
 )
 
 const id = useId()
 const messageId = `${id}-message`
 const message = computed(() => props.error || props.hint)
+
+/** Grouped mode: store the value without commas, show it with them, and keep the caret on the same digit. */
+function onGroupedInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const caret = input.selectionStart ?? input.value.length
+  const charsBeforeCaret = ungroupDigits(input.value.slice(0, caret)).length
+  const raw = ungroupDigits(input.value)
+  model.value = raw
+  const shown = groupDigits(raw)
+  input.value = shown
+  let position = 0
+  for (let seen = 0; position < shown.length && seen < charsBeforeCaret; position++) {
+    if (shown[position] !== ',') seen++
+  }
+  input.setSelectionRange(position, position)
+}
 </script>
 
 <template>
@@ -29,6 +59,25 @@ const message = computed(() => props.error || props.hint)
       {{ label }}
     </label>
     <input
+      v-if="grouped"
+      :id="id"
+      :value="groupDigits(model)"
+      v-bind="$attrs"
+      :type="type"
+      :required="required"
+      :disabled="disabled"
+      :aria-invalid="error ? true : undefined"
+      :aria-describedby="message ? messageId : undefined"
+      class="min-h-11 rounded-lg border bg-white px-3 text-base text-slate-900 shadow-xs outline-none transition-colors placeholder:text-slate-400 focus:ring-2 disabled:bg-slate-100"
+      :class="
+        error
+          ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
+          : 'border-slate-300 focus:border-brand-500 focus:ring-brand-100'
+      "
+      @input="onGroupedInput"
+    />
+    <input
+      v-else
       :id="id"
       v-model="model"
       v-bind="$attrs"

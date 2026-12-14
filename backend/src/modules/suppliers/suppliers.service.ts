@@ -12,11 +12,8 @@ import {
   Not,
   Repository,
 } from 'typeorm';
-import {
-  type Paginated,
-  paginate,
-  PaginationQueryDto,
-} from '../../common/dto/pagination.dto.js';
+import type { CatalogQueryDto } from '../../common/dto/catalog-query.dto.js';
+import { type Paginated, paginate } from '../../common/dto/pagination.dto.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { CreateSupplierDto } from './dto/create-supplier.dto.js';
 import type { UpdateSupplierDto } from './dto/update-supplier.dto.js';
@@ -31,13 +28,15 @@ export class SuppliersService {
     private readonly audit: AuditService,
   ) {}
 
-  findAll(query: PaginationQueryDto): Promise<Paginated<Supplier>> {
+  findAll(query: CatalogQueryDto): Promise<Paginated<Supplier>> {
+    const status =
+      query.isActive === undefined ? {} : { isActive: query.isActive };
     const where = query.search
       ? [
-          { name: ILike(`%${query.search}%`) },
-          { phone: ILike(`%${query.search}%`) },
+          { name: ILike(`%${escapeLike(query.search)}%`), ...status },
+          { code: ILike(`%${escapeLike(query.search)}%`), ...status },
         ]
-      : {};
+      : status;
     return this.suppliersRepo
       .findAndCount({
         where,
@@ -56,7 +55,8 @@ export class SuppliersService {
 
   create(dto: CreateSupplierDto, actorId: string): Promise<Supplier> {
     return this.dataSource.transaction(async (manager) => {
-      await this.assertNameFree(manager, dto.name);
+      await this.assertFree(manager, 'code', dto.code);
+      await this.assertFree(manager, 'name', dto.name);
       const saved = await manager.save(manager.create(Supplier, dto));
       await this.audit.record(manager, {
         userId: actorId,
@@ -77,11 +77,18 @@ export class SuppliersService {
     return this.dataSource.transaction(async (manager) => {
       const before = await manager.findOneBy(Supplier, { id });
       if (!before) throw new NotFoundException(`Supplier ${id} not found`);
+      if (dto.code !== undefined && dto.code !== before.code) {
+        await this.assertFree(manager, 'code', dto.code, id);
+      }
       if (dto.name !== undefined && dto.name !== before.name) {
-        await this.assertNameFree(manager, dto.name, id);
+        await this.assertFree(manager, 'name', dto.name, id);
       }
       const after = await manager.save(
-        manager.merge(Supplier, manager.create(Supplier, before), dto),
+        manager.merge<Supplier>(
+          Supplier,
+          manager.create(Supplier, before),
+          dto,
+        ),
       );
       await this.audit.record(manager, {
         userId: actorId,
@@ -104,29 +111,37 @@ export class SuppliersService {
     return supplier;
   }
 
-  private async assertNameFree(
+  /** Code and name are each unique, ignoring case: 409 when another supplier has it. */
+  private async assertFree(
     manager: EntityManager,
-    name: string,
+    field: 'code' | 'name',
+    value: string,
     exceptId?: string,
   ): Promise<void> {
     const taken = await manager.existsBy(Supplier, {
-      name: ILike(name.replace(/[\\%_]/g, '\\$&')),
+      [field]: ILike(escapeLike(value)),
       ...(exceptId ? { id: Not(exceptId) } : {}),
     });
-    if (taken) throw new ConflictException(`Supplier "${name}" already exists`);
+    if (taken) {
+      throw new ConflictException(
+        field === 'code'
+          ? `Supplier code "${value}" is already used`
+          : `Supplier "${value}" already exists`,
+      );
+    }
   }
 }
 
 /** Plain snapshot for audit_log (no class instance, no timestamps). */
 function auditFields(supplier: Supplier): Record<string, unknown> {
   return {
+    code: supplier.code,
     name: supplier.name,
-    contactName: supplier.contactName,
-    phone: supplier.phone,
-    telegram: supplier.telegram,
-    email: supplier.email,
-    address: supplier.address,
-    note: supplier.note,
     isActive: supplier.isActive,
   };
+}
+
+/** Match `value` literally in ILIKE (\\, % and _ are wildcards there). */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberLevel } from './entities/member-level.entity.js';
 import { formatMemberCode } from './entities/member.entity.js';
-import { resolveMemberLevel } from './members.service.js';
+import {
+  resolveMemberLevel,
+  validateMemberLevelOrder,
+} from './members.service.js';
 
 const levels: MemberLevel[] = [
   { id: '1', name: 'Silver', minTotalSpend: '10000.00', sortOrder: 1 },
@@ -43,5 +46,36 @@ describe('formatMemberCode', () => {
     expect(formatMemberCode('1')).toBe('MBR-00001');
     expect(formatMemberCode(42)).toBe('MBR-00042');
     expect(formatMemberCode('100000')).toBe('MBR-100000');
+  });
+});
+
+describe('validateMemberLevelOrder', () => {
+  it('accepts strictly increasing thresholds including 0.00 for the lowest tier', () => {
+    expect(validateMemberLevelOrder(levels)).toBeNull();
+    expect(
+      validateMemberLevelOrder([
+        { name: 'Silver', minTotalSpend: '0.00' },
+        { name: 'Gold', minTotalSpend: '0.01' },
+        { name: 'Diamond', minTotalSpend: '1.00' },
+      ]),
+    ).toBeNull();
+  });
+
+  it('rejects equal or inverted adjacent thresholds', () => {
+    expect(
+      validateMemberLevelOrder([
+        { name: 'Silver', minTotalSpend: '50000.00' },
+        { name: 'Gold', minTotalSpend: '50000.00' },
+        { name: 'Diamond', minTotalSpend: '100000.00' },
+      ]),
+    ).toContain('Gold');
+
+    expect(
+      validateMemberLevelOrder([
+        { name: 'Silver', minTotalSpend: '10000.00' },
+        { name: 'Gold', minTotalSpend: '120000.00' },
+        { name: 'Diamond', minTotalSpend: '100000.00' },
+      ]),
+    ).toContain('Diamond');
   });
 });

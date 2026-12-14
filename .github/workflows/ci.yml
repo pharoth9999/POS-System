@@ -53,7 +53,8 @@ jobs:
       run:
         working-directory: backend
 
-    # Throwaway database for migrations and e2e tests, same version as infra/docker-compose.yml.
+    # Throwaway database for migrations and the seed, same version as infra/docker-compose.yml.
+    # The e2e step creates and rebuilds its own pos_ci_e2e on this server (test/e2e-global-setup.ts).
     services:
       postgres:
         image: postgres:17-alpine

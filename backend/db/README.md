@@ -53,17 +53,19 @@ Reverting drops tables, so **it deletes their data**. Don't revert on a database
 npm run seed
 ```
 
-The seed needs `SEED_ADMIN_PASSWORD` (8 characters minimum) in `.env`. `SEED_ADMIN_USERNAME` is optional and defaults to `admin`.
+The seed needs `ADMIN_PASSWORD` (8 characters minimum) in `.env`. `ADMIN_USERNAME` is optional and defaults to `admin`.
+Set `SEED_CASHIER_PASSWORD` (8 characters minimum) to also create a local test cashier; `SEED_CASHIER_USERNAME` defaults to `cashier`.
 It creates:
 
 - locations `WH_A` Warehouse A, `WH_B` Warehouse B, `SHOP_C` Shop C (the only one with `can_sell`), and the virtual `IN_TRANSIT`
-- member levels Silver / Gold / Diamond (labels only, no discounts), with starting thresholds of $0 / $500 / $2000 that the admin changes later
-- the admin user
-- 5 units and 3 categories (Khmer names plus English)
+- member levels Silver / Gold / Diamond and four sample members, including a test debt member with sample purchases and repayments
+- the admin user and, when configured, a test cashier
+- 5 units and 5 categories (Khmer names plus English)
+- five sample products and opening stock at `WH_A` and `SHOP_C`
 - one USD → KHR exchange rate of 4100, created by the admin
 
 The seed is idempotent: it adds missing rows and never overwrites existing ones, so it's safe to run again.
-The exchange rate is only added if no USD/KHR rate exists yet, because that table is append-only.
+Product creations include their initial price-history and audit rows. Stock quantities are added through matching append-only stock movements, and are only added once. The exchange rate is only added if no USD/KHR rate exists yet, because that table is append-only.
 
 ## Import products from CSV
 

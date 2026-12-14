@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { maxLength, moneyString, percent, required, username, validate } from '../validators'
+import { khrRate, maxLength, moneyString, percent, required, username, validate } from '../validators'
 
 describe('validators', () => {
   it('required rejects empty and blank values', () => {
@@ -22,6 +22,19 @@ describe('validators', () => {
     for (const ok of ['0', '10', '12.5', '100', '100.00']) expect(percent(ok)).toBeNull()
     for (const bad of ['100.01', '101', '-5', '1.234'])
       expect(percent(bad)).toBe('validation.percent')
+  })
+
+  it('khrRate accepts 1,000-10,000 riel with up to 4 decimals', () => {
+    expect(khrRate('')).toBeNull()
+    expect(khrRate('4071')).toBeNull()
+    expect(khrRate('4071.25')).toBeNull()
+    expect(khrRate('1000')).toBeNull()
+    expect(khrRate('10000')).toBeNull()
+    expect(khrRate('407')).toBe('settings.rate.setInvalid')
+    expect(khrRate('10001')).toBe('settings.rate.setInvalid')
+    expect(khrRate('4071.12345')).toBe('settings.rate.setInvalid')
+    expect(khrRate('4,071')).toBe('settings.rate.setInvalid')
+    expect(khrRate('-4071')).toBe('settings.rate.setInvalid')
   })
 
   it('validate returns the first failing rule', () => {

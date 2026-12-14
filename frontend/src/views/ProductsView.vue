@@ -1,36 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
-import CatalogEntryForm, {
-  type CatalogEntryValues,
-} from '@/components/catalog/CatalogEntryForm.vue'
-import ProductForm, { type ImageChange } from '@/components/products/ProductForm.vue'
+import ProductEditorModal from '@/components/products/ProductEditorModal.vue'
 import StockStatusBadge from '@/components/products/StockStatusBadge.vue'
 import { useMoney } from '@/composables/useMoney'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
-import { toApiError } from '@/services/api'
 import { categoryService } from '@/services/categoryService'
 import { locationService } from '@/services/locationService'
+import { toApiError } from '@/services/api'
 import { productService } from '@/services/productService'
 import { stockService } from '@/services/stockService'
 import { unitService } from '@/services/unitService'
+import { fetchAllPages } from '@/utils/pagination'
+import { productErrorKey as errorKey } from '@/utils/productErrors'
 import {
   type Category,
-  type CreateProductRequest,
   type Location,
   LocationType,
-  type Paginated,
-  type PaginationQuery,
   type Product,
   type ProductExportFormat,
   type ProductStock,
@@ -39,7 +36,6 @@ import {
   StockStatus,
   type TableColumn,
   type Unit,
-  type UpdateProductRequest,
 } from '@/types'
 import { saveFile } from '@/utils/download'
 import { formatQuantity } from '@/utils/quantity'
@@ -47,7 +43,6 @@ import { useSettingsStore } from '@/stores/settingsStore'
 
 type Row = ProductStock & { actions?: never }
 type Editor = { product: Product | null }
-type CatalogItem = Category | Unit
 
 /** The status filter: a stock status, or `inactive` for deactivated products. */
 const STATUS_FILTERS = [StockStatus.IN_STOCK, StockStatus.LOW, StockStatus.OUT] as const
@@ -74,18 +69,18 @@ const catalogError = ref('')
 const saving = ref(false)
 const exporting = ref(false)
 const editor = ref<Editor | null>(null)
-const formError = ref('')
 const statusTarget = ref<Product | null>(null)
+/** The product whose image is shown full screen. */
+const viewing = ref<Row | null>(null)
+const viewerOpen = computed({
+  get: () => viewing.value !== null,
+  set: (isOpen) => {
+    if (!isOpen) viewing.value = null
+  },
+})
 const deleteTarget = ref<Row | null>(null)
 /** Set when the delete was refused (409): something started using the product meanwhile. */
 const deleteBlocked = ref(false)
-const productForm = useTemplateRef<InstanceType<typeof ProductForm>>('productForm')
-/** The "+ Add category / unit" modal over the product form. */
-const quickAdd = ref<'categories' | 'units' | null>(null)
-/** Kept after closing, so the title doesn't change during the closing animation. */
-const quickAddKind = ref<'categories' | 'units'>('categories')
-const quickAddSaving = ref(false)
-const quickAddError = ref('')
 let listRequest = 0
 
 const columns = computed<TableColumn<Row>[]>(() => [
@@ -105,21 +100,6 @@ function displayName(item: Pick<Product, 'nameKm' | 'nameEn'>) {
 
 const location = computed(() => locations.value.find((item) => item.id === locationId.value))
 
-function formOptions(items: CatalogItem[], current?: CatalogItem) {
-  const available = items.filter((item) => item.isActive || item.id === current?.id)
-  if (current && !available.some((item) => item.id === current.id)) available.push(current)
-  return available.map((item) => ({
-    id: item.id,
-    label: item.isActive
-      ? displayName(item)
-      : t('products.inactiveOption', { name: displayName(item) }),
-  }))
-}
-
-const categoryOptions = computed(() =>
-  formOptions(categories.value, editor.value?.product?.category),
-)
-const unitOptions = computed(() => formOptions(units.value, editor.value?.product?.unit))
 const catalogReady = computed(() => !catalogLoading.value && !catalogError.value)
 const canAdd = computed(
   () =>
@@ -146,22 +126,6 @@ const query = computed<ProductStockQuery | null>(() =>
     : null,
 )
 const filtered = computed(() => !!(pager.search.value || categoryId.value || status.value))
-
-function errorKey(error: unknown) {
-  const { status, isNetworkError } = toApiError(error)
-  if (status === 400) return 'products.invalid'
-  if (status === 404) return 'products.notFound'
-  if (status === 409) return 'products.duplicateSku'
-  return isNetworkError ? 'errors.network' : 'errors.unexpected'
-}
-
-function imageErrorKey(error: unknown) {
-  const { status } = toApiError(error)
-  if (status === 413) return 'products.image.tooLarge'
-  if (status === 415) return 'products.image.wrongType'
-  if (status === 503) return 'products.image.unavailable'
-  return errorKey(error)
-}
 
 async function loadProducts() {
   const current = query.value
@@ -199,23 +163,13 @@ async function loadLocations() {
   }
 }
 
-async function allCatalogItems<T>(list: (query: PaginationQuery) => Promise<Paginated<T>>) {
-  const first = await list({ page: 1, limit: 100 })
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
-      list({ page: index + 2, limit: 100 }),
-    ),
-  )
-  return [first, ...rest].flatMap((page) => page.items)
-}
-
 async function loadCatalog() {
   catalogLoading.value = true
   catalogError.value = ''
   try {
     const [loadedCategories, loadedUnits] = await Promise.all([
-      allCatalogItems(categoryService.list),
-      allCatalogItems(unitService.list),
+      fetchAllPages(categoryService.list),
+      fetchAllPages(unitService.list),
     ])
     categories.value = loadedCategories
     units.value = loadedUnits
@@ -318,106 +272,18 @@ function deactivateInstead() {
 }
 
 function openEditor(product: Product | null = null) {
-  formError.value = ''
   editor.value = { product }
 }
 
-function closeEditor(open = false) {
-  if (!open && !saving.value) editor.value = null
-}
+const editorOpen = computed({
+  get: () => editor.value !== null,
+  set: (isOpen: boolean) => {
+    if (!isOpen) editor.value = null
+  },
+})
 
 function closeStatus(open = false) {
   if (!open && !saving.value) statusTarget.value = null
-}
-
-/**
- * Saves the details first, then the image. If only the image fails, the product is saved:
- * the editor closes and a toast says the image wasn't.
- */
-async function saveProduct(body: CreateProductRequest, image: ImageChange) {
-  if (saving.value || !editor.value) return
-  const current = editor.value.product
-  const changes: UpdateProductRequest = {}
-  if (current) {
-    for (const key of Object.keys(body) as (keyof CreateProductRequest)[]) {
-      if (body[key] !== current[key]) changes[key] = body[key]
-    }
-    if (!Object.keys(changes).length && image === undefined) {
-      closeEditor()
-      return
-    }
-  }
-
-  saving.value = true
-  formError.value = ''
-  let saved: Product | null = null
-  try {
-    if (!current) saved = await productService.create(body)
-    else if (Object.keys(changes).length) saved = await productService.update(current.id, changes)
-    else saved = current
-  } catch (error: unknown) {
-    formError.value = errorKey(error)
-    saving.value = false
-    return
-  }
-
-  try {
-    if (image) await productService.uploadImage(saved.id, image)
-    else if (image === null) await productService.removeImage(saved.id)
-    toast.success(t(current ? 'products.updated' : 'products.created'))
-  } catch (error: unknown) {
-    toast.error(t('products.image.failed', { reason: t(imageErrorKey(error)) }))
-  } finally {
-    editor.value = null
-    saving.value = false
-  }
-  await loadProducts()
-}
-
-function openQuickAdd(kind: 'categories' | 'units') {
-  quickAddError.value = ''
-  quickAddKind.value = kind
-  quickAdd.value = kind
-}
-
-function closeQuickAdd(open = false) {
-  if (!open && !quickAddSaving.value) quickAdd.value = null
-}
-
-/** Creates the category or unit, adds it to the lists and selects it in the product form. */
-async function saveQuickAdd(values: CatalogEntryValues) {
-  const kind = quickAdd.value
-  if (!kind || quickAddSaving.value) return
-  quickAddSaving.value = true
-  quickAddError.value = ''
-  try {
-    if (kind === 'categories') {
-      const created = await categoryService.create(values)
-      categories.value = [...categories.value, created]
-      productForm.value?.choose('categoryId', created.id)
-    } else {
-      const created = await unitService.create({
-        ...values,
-        abbreviation: values.abbreviation ?? '',
-      })
-      units.value = [...units.value, created]
-      productForm.value?.choose('unitId', created.id)
-    }
-    quickAdd.value = null
-    toast.success(t('catalog.created'))
-  } catch (error: unknown) {
-    const { status, isNetworkError } = toApiError(error)
-    quickAddError.value =
-      status === 409
-        ? 'catalog.duplicate'
-        : status === 400
-          ? 'catalog.invalid'
-          : isNetworkError
-            ? 'errors.network'
-            : 'errors.unexpected'
-  } finally {
-    quickAddSaving.value = false
-  }
 }
 
 async function changeStatus() {
@@ -457,7 +323,7 @@ async function exportProducts(format: string) {
 <template>
   <!-- Fills the screen like TransfersView: the card reaches the bottom and only the rows scroll. -->
   <section
-    class="flex min-h-[36rem] flex-col gap-4 h-[calc(100dvh-6.25rem-1px)] sm:h-[calc(100dvh-7.25rem-1px)] lg:h-[calc(100dvh-8.25rem-1px)]"
+    class="flex min-h-[36rem] flex-col gap-4 h-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -496,11 +362,7 @@ async function exportProducts(format: string) {
     <p v-else-if="catalogReady && !canAdd" class="text-sm text-slate-600">
       {{ t('products.catalogRequired') }}
     </p>
-    <p
-      v-if="listError"
-      role="alert"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-    >
+    <p v-if="listError" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ t(listError) }}
       <button type="button" class="ml-2 font-semibold underline" @click="retry">
         {{ t('common.retry') }}
@@ -511,9 +373,7 @@ async function exportProducts(format: string) {
       class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
     >
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
-        <p
-          class="text-sm text-slate-500"
-        >
+        <p class="text-sm text-slate-500">
           {{ location ? `${location.name} • ` : '' }}{{ t('products.count', pager.total.value) }}
         </p>
         <div class="hidden flex-1 sm:block" />
@@ -535,12 +395,7 @@ async function exportProducts(format: string) {
             {{ displayName(category) }}
           </option>
         </BaseSelect>
-        <BaseSelect
-          v-model="status"
-          :label="t('catalog.status')"
-          hide-label
-          class="sm:!w-40"
-        >
+        <BaseSelect v-model="status" :label="t('catalog.status')" hide-label class="sm:!w-40">
           <option value="">{{ t('catalog.statusAll') }}</option>
           <option v-for="value in STATUS_FILTERS" :key="value" :value="value">
             {{ t(`products.stockStatus.${value}`) }}
@@ -561,15 +416,22 @@ async function exportProducts(format: string) {
         <template #cell-nameKm="{ row }">
           <div class="flex items-center gap-3">
             <div
-              class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+              class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
             >
-              <img
+              <button
                 v-if="row.thumbnailUrl"
-                :src="row.thumbnailUrl"
-                alt=""
-                loading="lazy"
-                class="size-full object-contain"
-              />
+                type="button"
+                class="absolute inset-0"
+                :aria-label="t('products.image.view', { name: displayName(row) })"
+                @click="viewing = row"
+              >
+                <img
+                  :src="row.thumbnailUrl"
+                  alt=""
+                  loading="lazy"
+                  class="size-full object-contain"
+                />
+              </button>
               <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
             </div>
             <div class="min-w-0">
@@ -597,10 +459,7 @@ async function exportProducts(format: string) {
           >
             {{ formatQuantity(row.quantity) }}
           </span>
-          <span
-            v-if="row.held !== '0.000'"
-            class="block text-xs font-normal text-slate-500"
-          >
+          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">
             {{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}
           </span>
         </template>
@@ -629,42 +488,13 @@ async function exportProducts(format: string) {
       />
     </div>
 
-    <BaseModal
-      :open="!!editor"
-      :title="t(editor?.product ? 'products.edit' : 'products.add')"
-      placement="right"
-      :close-on-backdrop="false"
-      @update:open="closeEditor"
-    >
-      <ProductForm
-        v-if="editor"
-        ref="productForm"
-        :product="editor.product"
-        :categories="categoryOptions"
-        :units="unitOptions"
-        :saving="saving"
-        :error="formError ? t(formError) : ''"
-        @save="saveProduct"
-        @cancel="closeEditor()"
-        @add="openQuickAdd"
-      />
-    </BaseModal>
-
-    <BaseModal
-      :open="!!quickAdd"
-      :title="t(`catalog.${quickAddKind}.add`)"
-      :close-on-backdrop="false"
-      @update:open="closeQuickAdd"
-    >
-      <CatalogEntryForm
-        v-if="quickAdd"
-        :kind="quickAdd"
-        :saving="quickAddSaving"
-        :error="quickAddError"
-        @save="saveQuickAdd"
-        @cancel="closeQuickAdd()"
-      />
-    </BaseModal>
+    <ProductEditorModal
+      v-model:open="editorOpen"
+      v-model:categories="categories"
+      v-model:units="units"
+      :product="editor?.product ?? null"
+      @saved="loadProducts"
+    />
 
     <BaseModal
       :open="!!statusTarget"
@@ -730,5 +560,10 @@ async function exportProducts(format: string) {
         </BaseButton>
       </template>
     </BaseModal>
+    <BaseImageViewer
+      v-model:open="viewerOpen"
+      :src="viewing?.imageUrl ?? viewing?.thumbnailUrl ?? null"
+      :alt="viewing ? displayName(viewing) : undefined"
+    />
   </section>
 </template>

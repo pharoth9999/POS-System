@@ -18,7 +18,11 @@ import { StockOutReason } from '../entities/stock-movement.entity.js';
 export class StockOutLineDto extends ProductQuantityDto {}
 
 export class StockOutDto {
-  @ApiProperty({ example: '1', description: 'Location id (not IN_TRANSIT)' })
+  @ApiProperty({
+    example: '1',
+    description:
+      'Location id: WH_A only (other locations get stock through transfers)',
+  })
   @IsId()
   locationId: string;
 

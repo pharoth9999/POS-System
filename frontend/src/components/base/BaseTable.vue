@@ -11,12 +11,22 @@ withDefaults(
     loading?: boolean
     emptyText?: string
     maxHeight?: string
+    /** Minimum table width, useful for dense tables that should scroll horizontally. */
+    minWidth?: string
     /** No border or rounding: the table fills a card that already has them. */
     flush?: boolean
     /** Grow to fill a flex-column parent and scroll the rows inside (the header stays). */
     fill?: boolean
+    /** Use fixed column sizing when columns provide explicit widths. */
+    fixedLayout?: boolean
+    /** Keep every header and cell on one line; the table grows wider and scrolls sideways. */
+    nowrap?: boolean
+    /** Extra classes for one row, e.g. highlight changed fields. */
+    rowClass?: (row: T) => string | undefined
+    /** Rows for which the `#expanded` slot shows a full-width row underneath (e.g. a short line's reason). */
+    isExpanded?: (row: T) => boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, flush: false, fill: false },
+  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false, rowClass: undefined, isExpanded: undefined },
 )
 
 defineSlots<
@@ -26,6 +36,7 @@ defineSlots<
     [K in `header-${keyof T & string}`]?: () => unknown
   } & {
     empty?: () => unknown
+    expanded?: (props: { row: T }) => unknown
   }
 >()
 
@@ -36,7 +47,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
 
 <template>
   <div
-    class="bg-white"
+    class="min-w-0 bg-white"
     :class="[
       flush ? '' : 'rounded-xl border border-slate-200',
       fill ? 'min-h-0 flex-1' : '',
@@ -44,7 +55,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
     ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
-    <table class="w-full text-sm" :aria-busy="loading">
+    <table class="w-full text-sm" :class="{ 'table-fixed': fixedLayout, 'whitespace-nowrap': nowrap }" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
       <thead
         class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"
@@ -55,6 +66,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
             :key="column.key"
             scope="col"
             class="px-4 py-3 font-medium"
+            :style="column.width ? { width: column.width } : undefined"
             :class="[
               ALIGN[column.headerAlign ?? column.align ?? 'left'],
               column.headerClass,
@@ -77,18 +89,26 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
           </td>
         </tr>
         <template v-else>
-          <tr v-for="row in rows" :key="String(row[rowKey])" class="hover:bg-slate-50">
-            <td
-              v-for="column in columns"
-              :key="column.key"
-              class="px-4 py-3"
-              :class="[ALIGN[column.align ?? 'left'], column.class]"
-            >
-              <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
-                {{ row[column.key] }}
-              </slot>
-            </td>
-          </tr>
+          <template v-for="row in rows" :key="String(row[rowKey])">
+            <tr class="hover:bg-slate-50" :class="rowClass?.(row)">
+              <td
+                v-for="column in columns"
+                :key="column.key"
+                class="px-4 py-3"
+                :style="column.width ? { width: column.width } : undefined"
+                :class="[ALIGN[column.align ?? 'left'], column.class]"
+              >
+                <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
+                  {{ row[column.key] }}
+                </slot>
+              </td>
+            </tr>
+            <tr v-if="isExpanded?.(row)" data-testid="table-expanded-row">
+              <td :colspan="columns.length" class="bg-slate-50/60 px-4 py-3">
+                <slot name="expanded" :row="row" />
+              </td>
+            </tr>
+          </template>
         </template>
       </tbody>
     </table>

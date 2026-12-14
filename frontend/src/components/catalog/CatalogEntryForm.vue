@@ -14,8 +14,6 @@ import type { Category, Unit } from '@/types'
 export interface CatalogEntryValues {
   nameKm: string
   nameEn?: string
-  /** Units only. */
-  abbreviation?: string
 }
 
 const props = defineProps<{
@@ -31,30 +29,23 @@ const { t } = useI18n()
 
 const isUnit = computed(() => props.kind === 'units')
 const nameLimit = computed(() => (isUnit.value ? 50 : 100))
-const editAbbreviation = computed(() =>
-  props.entry && 'abbreviation' in props.entry ? props.entry.abbreviation : null,
-)
 const form = ref({
   nameKm: props.entry?.nameKm ?? '',
   nameEn: props.entry?.nameEn ?? '',
-  abbreviation: editAbbreviation.value ?? '',
 })
 const invalid = ref(false)
 
 function submit() {
   const nameKm = form.value.nameKm.trim()
   const nameEn = form.value.nameEn.trim()
-  const abbreviation = form.value.abbreviation.trim()
   invalid.value =
     !nameKm ||
     nameKm.length > nameLimit.value ||
-    nameEn.length > nameLimit.value ||
-    (isUnit.value && ((!abbreviation && !props.entry) || abbreviation.length > 16))
+    nameEn.length > nameLimit.value
   if (invalid.value || props.saving) return
   emit('save', {
     nameKm,
     ...(nameEn ? { nameEn } : {}),
-    ...(isUnit.value && abbreviation ? { abbreviation } : {}),
   })
 }
 
@@ -77,16 +68,6 @@ const shownError = computed(() => (invalid.value ? 'catalog.invalid' : props.err
       :placeholder="t(isUnit ? 'catalog.placeholder.unitEn' : 'catalog.placeholder.categoryEn')"
       :hint="entry?.nameEn ? t('catalog.keepEnglishName') : undefined"
       :maxlength="nameLimit"
-      :disabled="saving"
-    />
-    <BaseInput
-      v-if="isUnit"
-      v-model="form.abbreviation"
-      :label="t('catalog.abbreviation')"
-      :placeholder="t('catalog.placeholder.abbreviation')"
-      :hint="editAbbreviation ? t('catalog.keepAbbreviation') : undefined"
-      maxlength="16"
-      :required="!entry"
       :disabled="saving"
     />
     <p v-if="shownError" role="alert" class="text-sm text-red-700">{{ t(shownError) }}</p>

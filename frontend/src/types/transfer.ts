@@ -37,6 +37,8 @@ export interface TransferProduct {
   code: string
   nameKm: string
   nameEn: string | null
+  /** The product's unit (joined by the transfer detail query). */
+  unit?: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null } | null
 }
 
 export interface TransferLine {

@@ -7,6 +7,9 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BasePagination from '@/components/base/BasePagination.vue'
+import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
@@ -20,7 +23,7 @@ import { deleteActionItem } from '@/utils/deactivation'
 import { formatDate } from '@/utils/formatDate'
 
 type DialogMode = 'create' | 'edit' | 'reset-password'
-type SortKey = 'username' | 'role' | 'lastLoginAt' | 'isActive'
+type SortOption = '' | 'nameAsc' | 'roleAsc' | 'lastLoginDesc' | 'activeFirst'
 type UserRow = User & { actions: string }
 interface UserForm {
   username: string
@@ -35,7 +38,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const settings = useSettingsStore()
 const toast = useToast()
-const pager = usePagination({ limit: 100 })
+const pager = usePagination({ limit: 10 })
 
 const users = ref<User[]>([])
 const loading = ref(false)
@@ -47,8 +50,7 @@ const createConfirmed = ref(false)
 const deleteTarget = ref<User | null>(null)
 const dialogMode = ref<DialogMode>('create')
 const selectedUser = ref<User | null>(null)
-const sortKey = ref<SortKey | null>(null)
-const sortAscending = ref(true)
+const sortBy = ref<SortOption>('')
 const saving = ref(false)
 const formError = ref('')
 const form = ref<UserForm>({
@@ -62,20 +64,20 @@ const form = ref<UserForm>({
 const requestSequence = ref(0)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
-const rows = computed<UserRow[]>(() => [...users.value]
-  .sort((a, b) => {
-    if (!sortKey.value) return 0
-    const comparison = sortKey.value === 'username'
-      ? a.fullName.localeCompare(b.fullName)
-      : sortKey.value === 'role'
-        ? a.role.localeCompare(b.role)
-        : sortKey.value === 'lastLoginAt'
-          ? (a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0)
-            - (b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0)
-          : Number(a.isActive) - Number(b.isActive)
-    return sortAscending.value ? comparison : -comparison
-  })
-  .map((user) => ({ ...user, actions: '' })))
+const rows = computed<UserRow[]>(() => {
+  const sorted = !sortBy.value
+    ? users.value
+    : [...users.value].sort((a, b) => {
+        if (sortBy.value === 'nameAsc') return a.fullName.localeCompare(b.fullName)
+        if (sortBy.value === 'roleAsc') return a.role.localeCompare(b.role)
+        if (sortBy.value === 'lastLoginDesc') {
+          return (b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0)
+            - (a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0)
+        }
+        return Number(b.isActive) - Number(a.isActive)
+      })
+  return sorted.map((user) => ({ ...user, actions: '' }))
+})
 const columns = computed<TableColumn<UserRow>[]>(() => [
   { key: 'username', label: t('users.userColumn'), align: 'left', class: 'w-[28%]' },
   { key: 'role', label: t('users.roleColumn'), align: 'center', headerAlign: 'center', class: 'w-[17%]' },
@@ -93,6 +95,9 @@ async function loadUsers() {
     if (sequence !== requestSequence.value) return
     users.value = result.items
     pager.setMeta(result.meta)
+    if (pager.page.value > pager.totalPages.value) {
+      pager.goTo(pager.totalPages.value)
+    }
   } catch (error: unknown) {
     if (sequence !== requestSequence.value) return
     const apiError = toApiError(error)
@@ -177,11 +182,37 @@ async function submitDialog() {
     return
   }
 
+  if (dialogMode.value === 'create') {
+    if (/\s/.test(form.value.username)) {
+      formError.value = t('users.usernameNoSpaces')
+      return
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(form.value.username)) {
+      formError.value = t('users.usernameInvalid')
+      return
+    }
+    if (form.value.username.trim().length < 3 || form.value.username.trim().length > 50) {
+      formError.value = t('users.usernameLength')
+      return
+    }
+    if (form.value.fullName.trim().length > 100) {
+      formError.value = t('users.fullNameInvalid')
+      return
+    }
+  } else if (dialogMode.value === 'edit' && form.value.fullName.trim().length > 100) {
+    formError.value = t('users.fullNameInvalid')
+    return
+  }
+
   const passwordToCheck = dialogMode.value === 'reset-password'
     ? form.value.newPassword
     : form.value.password
   if ((dialogMode.value === 'create' || dialogMode.value === 'reset-password') && passwordToCheck.length < 8) {
-    formError.value = t('users.passwordHint')
+    formError.value = t('users.passwordTooShort')
+    return
+  }
+  if ((dialogMode.value === 'create' || dialogMode.value === 'reset-password') && passwordToCheck.length > 72) {
+    formError.value = t('users.passwordTooLong')
     return
   }
 
@@ -226,7 +257,13 @@ async function submitDialog() {
   } catch (error: unknown) {
     const apiError = toApiError(error)
     if (apiError.status === 409) formError.value = t('users.duplicateUsername')
-    else if (apiError.status === 400) formError.value = t('users.validationError')
+    else if (apiError.status === 400) {
+      const messages = apiError.messages.join(' ').toLowerCase()
+      if (messages.includes('username')) formError.value = t('users.usernameInvalid')
+      else if (messages.includes('password')) formError.value = t('users.passwordInvalid')
+      else if (messages.includes('fullname')) formError.value = t('users.fullNameInvalid')
+      else formError.value = t('users.validationError')
+    }
     else formError.value = t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
   } finally {
     saving.value = false
@@ -305,23 +342,10 @@ async function deleteUser() {
 function displayLastLogin(value: User['lastLoginAt']): string {
   return value ? formatDate(value, 'datetime', settings.intlLocale) : t('users.neverLoggedIn')
 }
-
-function sortBy(key: SortKey) {
-  if (sortKey.value === key) sortAscending.value = !sortAscending.value
-  else {
-    sortKey.value = key
-    sortAscending.value = true
-  }
-}
-
-function sortIndicator(key: SortKey): string {
-  if (sortKey.value !== key) return ''
-  return sortAscending.value ? '↑' : '↓'
-}
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section class="flex min-h-[36rem] flex-col gap-3 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.users') }}</h1>
@@ -333,23 +357,30 @@ function sortIndicator(key: SortKey): string {
       </BaseButton>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <p class="text-sm text-slate-500">
           {{ t('users.resultsCount', { count: pager.total.value }) }}
         </p>
-        <label class="relative block w-full sm:max-w-sm">
-          <span class="sr-only">{{ t('users.searchLabel') }}</span>
-          <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-400" aria-hidden="true">
-            <BaseIcon name="search" class="size-4" />
-          </span>
-          <input
-            v-model="pager.search.value"
-            type="search"
-            class="min-h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-            :placeholder="t('users.searchPlaceholder')"
-          />
-        </label>
+        <div class="hidden flex-1 sm:block" />
+        <BaseSearchInput
+          v-model="pager.search.value"
+          :label="t('users.searchLabel')"
+          :placeholder="t('users.searchPlaceholder')"
+          class="w-full sm:w-80"
+        />
+        <BaseSelect
+          v-model="sortBy"
+          :label="t('users.sortLabel')"
+          hide-label
+          class="sm:!w-52"
+        >
+          <option value="">{{ t('users.sortDefault') }}</option>
+          <option value="nameAsc">{{ t('users.sortNameAsc') }}</option>
+          <option value="roleAsc">{{ t('users.sortRoleAsc') }}</option>
+          <option value="lastLoginDesc">{{ t('users.sortLastLoginDesc') }}</option>
+          <option value="activeFirst">{{ t('users.sortActiveFirst') }}</option>
+        </BaseSelect>
       </div>
 
       <p v-if="pageError" role="alert" class="m-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -365,35 +396,16 @@ function sortIndicator(key: SortKey): string {
         :rows="rows"
         row-key="id"
         :loading="loading"
-        max-height="calc(100dvh - 22rem)"
+        flush
+        fill
       >
-        <template #header-username>
-          <button type="button" class="font-medium text-slate-600" @click="sortBy('username')">
-            {{ t('users.userColumn') }} <span aria-hidden="true">{{ sortIndicator('username') }}</span>
-          </button>
-        </template>
-        <template #header-role>
-          <button type="button" class="font-medium text-slate-600" @click="sortBy('role')">
-            {{ t('users.roleColumn') }} <span aria-hidden="true">{{ sortIndicator('role') }}</span>
-          </button>
-        </template>
-        <template #header-lastLoginAt>
-          <button type="button" class="font-medium text-slate-600" @click="sortBy('lastLoginAt')">
-            {{ t('users.lastLoginColumn') }} <span aria-hidden="true">{{ sortIndicator('lastLoginAt') }}</span>
-          </button>
-        </template>
-        <template #header-isActive>
-          <button type="button" class="font-medium text-slate-600" @click="sortBy('isActive')">
-            {{ t('users.statusColumn') }} <span aria-hidden="true">{{ sortIndicator('isActive') }}</span>
-          </button>
-        </template>
         <template #cell-username="{ row }">
           <div class="flex min-w-56 items-center justify-start gap-3 text-left">
             <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
               <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
             <div class="min-w-0">
-              <p class="truncate text-slate-800">{{ row.fullName }}</p>
+              <p class="truncate font-semibold text-slate-900">{{ row.fullName }}</p>
               <p class="mt-0.5 truncate text-sm text-slate-500">{{ row.username }}</p>
             </div>
           </div>
@@ -401,7 +413,7 @@ function sortIndicator(key: SortKey): string {
         <template #cell-role="{ row }">
           <div class="flex w-full justify-center">
             <span
-              class="inline-flex min-h-7 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-black"
+              class="inline-flex min-h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-full bg-slate-100 px-3 text-xs font-medium text-slate-700"
             >
               {{ t(`roles.${row.role}`) }}
             </span>
@@ -434,10 +446,16 @@ function sortIndicator(key: SortKey): string {
         </template>
       </BaseTable>
 
-      <footer class="border-t border-slate-100 px-4 py-3">
-        <p class="text-xs text-slate-500">
-        </p>
-      </footer>
+      <BasePagination
+        class="shrink-0 border-t border-slate-100"
+        :page="pager.page.value"
+        :total-pages="pager.totalPages.value"
+        :total="pager.total.value"
+        :limit="pager.limit.value"
+        :disabled="loading"
+        @update:page="pager.goTo"
+        @update:limit="pager.setLimit"
+      />
     </div>
 
     <BaseModal
@@ -450,14 +468,27 @@ function sortIndicator(key: SortKey): string {
         <p class="mb-6 text-sm text-slate-500">{{ t('users.description') }}</p>
         <div class="space-y-4">
         <template v-if="dialogMode === 'create'">
-          <BaseInput v-model="form.username" :label="t('users.username')" autocomplete="off" required />
-          <BaseInput v-model="form.fullName" :label="t('users.fullName')" autocomplete="name" required />
+          <BaseInput
+            v-model="form.username"
+            :label="t('users.username')"
+            :placeholder="t('users.usernamePlaceholder')"
+            autocomplete="off"
+            required
+          />
+          <BaseInput
+            v-model="form.fullName"
+            :label="t('users.fullName')"
+            :placeholder="t('users.fullNamePlaceholder')"
+            autocomplete="name"
+            required
+          />
           <BaseInput
             v-model="form.password"
             :label="t('auth.password')"
             type="password"
             autocomplete="new-password"
             :hint="t('users.passwordHint')"
+            :placeholder="t('users.passwordPlaceholder')"
             required
           />
           <BaseInput
@@ -465,22 +496,17 @@ function sortIndicator(key: SortKey): string {
             :label="t('users.confirmPassword')"
             type="password"
             autocomplete="new-password"
+            :placeholder="t('users.confirmPasswordPlaceholder')"
             required
           />
         </template>
         <template v-else-if="dialogMode === 'edit'">
           <BaseInput v-model="form.fullName" :label="t('users.fullName')" autocomplete="name" required />
         </template>
-        <label v-if="dialogMode !== 'reset-password'" class="flex flex-col gap-1.5">
-          <span class="text-sm font-medium text-slate-700">{{ t('users.role') }}</span>
-          <select
-            v-model="form.role"
-            class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-          >
-            <option :value="Role.CASHIER">{{ t('roles.CASHIER') }}</option>
-            <option :value="Role.ADMIN">{{ t('roles.ADMIN') }}</option>
-          </select>
-        </label>
+        <BaseSelect v-if="dialogMode !== 'reset-password'" v-model="form.role" :label="t('users.role')">
+          <option :value="Role.CASHIER">{{ t('roles.CASHIER') }}</option>
+          <option :value="Role.ADMIN">{{ t('roles.ADMIN') }}</option>
+        </BaseSelect>
         <BaseInput
           v-if="dialogMode === 'reset-password'"
           v-model="form.newPassword"

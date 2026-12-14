@@ -197,7 +197,8 @@ function submit() {
           :error="fieldError('buyPrice')"
           :disabled="saving"
           inputmode="decimal"
-          maxlength="13"
+          grouped
+          maxlength="17"
           required
         />
         <BaseInput
@@ -208,7 +209,8 @@ function submit() {
           :error="fieldError('sellPrice')"
           :disabled="saving"
           inputmode="decimal"
-          maxlength="13"
+          grouped
+          maxlength="17"
           required
         />
       </div>

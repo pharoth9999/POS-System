@@ -16,7 +16,7 @@ import {
   ApiPaginatedResponse,
 } from '../../common/decorators/api-docs.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto.js';
+import { CatalogQueryDto } from '../../common/dto/catalog-query.dto.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 import type { AuthUser } from '../auth/auth.service.js';
@@ -32,11 +32,11 @@ import { SuppliersService } from './suppliers.service.js';
 export class SuppliersController {
   constructor(private readonly suppliersService: SuppliersService) {}
 
-  /** All suppliers, active and inactive. `search` matches name or phone. */
+  /** Suppliers, active and inactive unless `isActive` is given. `search` matches name or code. */
   @Get()
   @ApiPaginatedResponse(Supplier, 'Sorted by name')
-  @ApiErrorResponses({ 400: 'Invalid page, limit or search' })
-  findAll(@Query() query: PaginationQueryDto) {
+  @ApiErrorResponses({ 400: 'Invalid page, limit, search or isActive' })
+  findAll(@Query() query: CatalogQueryDto) {
     return this.suppliersService.findAll(query);
   }
 
@@ -51,7 +51,7 @@ export class SuppliersController {
   @ApiCreatedResponse({ type: Supplier })
   @ApiErrorResponses({
     400: 'Invalid body',
-    409: 'A supplier with this name already exists (ignoring case)',
+    409: 'Another supplier already has this code or name (ignoring case)',
   })
   create(
     @Req() request: Request & { user: AuthUser },
@@ -66,7 +66,7 @@ export class SuppliersController {
   @ApiErrorResponses({
     400: 'Invalid id or body (null is rejected)',
     404: 'Unknown supplier',
-    409: 'A supplier with this name already exists (ignoring case)',
+    409: 'Another supplier already has this code or name (ignoring case)',
   })
   update(
     @Req() request: Request & { user: AuthUser },

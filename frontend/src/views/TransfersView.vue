@@ -26,7 +26,6 @@ import {
   type Role,
   type TableColumn,
   type Transfer,
-  type TransferLine,
   type TransferListQuery,
 } from '@/types'
 import { formatDate } from '@/utils/formatDate'
@@ -66,8 +65,12 @@ const pager = usePagination({ limit: 10 })
 
 const role = computed<Role>(() => auth.user?.role ?? 'CASHIER')
 const isAdmin = computed(() => role.value === 'ADMIN')
-const STATUSES = Object.values(TransferStatus)
-/** ?status=REQUESTED opens the list filtered, e.g. after a new request. */
+/**
+ * The status filter. No Requested: since 2026-12-11 a request ships at once (In transit).
+ * Older requests still waiting show their Requested badge and Send / Cancel under All.
+ */
+const STATUSES = Object.values(TransferStatus).filter((value) => value !== TransferStatus.REQUESTED)
+/** ?status=IN_TRANSIT opens the list filtered, e.g. after a new request. */
 const status = ref<string>(STATUSES.find((value) => value === route.query.status) ?? '')
 /** '' = every route, else "WH_A>WH_B". */
 const routeFilter = ref('')
@@ -215,7 +218,15 @@ function onConflict() {
   void load()
 }
 
+/** A received transfer opens on its own page; the others (still to act on) in the drawer. */
 function showDetail(transfer: Transfer) {
+  if (transfer.status === 'RECEIVED' || transfer.status === 'RECEIVED_SHORT') {
+    void router.push({
+      name: route.name === 'posTransfers' ? 'posTransferDetail' : 'transferDetail',
+      params: { id: transfer.id },
+    })
+    return
+  }
   selected.value = transfer
   detailOpen.value = true
 }
@@ -254,27 +265,6 @@ function askCancel(transfer: Transfer) {
   })
 }
 
-function askResolve(transfer: Transfer, line: TransferLine, resolution: 'LOSS' | 'RETURNED') {
-  const values = {
-    qty: formatQuantity(line.qtyShort),
-    product: line.product.nameKm,
-    location: transfer.fromLocation.name,
-  }
-  ask({
-    title: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossTitle' : 'transfers.confirm.returnTitle',
-    ),
-    body: t(
-      resolution === 'LOSS' ? 'transfers.confirm.lossBody' : 'transfers.confirm.returnBody',
-      values,
-    ),
-    label: t(resolution === 'LOSS' ? 'transfers.actions.loss' : 'transfers.actions.returned'),
-    variant: resolution === 'LOSS' ? 'danger' : 'primary',
-    run: () => transferService.resolve(line.id, { resolution }),
-    done: t('transfers.toast.resolved'),
-  })
-}
-
 async function runConfirm() {
   if (!confirm.value) return
   confirming.value = true
@@ -309,7 +299,7 @@ async function runConfirm() {
     screen it keeps 36rem and the page scrolls instead.
   -->
   <section
-    class="flex min-h-[36rem] flex-col gap-4 h-[calc(100dvh-6.25rem-1px)] sm:h-[calc(100dvh-7.25rem-1px)] lg:h-[calc(100dvh-8.25rem-1px)]"
+    class="flex min-h-[36rem] flex-col gap-4 h-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -461,8 +451,6 @@ async function runConfirm() {
     <TransferDetailModal
       v-model:open="detailOpen"
       :transfer="selected"
-      :can-resolve="isAdmin"
-      @resolve="(line, resolution) => selected && askResolve(selected, line, resolution)"
     >
       <template
         v-if="

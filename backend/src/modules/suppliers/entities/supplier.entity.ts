@@ -1,35 +1,28 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
-/** Deactivate, never delete. */
+/** Only a code and a name (no contact details). Deactivate, never delete. */
 @Entity('suppliers')
+@Unique('UQ_suppliers_code', ['code'])
 @Unique('UQ_suppliers_name', ['name'])
-@Index('IDX_suppliers_phone', ['phone'])
 export class Supplier {
-  @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_suppliers' })
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
+    primaryKeyConstraintName: 'PK_suppliers',
+  })
   id: string;
+
+  /** Typed by the admin, e.g. "ABV". Unique, ignoring case. */
+  @Column({ type: 'varchar', length: 50 })
+  code: string;
 
   @Column({ type: 'varchar', length: 200 })
   name: string;
-
-  /** Contact person. */
-  @Column({ type: 'varchar', length: 150, nullable: true })
-  contactName: string | null;
-
-  @Column({ type: 'varchar', length: 30, nullable: true })
-  phone: string | null;
-
-  /** Telegram username or number. */
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  telegram: string | null;
-
-  @Column({ type: 'varchar', length: 150, nullable: true })
-  email: string | null;
-
-  @Column({ type: 'text', nullable: true })
-  address: string | null;
-
-  @Column({ type: 'text', nullable: true })
-  note: string | null;
 
   @Column({ type: 'boolean', default: true })
   isActive: boolean;

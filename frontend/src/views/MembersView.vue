@@ -278,7 +278,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section class="flex min-h-[36rem] flex-col gap-3 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.members') }}</h1>
@@ -290,7 +290,7 @@ async function confirmDelete() {
       </BaseButton>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <p class="text-sm text-slate-500">
           {{ t('members.count', pager.total.value) }}
@@ -308,7 +308,7 @@ async function confirmDelete() {
           hide-label
           class="sm:!w-52"
         >
-          <option value="">{{ t('members.sortNewest') }}</option>
+          <option value="">{{ t('members.sortDefault') }}</option>
           <option value="nameAsc">{{ t('members.sortNameAsc') }}</option>
           <option value="spendDesc">{{ t('members.sortSpendDesc') }}</option>
           <option value="debtDesc">{{ t('members.sortDebtDesc') }}</option>
@@ -329,7 +329,7 @@ async function confirmDelete() {
         :loading="loading"
         row-key="id"
         flush
-        max-height="calc(100dvh - 22rem)"
+        fill
         :empty-text="search ? t('members.emptyFiltered') : t('members.empty')"
       >
         <template #cell-name="{ row }">
@@ -340,7 +340,7 @@ async function confirmDelete() {
             <div class="min-w-0">
               <RouterLink
                 :to="{ name: detailRouteName, params: { id: row.id } }"
-                class="inline-flex min-h-11 items-center truncate text-slate-800 hover:text-brand-700 hover:underline"
+                class="inline-flex min-h-11 items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
               >
                 {{ row.name }}
               </RouterLink>
@@ -363,7 +363,12 @@ async function confirmDelete() {
           <span class="tabular-nums text-slate-700">{{ format(row.totalSpend) }}</span>
         </template>
         <template #cell-debtBalance="{ row }">
-          <span class="tabular-nums text-slate-900">{{ format(row.debtBalance) }}</span>
+          <span
+            class="tabular-nums"
+            :class="money(row.debtBalance).gt(0) ? 'text-red-600' : 'text-slate-600'"
+          >
+            {{ format(row.debtBalance) }}
+          </span>
         </template>
         <template #cell-actions="{ row }">
           <div class="flex justify-center">
@@ -378,7 +383,7 @@ async function confirmDelete() {
       </BaseTable>
 
       <BasePagination
-        class="border-t border-slate-100"
+        class="shrink-0 border-t border-slate-100"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"
@@ -392,16 +397,15 @@ async function confirmDelete() {
     <BaseModal
       :open="formOpen"
       :title="t(formMode === 'edit' ? 'members.edit' : 'members.add')"
-      size="lg"
-      placement="right"
       @update:open="closeForm"
     >
-      <form class="flex min-h-full flex-col" @submit.prevent="save">
+      <form class="flex flex-col" @submit.prevent="save">
         <p class="mb-6 text-sm text-slate-500">{{ t('members.description') }}</p>
         <div class="space-y-4">
           <BaseInput
             v-model="form.name"
             :label="t('members.name')"
+            :placeholder="t('members.namePlaceholder')"
             :maxlength="150"
             :disabled="saving"
             required
@@ -409,13 +413,14 @@ async function confirmDelete() {
           <BaseInput
             v-model="form.phone"
             :label="t('members.phone')"
+            :placeholder="t('members.phonePlaceholder')"
             :hint="t('members.phoneOptionalHint')"
             :maxlength="30"
             :disabled="saving"
           />
           <p v-if="formError" role="alert" class="text-sm text-red-600">{{ t(formError) }}</p>
         </div>
-        <div class="sticky -bottom-4 -mx-5 -mb-4 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4">
+        <div class="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">
           <BaseButton
             variant="secondary"
             :disabled="saving"

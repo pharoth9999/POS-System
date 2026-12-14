@@ -65,3 +65,8 @@ export interface UpdateMemberRequest {
   name?: string
   phone?: string
 }
+
+/** backend: modules/members/dto/member-level.dto.ts (UpdateMemberLevelDto) */
+export interface UpdateMemberLevelRequest {
+  minTotalSpend: MoneyString
+}

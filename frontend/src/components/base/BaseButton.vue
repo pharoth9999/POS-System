@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ghost-danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const props = withDefaults(
@@ -22,6 +22,8 @@ const VARIANTS: Record<Variant, string> = {
     'bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400',
   danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
   ghost: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400',
+  /** A quiet red text button, e.g. "Remove" on a form line. */
+  'ghost-danger': 'text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-600',
 }
 
 // Touch-friendly sizes: md and lg meet the 44px tap target for POS screens.

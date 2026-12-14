@@ -8,6 +8,18 @@ const props = defineProps<{ level: MemberLevel | null }>()
 
 const { t, te } = useI18n()
 
+const LEVEL_TONES: Record<string, string> = {
+  Silver: 'bg-slate-100 text-slate-700',
+  Gold: 'bg-amber-50 text-amber-700',
+  Diamond: 'bg-[#B9F2FF] text-cyan-700',
+}
+
+const badgeClass = computed(() =>
+  props.level
+    ? (LEVEL_TONES[props.level.name] ?? 'bg-slate-100 text-slate-700')
+    : 'bg-gray-100 text-gray-700',
+)
+
 const label = computed(() => {
   if (!props.level) return t('members.noLevel')
   const key = `members.levels.${props.level.name}`
@@ -17,7 +29,8 @@ const label = computed(() => {
 
 <template>
   <span
-    class="inline-flex min-h-7 items-center justify-center whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-black"
+    class="inline-flex min-h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-medium"
+    :class="badgeClass"
   >
     {{ label }}
   </span>

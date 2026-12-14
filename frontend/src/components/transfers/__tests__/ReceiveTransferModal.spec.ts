@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,7 +15,13 @@ const line = (id: string, productId: string, qtySent: string) => ({
   id,
   transferId: '7',
   productId,
-  product: { id: productId, code: `P${productId}`, nameKm: `ផលិតផល ${productId}`, nameEn: null },
+  product: {
+    id: productId,
+    code: `P${productId}`,
+    nameKm: `ផលិតផល ${productId}`,
+    nameEn: null,
+    unit: { id: '1', nameKm: 'គ្រឿង', nameEn: 'Item', abbreviation: 'item' },
+  },
   qtyRequested: qtySent,
   qtySent,
   qtyReceived: null,
@@ -32,6 +39,7 @@ const transfer = {
 } as unknown as Transfer
 
 async function mountOpen() {
+  setActivePinia(createPinia())
   i18n.global.locale.value = 'en'
   const wrapper = mount(ReceiveTransferModal, {
     props: { transfer, open: false },
@@ -54,6 +62,11 @@ describe('ReceiveTransferModal', () => {
     const wrapper = await mountOpen()
     const inputs = wrapper.findAll('input')
     expect(inputs.map((input) => input.element.value)).toEqual(['30', '5'])
+    expect(wrapper.findAll('[data-testid="receive-line-name"]').map((p) => p.text())).toEqual([
+      'ផលិតផល 10 • P10',
+      'ផលិតផល 11 • P11',
+    ])
+    expect(wrapper.get('[data-testid="receive-line-sent"]').text().replace(/\s+/g, ' ')).toBe('Sent 30 item')
 
     await submit(wrapper)
     await flushPromises()

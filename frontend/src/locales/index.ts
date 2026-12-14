@@ -37,3 +37,10 @@ export const i18n = createI18n<[MessageSchema], AppLocale, false>({
   fallbackLocale: 'en',
   messages: { en, km },
 })
+
+if (import.meta.hot) {
+  import.meta.hot.accept(['./en.json', './km.json'], ([nextEn, nextKm]) => {
+    if (nextEn) i18n.global.setLocaleMessage('en', nextEn.default as MessageSchema)
+    if (nextKm) i18n.global.setLocaleMessage('km', nextKm.default as MessageSchema)
+  })
+}

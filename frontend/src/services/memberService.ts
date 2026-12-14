@@ -2,8 +2,10 @@ import type {
   CreateMemberRequest,
   Member,
   MemberDetail,
+  MemberLevel,
   MemberQuery,
   Paginated,
+  UpdateMemberLevelRequest,
   UpdateMemberRequest,
 } from '@/types'
 
@@ -29,5 +31,13 @@ export const memberService = {
   },
   async remove(id: string): Promise<void> {
     await api.delete(`/members/${id}`)
+  },
+  async listLevels(): Promise<MemberLevel[]> {
+    const { data } = await api.get<MemberLevel[]>('/member-levels')
+    return data
+  },
+  async updateLevel(id: string, body: UpdateMemberLevelRequest): Promise<MemberLevel> {
+    const { data } = await api.patch<MemberLevel>(`/member-levels/${id}`, body)
+    return data
   },
 }

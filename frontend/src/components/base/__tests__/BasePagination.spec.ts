@@ -38,6 +38,22 @@ describe('BasePagination', () => {
     )
   })
 
+  it('hides the page size and page buttons when every row fits on one page of 10', () => {
+    for (const total of [0, 4, 10]) {
+      const wrapper = mountPager({ page: 1, totalPages: 1, total, limit: 20 })
+      expect(wrapper.text()).toContain(`of ${total}`)
+      expect(wrapper.find('[data-testid="pagination-controls"]').exists()).toBe(false)
+      expect(wrapper.find('nav').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Per page')
+    }
+  })
+
+  it('shows them from 11 rows, even at a page size that fits them all', () => {
+    const wrapper = mountPager({ page: 1, totalPages: 1, total: 11, limit: 20 })
+    expect(wrapper.find('nav').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Per page')
+  })
+
   it('emits page and page-size changes', async () => {
     const wrapper = mountPager({ page: 2, totalPages: 5, total: 100, limit: 20 })
     await wrapper.get('[aria-label="Page 5"]').trigger('click')

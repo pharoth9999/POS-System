@@ -322,4 +322,137 @@ describe('Members (e2e)', () => {
     const rows = await audits(member.id);
     expect(rows.map((r) => r.action)).toEqual(['CREATE', 'DELETE']);
   });
+
+  it('lists member levels, validates tier order, audits updates, and recomputes member levels', async () => {
+    await http().get('/api/member-levels').expect(401);
+
+    const levelsRes = await http()
+      .get('/api/member-levels')
+      .set('Cookie', cashierCookie)
+      .expect(200);
+    const levels = levelsRes.body as Array<{
+      id: string;
+      name: string;
+      minTotalSpend: string;
+      sortOrder: number;
+    }>;
+    expect(levels.map((l) => l.name)).toEqual(['Silver', 'Gold', 'Diamond']);
+    const [silver, gold, diamond] = levels as [
+      (typeof levels)[number],
+      (typeof levels)[number],
+      (typeof levels)[number],
+    ];
+
+    await http()
+      .patch(`/api/member-levels/${silver.id}`)
+      .set('Cookie', cashierCookie)
+      .send({ minTotalSpend: '5000.00' })
+      .expect(403);
+
+    await http()
+      .patch(`/api/member-levels/${silver.id}`)
+      .set('Cookie', adminCookie)
+      .send({ minTotalSpend: 5000 })
+      .expect(400);
+
+    await http()
+      .patch('/api/member-levels/999999999')
+      .set('Cookie', adminCookie)
+      .send({ minTotalSpend: '5000.00' })
+      .expect(404);
+
+    await http()
+      .patch(`/api/member-levels/${silver.id}`)
+      .set('Cookie', adminCookie)
+      .send({ minTotalSpend: gold.minTotalSpend })
+      .expect(400);
+
+    await http()
+      .patch(`/api/member-levels/${gold.id}`)
+      .set('Cookie', adminCookie)
+      .send({ minTotalSpend: diamond.minTotalSpend })
+      .expect(400);
+
+    const member = (
+      await create({
+        name: `Threshold Member ${run}`,
+        phone: `019${suffix}09`,
+      }).expect(201)
+    ).body as MemberBody;
+
+    const initialSpend = toMoneyString(
+      money(silver.minTotalSpend).plus('5000.00'),
+    );
+    const afterSale = await db.transaction((manager) =>
+      membersService.recordSale(manager, member.id, initialSpend),
+    );
+    expect(afterSale.level?.name).toBe('Silver');
+
+    const loweredGold = toMoneyString(
+      money(silver.minTotalSpend).plus('1000.00'),
+    );
+    const raisedGold = toMoneyString(money(initialSpend).plus('5000.00'));
+    const raisedSilver = toMoneyString(money(initialSpend).plus('1000.00'));
+
+    try {
+      const goldRes = await http()
+        .patch(`/api/member-levels/${gold.id}`)
+        .set('Cookie', adminCookie)
+        .send({ minTotalSpend: loweredGold })
+        .expect(200);
+      expect((goldRes.body as { minTotalSpend: string }).minTotalSpend).toBe(
+        loweredGold,
+      );
+
+      const promoted = (
+        await http()
+          .get(`/api/members/${member.id}`)
+          .set('Cookie', adminCookie)
+          .expect(200)
+      ).body as MemberBody;
+      expect(promoted.level?.name).toBe('Gold');
+
+      await http()
+        .patch(`/api/member-levels/${gold.id}`)
+        .set('Cookie', adminCookie)
+        .send({ minTotalSpend: raisedGold })
+        .expect(200);
+
+      await http()
+        .patch(`/api/member-levels/${silver.id}`)
+        .set('Cookie', adminCookie)
+        .send({ minTotalSpend: raisedSilver })
+        .expect(200);
+
+      const demoted = (
+        await http()
+          .get(`/api/members/${member.id}`)
+          .set('Cookie', adminCookie)
+          .expect(200)
+      ).body as MemberBody;
+      expect(demoted.levelId).toBeNull();
+      expect(demoted.level).toBeNull();
+
+      const levelAudits = (await db.query(
+        `SELECT action, before, after FROM audit_log
+         WHERE entity = 'member_level' AND entity_id = $1 ORDER BY id`,
+        [silver.id],
+      )) as Array<{
+        action: string;
+        before: { minTotalSpend: string };
+        after: { minTotalSpend: string };
+      }>;
+      expect(levelAudits.length).toBeGreaterThanOrEqual(1);
+      expect(levelAudits.at(-1)?.after.minTotalSpend).toBe(raisedSilver);
+    } finally {
+      await http()
+        .patch(`/api/member-levels/${silver.id}`)
+        .set('Cookie', adminCookie)
+        .send({ minTotalSpend: silver.minTotalSpend });
+      await http()
+        .patch(`/api/member-levels/${gold.id}`)
+        .set('Cookie', adminCookie)
+        .send({ minTotalSpend: gold.minTotalSpend });
+    }
+  });
 });

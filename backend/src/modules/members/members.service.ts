@@ -9,6 +9,7 @@ import {
   Brackets,
   type DataSource,
   type EntityManager,
+  In,
   QueryFailedError,
 } from 'typeorm';
 import {
@@ -19,6 +20,7 @@ import { money, toMoneyString } from '../../common/money/money.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DebtPayment } from '../debts/entities/debt-payment.entity.js';
 import { Sale } from '../sales/entities/sale.entity.js';
+import type { UpdateMemberLevelDto } from './dto/member-level.dto.js';
 import type { CreateMemberDto, UpdateMemberDto } from './dto/member.dto.js';
 import { MemberLevel } from './entities/member-level.entity.js';
 import {
@@ -58,12 +60,119 @@ export function resolveMemberLevel(
   return matched;
 }
 
+/**
+ * Validates that `levels` (ordered by `sortOrder` ascending) have strictly
+ * increasing `minTotalSpend` thresholds (e.g. Silver < Gold < Diamond).
+ * Returns an error message when violated, or `null` when valid.
+ */
+export function validateMemberLevelOrder(
+  levels: ReadonlyArray<Pick<MemberLevel, 'name' | 'minTotalSpend'>>,
+): string | null {
+  for (let i = 1; i < levels.length; i++) {
+    const prev = levels[i - 1]!;
+    const curr = levels[i]!;
+    if (!money(curr.minTotalSpend).gt(prev.minTotalSpend)) {
+      return `${curr.name} threshold must be greater than ${prev.name} (${prev.minTotalSpend})`;
+    }
+  }
+  return null;
+}
+
+const MEMBER_RECOMPUTE_BATCH = 1000;
+
 @Injectable()
 export class MembersService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}
+
+  /** Lists all member levels ordered by `sortOrder`. */
+  listLevels(): Promise<MemberLevel[]> {
+    return this.dataSource.manager.find(MemberLevel, {
+      order: { sortOrder: 'ASC', id: 'ASC' },
+    });
+  }
+
+  /**
+   * Updates one level's `minTotalSpend` inside a transaction, enforces ascending
+   * tier order (Silver < Gold < Diamond), records an audit row, and recomputes
+   * `levelId` for every row in `members` using `resolveMemberLevel()`.
+   */
+  updateLevel(
+    id: string,
+    dto: UpdateMemberLevelDto,
+    actorId: string,
+  ): Promise<MemberLevel> {
+    return this.dataSource.transaction(async (manager) => {
+      const levels = await manager.find(MemberLevel, {
+        order: { sortOrder: 'ASC', id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const current = levels.find((level) => level.id === id);
+      if (!current) {
+        throw new NotFoundException(`Member level ${id} not found`);
+      }
+
+      const nextMinTotalSpend = toMoneyString(dto.minTotalSpend);
+      if (nextMinTotalSpend === current.minTotalSpend) {
+        return current;
+      }
+
+      const nextLevels = levels.map((level) =>
+        level.id === id
+          ? Object.assign(new MemberLevel(), level, {
+              minTotalSpend: nextMinTotalSpend,
+            })
+          : level,
+      );
+      const orderError = validateMemberLevelOrder(nextLevels);
+      if (orderError) {
+        throw new BadRequestException(orderError);
+      }
+
+      await manager.update(
+        MemberLevel,
+        { id },
+        { minTotalSpend: nextMinTotalSpend },
+      );
+      await this.audit.record(manager, {
+        userId: actorId,
+        action: 'UPDATE',
+        entity: 'member_level',
+        entityId: id,
+        before: { minTotalSpend: current.minTotalSpend },
+        after: { minTotalSpend: nextMinTotalSpend },
+      });
+
+      const members = await manager.find(Member, {
+        select: { id: true, totalSpend: true, levelId: true },
+        withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
+      });
+      const updatesByLevel = new Map<string | null, string[]>();
+      for (const member of members) {
+        const nextLevelId =
+          resolveMemberLevel(member.totalSpend, nextLevels)?.id ?? null;
+        if (member.levelId === nextLevelId) continue;
+        const ids = updatesByLevel.get(nextLevelId);
+        if (ids) ids.push(member.id);
+        else updatesByLevel.set(nextLevelId, [member.id]);
+      }
+
+      for (const [levelId, ids] of updatesByLevel) {
+        for (let i = 0; i < ids.length; i += MEMBER_RECOMPUTE_BATCH) {
+          await manager.update(
+            Member,
+            { id: In(ids.slice(i, i + MEMBER_RECOMPUTE_BATCH)) },
+            { levelId },
+          );
+        }
+      }
+
+      return nextLevels.find((level) => level.id === id)!;
+    });
+  }
 
   /**
    * One page of members with their level. `search` matches name, phone, or code

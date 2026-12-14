@@ -91,6 +91,16 @@ describe('CatalogManagement', () => {
     vi.useRealTimers()
   })
 
+  it('fills the screen like the products table: the card stretches and only the rows scroll', async () => {
+    await open('units')
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
+    )
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+  })
+
   it('searches categories and creates them through the form', async () => {
     vi.useFakeTimers()
     await open('categories')
@@ -110,20 +120,41 @@ describe('CatalogManagement', () => {
     expect(toast.toasts.value.at(-1)?.type).toBe('success')
   })
 
+  it('has no Abbreviation column or field, and adds a unit with names only', async () => {
+    await open('units')
+    const headers = wrapper.findAll('thead th').map((th) => th.text())
+    expect(headers).not.toContain('Abbreviation')
+    expect(headers).toContain('English name')
+
+    await rowAction('Edit')
+    expect(wrapper.find('input[maxlength="16"]').exists()).toBe(false)
+    expect(wrapper.get('form').text()).not.toContain('Abbreviation')
+    await button('Cancel', 'form').trigger('click')
+
+    await button('Add unit').trigger('click')
+    const inputs = wrapper.get('form').findAll('input')
+    expect(inputs).toHaveLength(2)
+    vi.mocked(unitService.create).mockResolvedValue({ ...unit, id: '9', nameKm: 'ដប', nameEn: 'Bottle' })
+    await inputs[0]!.setValue('ដប')
+    await inputs[1]!.setValue('Bottle')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(unitService.create).toHaveBeenCalledWith({ nameKm: 'ដប', nameEn: 'Bottle' })
+  })
+
   it('edits a legacy unit and requires confirmation for each status change', async () => {
     await open('units')
     expect(wrapper.text()).toContain('Inactive')
     await rowAction('Edit')
-    await wrapper.get('input[maxlength="16"]').setValue('box')
-    const updated = { ...unit, abbreviation: 'box' }
+    await wrapper.get('form').findAll('input')[1]!.setValue('Box')
+    const updated = { ...unit, nameEn: 'Box' }
     vi.mocked(unitService.update).mockResolvedValue(updated)
     vi.mocked(unitService.list).mockResolvedValue(page(updated))
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(unitService.update).toHaveBeenCalledWith('2', {
       nameKm: unit.nameKm,
-      nameEn: unit.nameEn,
-      abbreviation: 'box',
+      nameEn: 'Box',
     })
 
     await rowAction('Activate')
@@ -265,9 +296,8 @@ describe('CatalogManagement', () => {
   it('scrolls the rows inside the card, keeping the header, toolbar and pager in view', async () => {
     await open('categories')
     const scroller = wrapper.get('table').element.parentElement!
-    // At least 18rem, otherwise the screen height minus the page chrome (the browser may drop
-    // the inner calc() when it normalises the value).
-    expect(scroller.style.maxHeight).toMatch(/^max\(18rem, (calc\()?100dvh - 21rem\)?\)$/)
+    // The card fills the page (h-page) and the rows take the rest of it.
+    expect(scroller.className).toContain('flex-1')
     expect(scroller.className).toContain('overflow-auto')
     expect(wrapper.get('thead').classes()).toContain('sticky')
   })

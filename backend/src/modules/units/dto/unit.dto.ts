@@ -13,9 +13,11 @@ export class CreateUnitDto {
   @CatalogText(50)
   nameEn?: string;
 
-  @ApiProperty({ maxLength: 16 })
+  /** Optional since 2026-12-11: the admin screens no longer ask for it; quantities fall back to the unit name. */
+  @ApiPropertyOptional({ maxLength: 16 })
+  @Optional()
   @CatalogText(16)
-  abbreviation: string;
+  abbreviation?: string;
 }
 
 export class UpdateUnitDto {

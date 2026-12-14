@@ -78,6 +78,16 @@ describe('MembersView', () => {
     vi.clearAllMocks()
   })
 
+  it('fills the screen like the products table: the card stretches and only the rows scroll', async () => {
+    await mountView(Role.ADMIN)
+    expect(wrapper.get('section').classes()).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'h-page']),
+    )
+    const scroller = wrapper.get('table').element.parentElement!
+    expect(scroller.className).toContain('flex-1')
+    expect(scroller.className).toContain('overflow-auto')
+  })
+
   it('loads and displays members, level badge, and allows a cashier to add a member', async () => {
     await mountView(Role.CASHIER, '/pos/members')
 

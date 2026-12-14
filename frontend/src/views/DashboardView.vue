@@ -320,7 +320,7 @@ onMounted(load)
         <section class="dashboard-panel min-w-0">
           <header class="dashboard-panel-header">
             <h2 class="dashboard-section-title">{{ t('dashboard.debtTitle') }}</h2>
-            <RouterLink :to="{ name: 'debts' }" class="dashboard-link"
+            <RouterLink :to="{ name: 'members' }" class="dashboard-link"
               >{{ t('dashboard.viewAllDebts') }} →</RouterLink
             >
           </header>

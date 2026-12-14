@@ -1,0 +1,34 @@
+# POS payment
+**Date:** 2026-12-11 · **Author:** POS team (with Claude)
+
+## What it does
+At Pay (F2) the cashier picks how the buyer pays (Cash or KHQR; Bank was dropped from the POS on 2026-12-11, the API still accepts it), then the currency (Dollar or Riel), and types what was received.
+Cash over the total shows the change in both currencies. When less than the total is received, the rest (total − received) can go on the
+member's debt by itself, with a line saying how much (no checkbox); that needs a chosen member, otherwise Complete sale stays off.
+The amount must be typed: 0 puts the whole sale on the member's debt.
+
+
+## Cart quantities
+A cart line can never go above what Shop C has available. The card is disabled once the cart holds all of it, `+` is disabled at the
+limit, and a typed quantity above it is lowered to the limit with "Only {count} in stock." Text that isn't a quantity keeps the old
+value. When the page loads (the cart outlives the page in Pinia), any line now above the stock is lowered with one message.
+The rule is `capQuantity()` in `utils/quantity.ts`; the backend still rejects a sale over the stock (409) as the last guard.
+
+## How it works
+- `components/pos/PaymentModal.vue` is the dialog; `PosView.vue` opens it and checks out with the tender it emits (`submit(payments)`).
+- The numbers come from `utils/paymentMath.ts` `tenderSummary()`: the total in the chosen currency (USD, or whole riel at the current rate),
+  change, `remainingUsd` (what goes on debt), whether the amount is valid (USD: at most 2 decimals; KHR: whole riel), and the tender to send.
+- One tender per sale: `{ method, currency, amount }`, or none when nothing was paid. The backend (`POST /sales`) recomputes everything and
+  puts any shortfall on the member's debt (`creditAmount`); a walk-in buyer can't owe (400).
+- KHQR starts at the exact total and can't go over it (no change for a transfer). "Exact" fills the total for cash too.
+- Changing the currency clears the amount. An empty amount blocks the sale, so an untouched dialog never puts a sale on debt by accident.
+
+## Limits
+- One method and currency per sale (no split cash + KHQR). The backend accepts several tenders if that's needed later.
+- The riel total is rounded to whole riel. The backend's `khr_rounding_step` setting isn't sent to the screen; it defaults to 1 riel, which
+  matches. If a bigger step is set, the screen's riel total could be a little off and the backend may report a tiny shortfall.
+
+## How to test
+`npm test`: `components/pos/__tests__/PaymentModal.spec.ts` (cash change, KHQR in riel at the exact total, no over-payment by KHQR/bank,
+debt needs a member, total − received on debt, all on debt) and `utils/__tests__/paymentMath.spec.ts`. By hand: sell to a member, pay $100
+of $163 in cash (the dialog says $63 goes on debt), complete it, and check the member's debt went up by $63.

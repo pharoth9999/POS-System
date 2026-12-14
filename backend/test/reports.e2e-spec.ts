@@ -71,15 +71,16 @@ describe('Reports (e2e)', () => {
       [`REP-${run}`],
     );
     productId = product!.id;
-    await admin
-      .post('/api/stock/in')
-      .send({
-        locationId: shopId,
-        type: 'ADJUSTMENT',
-        reason: 'report fixture',
-        lines: [{ productId, quantity: '10', unitCost: '2.00' }],
-      })
-      .expect(201);
+    // Shop C is replenished by transfers in production. Set up only this
+    // isolated report fixture, keeping its opening ledger and balance aligned.
+    await db.query(
+      `WITH movement AS (
+         INSERT INTO stock_movements(product_id, location_id, qty_change, type, note)
+         VALUES ($1, $2, '10', 'ADJUSTMENT', 'Report test fixture')
+       )
+       INSERT INTO stock_levels(location_id, product_id, quantity) VALUES ($2, $1, '10')`,
+      [productId, shopId],
+    );
   });
 
   afterAll(async () => {

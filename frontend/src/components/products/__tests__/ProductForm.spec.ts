@@ -64,8 +64,11 @@ describe('ProductForm', () => {
     await wrapper.get('input[name="nameEn"]').setValue(' Rice ')
     await choose(wrapper, 'categoryId', 'c1')
     await choose(wrapper, 'unitId', 'u1')
-    await wrapper.get('input[name="buyPrice"]').setValue('1.00')
-    await wrapper.get('input[name="sellPrice"]').setValue('1.50')
+    await wrapper.get('input[name="buyPrice"]').setValue('1250.00')
+    await wrapper.get('input[name="sellPrice"]').setValue('1500.50')
+    // Prices show thousands commas while typing, but are sent without them.
+    expect(wrapper.get<HTMLInputElement>('input[name="buyPrice"]').element.value).toBe('1,250.00')
+    expect(wrapper.get<HTMLInputElement>('input[name="sellPrice"]').element.value).toBe('1,500.50')
     await wrapper.get('form').trigger('submit')
 
     expect(save).toHaveBeenCalledWith({
@@ -74,8 +77,8 @@ describe('ProductForm', () => {
       nameEn: 'Rice',
       categoryId: 'c1',
       unitId: 'u1',
-      buyPrice: '1.00',
-      sellPrice: '1.50',
+      buyPrice: '1250.00',
+      sellPrice: '1500.50',
     }, undefined)
   })
 

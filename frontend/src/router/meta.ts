@@ -13,7 +13,7 @@ declare module 'vue-router' {
     roles?: Array<'ADMIN' | 'CASHIER'>
     /** CashierLayout: the page scrolls and gets padding (the POS manages its own scrolling). */
     padded?: boolean
-    /** AdminLayout: the sidebar item this page belongs to, when its route name differs. */
+    /** The sidebar item this page belongs to, when its route name differs (both layouts). */
     nav?: string
   }
 }

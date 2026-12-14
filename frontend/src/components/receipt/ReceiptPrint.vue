@@ -41,6 +41,10 @@ const { intlLocale } = storeToRefs(useSettingsStore())
         <dt>{{ t('receipt.member') }}</dt>
         <dd class="text-right">{{ receipt.memberName }}</dd>
       </template>
+      <template v-else>
+        <dt>{{ t('receipt.customer') }}</dt>
+        <dd class="text-right">{{ t('receipt.general') }}</dd>
+      </template>
     </dl>
 
     <table class="mt-[1em] w-full border-y border-dashed border-black">

@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+/**
+ * The white top bar shared by AdminLayout and CashierLayout: the ☰ button that opens the
+ * mobile sidebar (`v-model:menu-open`), the "Role / Page" breadcrumb, and a default slot
+ * for the right side (language switcher, user menu).
+ */
+const props = defineProps<{ role: string; page: string }>()
+const menuOpen = defineModel<boolean>('menuOpen', { default: false })
+const { t } = useI18n()
+</script>
+
+<template>
+  <header
+    class="sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur"
+  >
+    <button
+      type="button"
+      class="grid size-11 place-items-center rounded-lg text-2xl hover:bg-slate-100 lg:hidden"
+      :aria-label="t('nav.menu')"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+    >
+      ☰
+    </button>
+    <div
+      class="flex min-w-0 flex-1 items-center gap-2 truncate text-sm text-slate-500"
+      :aria-label="`${props.role} / ${props.page}`"
+    >
+      <span
+        class="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700"
+      >
+        {{ props.role }}
+      </span>
+      <span aria-hidden="true">/</span>
+      <span class="truncate font-bold text-slate-800">{{ props.page }}</span>
+    </div>
+    <slot />
+  </header>
+</template>

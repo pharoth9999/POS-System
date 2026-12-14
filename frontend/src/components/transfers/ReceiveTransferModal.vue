@@ -8,6 +8,7 @@ import BaseModal from '@/components/base/BaseModal.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import { toApiError } from '@/services/api'
 import { transferService } from '@/services/transferService'
+import { useSettingsStore } from '@/stores/settingsStore'
 import {
   NOTE_REQUIRED_REASONS,
   ShortageReason,
@@ -15,7 +16,7 @@ import {
   type Transfer,
   type TransferLine,
 } from '@/types'
-import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan } from '@/utils/quantity'
+import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan, unitLabel } from '@/utils/quantity'
 
 /**
  * The receiver confirms what arrived in good condition. Less than sent is a shortage:
@@ -33,6 +34,7 @@ interface Row {
 }
 
 const { t } = useI18n()
+const settings = useSettingsStore()
 const rows = ref<Row[]>([])
 const saving = ref(false)
 const formError = ref('')
@@ -131,10 +133,12 @@ async function submit() {
         >
           <div class="flex flex-wrap items-start gap-3">
             <div class="min-w-40 flex-1">
-              <p class="font-medium text-slate-800">{{ row.line.product.nameKm }}</p>
-              <p class="text-xs text-slate-500">
-                {{ row.line.product.code }} · {{ t('transfers.columns.sent') }}
-                {{ formatQuantity(row.line.qtySent) }}
+              <p class="text-slate-800 font-semibold" data-testid="receive-line-name">
+                <span class="font-medium">{{ row.line.product.nameKm }}</span> • {{ row.line.product.code }}
+              </p>
+              <p class="text-sm text-slate-500" data-testid="receive-line-sent">
+                {{ t('transfers.columns.sent') }} {{ formatQuantity(row.line.qtySent) }}
+                {{ unitLabel(row.line.product.unit, settings.locale) }}
               </p>
             </div>
             <div class="w-40">
