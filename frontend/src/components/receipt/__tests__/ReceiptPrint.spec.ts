@@ -16,12 +16,21 @@ const RECEIPT: Receipt = {
   discountPercent: '0',
   discountAmount: '0.00',
   total: '15.00',
+  totalKhr: '61500',
+  payments: [{ direction: 'IN', currency: 'USD', amount: '15.00' }],
+  creditAmount: '0.00',
   isCredit: false,
 }
 
 function render(receipt: Receipt, locale: 'en' | 'km' = 'en') {
   i18n.global.locale.value = locale
-  return mount(ReceiptPrint, { props: { receipt, format: '80mm' }, global: { plugins: [i18n] } })
+  return mount(ReceiptPrint, {
+    props: { receipt },
+    global: {
+      plugins: [i18n],
+      stubs: { teleport: { template: '<div><slot /></div>' } },
+    },
+  })
 }
 
 describe('ReceiptPrint', () => {
@@ -36,5 +45,30 @@ describe('ReceiptPrint', () => {
     const text = render({ ...RECEIPT, memberName: 'Sok Dara' }).get('dl').text()
     expect(text).toContain('MemberSok Dara')
     expect(text).not.toContain('General')
+  })
+
+  it('prints the thermal item columns and both currency totals', () => {
+    const wrapper = render(RECEIPT)
+
+    expect(wrapper.findAll('thead th').map(cell => cell.text())).toEqual(['#', 'Item', 'Qty', 'Amount'])
+    expect(wrapper.text()).toContain('$15.00')
+    expect(wrapper.text()).toContain('៛61,500')
+    expect(wrapper.text()).toContain('Paid')
+    expect(wrapper.find('.receipt-title').exists()).toBe(true)
+  })
+
+  it('prints change and outstanding credit from the sale', () => {
+    const wrapper = render({
+      ...RECEIPT,
+      payments: [
+        { direction: 'IN', currency: 'USD', amount: '20.00' },
+        { direction: 'CHANGE', currency: 'USD', amount: '5.00' },
+      ],
+      creditAmount: '3.00',
+      isCredit: true,
+    })
+
+    expect(wrapper.text()).toContain('Change$5.00')
+    expect(wrapper.text()).toContain('Credit sale (unpaid)$3.00')
   })
 })

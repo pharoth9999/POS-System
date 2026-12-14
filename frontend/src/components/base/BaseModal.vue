@@ -114,7 +114,7 @@ onBeforeUnmount(() => {
           </div>
           <footer
             v-if="$slots.footer"
-            class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"
+            class="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-3 py-3 sm:px-5"
           >
             <slot name="footer" :close="close" />
           </footer>
