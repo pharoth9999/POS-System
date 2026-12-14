@@ -18,6 +18,29 @@ describe('Reports (e2e)', () => {
   const run = Date.now();
   const reportDate = '2001-03-04';
 
+  let fixtureNumber = 0;
+
+  async function createProductFixture(cost: string) {
+    const [product] = await db.query<{ id: string }[]>(
+      `INSERT INTO products(code, name_km, category_id, unit_id, buy_price, sell_price)
+       VALUES ($1, $1, (SELECT min(id) FROM categories), (SELECT min(id) FROM units), $2, '5.00')
+       RETURNING id`,
+      [`REP-${run}-${++fixtureNumber}`, cost],
+    );
+    const id = product!.id;
+    // Shop C is replenished by transfers in production. Set up only this
+    // isolated report fixture, keeping its opening ledger and balance aligned.
+    await db.query(
+      `WITH movement AS (
+         INSERT INTO stock_movements(product_id, location_id, qty_change, type, note)
+         VALUES ($1, $2, '10', 'ADJUSTMENT', 'Report test fixture')
+       )
+       INSERT INTO stock_levels(location_id, product_id, quantity) VALUES ($2, $1, '10')`,
+      [id, shopId],
+    );
+    return id;
+  }
+
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [AppModule],
@@ -64,23 +87,18 @@ describe('Reports (e2e)', () => {
         .send({ name: `Report member ${run}` })
         .expect(201)
     ).body.id as string;
-    const [product] = await db.query<{ id: string }[]>(
-      `INSERT INTO products(code, name_km, category_id, unit_id, buy_price, sell_price)
-       VALUES ($1, $1, (SELECT min(id) FROM categories), (SELECT min(id) FROM units), '2.00', '5.00')
-       RETURNING id`,
-      [`REP-${run}`],
-    );
-    productId = product!.id;
-    // Shop C is replenished by transfers in production. Set up only this
-    // isolated report fixture, keeping its opening ledger and balance aligned.
+    // The roster includes members with no purchases in the selected period.
+    // Exercise that case regardless of the order of the other E2E suites.
+    const existing = await cashier
+      .post('/api/members')
+      .send({ name: `Existing report member ${run}` })
+      .expect(201);
     await db.query(
-      `WITH movement AS (
-         INSERT INTO stock_movements(product_id, location_id, qty_change, type, note)
-         VALUES ($1, $2, '10', 'ADJUSTMENT', 'Report test fixture')
-       )
-       INSERT INTO stock_levels(location_id, product_id, quantity) VALUES ($2, $1, '10')`,
-      [productId, shopId],
+      `UPDATE members SET level_id = (SELECT id FROM member_levels WHERE name = 'Silver')
+       WHERE id = $1`,
+      [existing.body.id],
     );
+    productId = await createProductFixture('2.00');
   });
 
   afterAll(async () => {
@@ -88,6 +106,15 @@ describe('Reports (e2e)', () => {
   });
 
   it('reports known revenue, credit, historical cost and void reversal', async () => {
+    const baseline = await admin
+      .get('/api/reports/members')
+      .query({ from: reportDate, to: reportDate })
+      .expect(200);
+    const silverBefore = baseline.body.byLevel.find(
+      (row: { level: string | null }) => row.level === 'Silver',
+    );
+    expect(silverBefore.memberCount).toBeGreaterThanOrEqual(1);
+    expect(silverBefore.spendUsd).toBe('0.00');
     const sale = await cashier
       .post('/api/sales')
       .send({
@@ -258,7 +285,10 @@ describe('Reports (e2e)', () => {
       members.body.byLevel.find(
         (row: { level: string | null }) => row.level === 'Silver',
       ),
-    ).toMatchObject({ memberCount: 1, spendUsd: '10.00' });
+    ).toMatchObject({
+      memberCount: silverBefore.memberCount + 1,
+      spendUsd: '10.00',
+    });
     const monthly = await admin
       .get('/api/reports/sales')
       .query({ ...filter, groupBy: 'month' })
@@ -335,26 +365,28 @@ describe('Reports (e2e)', () => {
   });
 
   it('uses Cambodia midnight, preserves negative historical profit and excludes inactive stock alerts', async () => {
+    // Own cost snapshot and dates: no dependency on the previous test's voids.
+    const boundaryProductId = await createProductFixture('99.00');
     const sale = await cashier
       .post('/api/sales')
       .send({
         locationId: shopId,
-        lines: [{ productId, quantity: '1' }],
+        lines: [{ productId: boundaryProductId, quantity: '1' }],
         payments: [{ method: 'KHQR', currency: 'USD', amount: '5.00' }],
       })
       .expect(201);
     await db.query(
-      "UPDATE sales SET created_at = '2001-03-04T17:00:00Z'::timestamptz WHERE id = $1",
+      "UPDATE sales SET created_at = '2001-04-04T17:00:00Z'::timestamptz WHERE id = $1",
       [sale.body.id],
     );
     const before = await admin
       .get('/api/reports/dashboard')
-      .query({ date: reportDate })
+      .query({ date: '2001-04-04' })
       .expect(200);
     expect(before.body.salesCount).toBe(0);
     const after = await admin
       .get('/api/reports/dashboard')
-      .query({ date: '2001-03-05' })
+      .query({ date: '2001-04-05' })
       .expect(200);
     expect(after.body).toMatchObject({
       salesCount: 1,
@@ -367,15 +399,15 @@ describe('Reports (e2e)', () => {
       profitUsd: '-94.00',
     });
     await db.query('UPDATE products SET is_active = false WHERE id = $1', [
-      productId,
+      boundaryProductId,
     ]);
     const inactive = await admin
       .get('/api/reports/dashboard')
-      .query({ date: '2001-03-05' })
+      .query({ date: '2001-04-05' })
       .expect(200);
     expect(
       inactive.body.lowStock.some(
-        (row: { productId: string }) => row.productId === productId,
+        (row: { productId: string }) => row.productId === boundaryProductId,
       ),
     ).toBe(false);
     await admin
