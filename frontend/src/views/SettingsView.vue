@@ -71,10 +71,10 @@ async function saveThreshold() {
         <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.lowStockTitle') }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ t('settings.lowStockDescription') }}</p>
       </div>
-      <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveThreshold">
+      <form class="grid grid-cols-1 items-start gap-3 sm:grid-cols-[14rem_auto] sm:gap-y-0" @submit.prevent="saveThreshold">
         <BaseInput
           v-model="threshold"
-          class="w-56"
+          class="w-full"
           type="text"
           inputmode="decimal"
           :label="t('settings.lowStockThreshold')"
@@ -84,6 +84,7 @@ async function saveThreshold() {
         />
         <BaseButton
           type="submit"
+          class="w-fit justify-self-start sm:mt-6"
           :disabled="!validThreshold || loadingThreshold"
           :loading="savingThreshold"
         >

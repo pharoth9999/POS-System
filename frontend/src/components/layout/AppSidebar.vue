@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-import BaseIcon from '@/components/base/BaseIcon.vue'
-
 /**
  * The dark left sidebar shared by AdminLayout and CashierLayout.
  * - `v-model:open`: the mobile drawer (below lg), opened by AppHeader's ☰ button.
@@ -56,11 +54,20 @@ withDefaults(defineProps<{ tone?: 'dark' | 'light' }>(), { tone: 'dark' })
         data-testid="sidebar-toggle"
         @click="collapsed = !collapsed"
       >
-        <BaseIcon
-          name="chevron-left"
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
           class="size-5 transition-transform"
           :class="collapsed && 'rotate-180'"
-        />
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18M16 15l-3-3 3-3" />
+        </svg>
       </button>
     </div>
     <nav
