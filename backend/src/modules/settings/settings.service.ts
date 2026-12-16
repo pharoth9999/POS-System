@@ -45,7 +45,7 @@ export class SettingsService {
     );
   }
 
-  /** The rate in force now, with where it came from (NBC or typed by an admin). */
+  /** The rate in force now, with its original source. */
   async currentRate() {
     const rate = await this.getCurrentRate(this.db.manager);
     return {

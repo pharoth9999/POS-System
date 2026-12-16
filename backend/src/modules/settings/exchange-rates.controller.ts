@@ -1,8 +1,8 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
-  HttpCode,
   Post,
   Query,
   Req,
@@ -22,9 +22,7 @@ import {
   CreateExchangeRateDto,
   CurrentRateDto,
   ExchangeRateResponseDto,
-  NbcSyncResponseDto,
 } from './dto/exchange-rate.dto.js';
-import { NbcRateService } from './nbc-rate.service.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('exchange-rates')
@@ -32,10 +30,7 @@ import { SettingsService } from './settings.service.js';
 @Roles(Role.ADMIN)
 @Controller('exchange-rates')
 export class ExchangeRatesController {
-  constructor(
-    private readonly settings: SettingsService,
-    private readonly nbc: NbcRateService,
-  ) {}
+  constructor(private readonly settings: SettingsService) {}
 
   @Get('current')
   @Roles(Role.ADMIN, Role.CASHIER)
@@ -54,37 +49,20 @@ export class ExchangeRatesController {
     return this.settings.listRates(query);
   }
 
-  /**
-   * Fetches the National Bank of Cambodia's rate now and uses it exactly (the same as the
-   * twice-daily update). A new rate row only when it changed.
-   */
-  @Post('sync-nbc')
-  @HttpCode(200)
-  @ApiOkResponse({ type: NbcSyncResponseDto })
-  @ApiErrorResponses({
-    502: 'The NBC rate could not be fetched or made no sense; the current rate stays',
-  })
-  async syncNbc(
-    @Req() req: Request & { user: AuthUser },
-  ): Promise<NbcSyncResponseDto> {
-    const result = await this.nbc.sync(req.user.id);
-    return {
-      status: result.status,
-      nbcDate: result.nbc.date,
-      current: await this.settings.currentRate(),
-    };
-  }
-
   @Post()
+  @Roles(Role.ADMIN, Role.CASHIER)
   @ApiCreatedResponse({ type: ExchangeRateResponseDto })
   @ApiErrorResponses({
     400: 'Invalid rate or effective date',
+    403: 'Only admins can specify an effective date',
     409: 'Duplicate effective date',
   })
   create(
     @Body() dto: CreateExchangeRateDto,
     @Req() req: Request & { user: AuthUser },
   ) {
+    if (req.user.role === Role.CASHIER && dto.effectiveFrom !== undefined)
+      throw new ForbiddenException('Only admins can specify an effective date');
     return this.settings.appendRate(dto, req.user.id);
   }
 }

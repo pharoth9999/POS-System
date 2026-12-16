@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { AxiosError, AxiosHeaders } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,7 +10,6 @@ import { exchangeRateService } from '@/services/exchangeRateService'
 vi.mock('@/services/exchangeRateService', () => ({
   exchangeRateService: {
     current: vi.fn<typeof exchangeRateService.current>(),
-    syncNbc: vi.fn<typeof exchangeRateService.syncNbc>(),
     set: vi.fn<typeof exchangeRateService.set>(),
   },
 }))
@@ -33,13 +31,12 @@ describe('ExchangeRateCard', () => {
     vi.mocked(exchangeRateService.current).mockResolvedValue(MANUAL)
   })
 
-  it('shows the rate in use and where it came from', async () => {
+  it('shows the rate in use', async () => {
     const wrapper = await mountCard()
     expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,100 ៛')
-    expect(wrapper.get('[data-testid="exchange-rate-source"]').text()).toBe('Set by hand')
   })
 
-  it('sets the rate by hand: checks the range, saves it and shows "Set by hand"', async () => {
+  it('validates and saves a manually entered rate', async () => {
     vi.mocked(exchangeRateService.current).mockResolvedValue(NBC)
     vi.mocked(exchangeRateService.set).mockResolvedValue({
       rate: '4071.0000',
@@ -61,36 +58,16 @@ describe('ExchangeRateCard', () => {
     await flushPromises()
     expect(exchangeRateService.set).toHaveBeenCalledWith('4071')
     expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,071 ៛')
-    expect(wrapper.get('[data-testid="exchange-rate-source"]').text()).toBe('Set by hand')
     expect(useToast().toasts.value.at(-1)?.message).toBe('Rate set to 4,071 ៛.')
     expect((input.element as HTMLInputElement).value).toBe('')
   })
 
-  it('updates from NBC now and shows the exact NBC rate', async () => {
-    vi.mocked(exchangeRateService.syncNbc).mockResolvedValue({ status: 'saved', nbcDate: '2026-12-11', current: NBC })
+  it('keeps manual entry available if the current rate fails to load', async () => {
+    vi.mocked(exchangeRateService.current).mockRejectedValueOnce(new Error('No rate'))
     const wrapper = await mountCard()
-    await wrapper.get('[data-testid="exchange-rate-sync"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,073 ៛')
-    expect(wrapper.get('[data-testid="exchange-rate-source"]').text()).toBe('National Bank of Cambodia')
-    expect(useToast().toasts.value.at(-1)?.message).toBe('Rate updated to 4,073 ៛ (NBC 2026-12-11).')
-  })
 
-  it('keeps the current rate and says so when NBC is down (502)', async () => {
-    const config = { headers: new AxiosHeaders() }
-    vi.mocked(exchangeRateService.syncNbc).mockRejectedValue(
-      new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE', config, null, {
-        status: 502,
-        statusText: 'Bad Gateway',
-        data: {},
-        headers: {},
-        config,
-      }),
-    )
-    const wrapper = await mountCard()
-    await wrapper.get('[data-testid="exchange-rate-sync"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="exchange-rate-value"]').text()).toBe('1 $ = 4,100 ៛')
-    expect(useToast().toasts.value.at(-1)?.message).toContain("Couldn't reach the NBC rate")
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="exchange-rate-manual"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="exchange-rate-sync"]').exists()).toBe(false)
   })
 })
