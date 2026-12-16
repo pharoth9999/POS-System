@@ -113,7 +113,7 @@ onMounted(load)
 
     <form
       v-if="!loadError"
-      class="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4"
+      class="mt-5 grid grid-cols-1 items-start gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(0,20rem)_auto] sm:gap-y-0"
       novalidate
       data-testid="exchange-rate-manual"
       @submit.prevent="setManual"
@@ -130,7 +130,7 @@ onMounted(load)
           :disabled="setting"
         />
       </div>
-      <BaseButton type="submit" :loading="setting" data-testid="exchange-rate-set">
+      <BaseButton type="submit" class="w-fit justify-self-start sm:mt-6" :loading="setting" data-testid="exchange-rate-set">
         {{ t('settings.rate.setButton') }}
       </BaseButton>
     </form>
