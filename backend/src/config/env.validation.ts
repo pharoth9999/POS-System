@@ -59,8 +59,6 @@ export const envValidationSchema = Joi.object({
   S3_FORCE_PATH_STYLE: Joi.boolean().required(),
 
   // Daily NBC exchange rate. false turns the automatic update off (e2e tests, offline use).
-  NBC_RATE_SYNC: Joi.boolean().default(true),
-  NBC_RATE_URL: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').empty(''),
 
   // All optional: without a token and chat id the outbox fills up and nothing is sent.
   TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),

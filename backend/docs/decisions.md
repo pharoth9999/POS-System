@@ -179,3 +179,7 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 ## 2026-12-12: A rate set by hand stays until NBC publishes a new figure
 **Decision:** Settings has a **Set rate** field (`POST /api/exchange-rates`, source `MANUAL`). The NBC sync no longer replaces it with the NBC figure it already saved; only a different NBC figure does.
 **Reason:** Frankfurter can lag NBC's website by a day (NBC showed 4,071 while Frankfurter still had 4,073). Without this, the next scheduled sync would put the stale figure back over the admin's correction.
+
+## 2026-12-16 · Manual exchange rates
+
+Cashiers and admins set the active USD-to-KHR rate from POS Settings. Manual entries replace the previous automatic updates. Historical rates remain associated with their original transactions.

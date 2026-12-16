@@ -22,6 +22,7 @@ const LINKS: ReadonlyArray<{ name: string; label: string; icon: IconName }> = [
   { name: 'posStock', label: 'nav.stock', icon: 'stock' },
   { name: 'posTransfers', label: 'nav.transfers', icon: 'transfer' },
   { name: 'posMembers', label: 'nav.members', icon: 'member' },
+  { name: 'posSettings', label: 'nav.settings', icon: 'setting' },
 ]
 
 /** The sidebar item for this page: its own name, or meta.nav (e.g. posTransferNew → posTransfers). */

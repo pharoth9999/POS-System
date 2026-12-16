@@ -71,6 +71,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MemberDetailView.vue'),
         meta: { title: 'members.detailTitle', padded: true, nav: 'posMembers' },
       },
+      {
+        path: 'settings',
+        name: 'posSettings',
+        component: () => import('@/views/PosSettingsView.vue'),
+        meta: { title: 'nav.settings', padded: true },
+      },
     ],
   },
   {

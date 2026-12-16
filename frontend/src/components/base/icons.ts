@@ -1,5 +1,20 @@
 // Font Awesome Free 7.3.1 icons (CC BY 4.0), used by BaseIcon.vue. Each entry is [viewBox, path d].
 export const ICONS = {
+  banknote: [
+    '0 0 24 24',
+    'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2v8h16V8H4Zm8 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z',
+    'evenodd',
+  ],
+  qr: [
+    '0 0 24 24',
+    'M3 3h7v7H3V3Zm2 2v3h3V5H5Zm9-2h7v7h-7V3Zm2 2v3h3V5h-3ZM3 14h7v7H3v-7Zm2 2v3h3v-3H5Zm8-3h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-2 3h2v2h-2v-2Zm-3 2h3v3h-3v-3Zm5 0h3v3h-3v-3Z',
+    'evenodd',
+  ],
+  // Pencil for the POS exchange-rate editor.
+  pencil: [
+    '0 0 24 24',
+    'M16.6 3.4a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8l-1.4 1.4-4-4zM14 6l4 4L8 20l-5 1 1-5z',
+  ],
   add: [
     '0 0 448 512',
     'M256 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 160-160 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l160 0 0 160c0 17.7 14.3 32 32 32s32-14.3 32-32l0-160 160 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-160 0 0-160z',

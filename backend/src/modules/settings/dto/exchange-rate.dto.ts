@@ -31,7 +31,7 @@ export class CurrentRateDto {
 
   @ApiProperty({
     enum: RateSource,
-    description: 'NBC = fetched automatically, MANUAL = typed by an admin',
+    description: 'MANUAL = entered by a user, NBC = previously imported rate',
   })
   source: RateSource;
 
@@ -45,18 +45,6 @@ export class CurrentRateDto {
 
   @ApiProperty({ example: '2026-12-11T01:30:00.000Z' })
   effectiveFrom: Date;
-}
-
-/** POST /exchange-rates/sync-nbc */
-export class NbcSyncResponseDto {
-  @ApiProperty({ enum: ['saved', 'unchanged'] })
-  status: 'saved' | 'unchanged';
-
-  @ApiProperty({ example: '2026-12-11', description: "NBC's publication day" })
-  nbcDate: string;
-
-  @ApiProperty({ type: () => CurrentRateDto })
-  current: CurrentRateDto;
 }
 
 export class ExchangeRateResponseDto extends OmitType(ExchangeRate, [

@@ -4,12 +4,10 @@ The Settings page lets an admin edit the global low-stock threshold. It loads th
 
 The existing password change form remains available on the same page. Labels and feedback are localized in Khmer and English.
 
-## Exchange rate (2026-12-11)
-`components/settings/ExchangeRateCard.vue`, first on the page: the USD→KHR rate sales use now ("1 $ = 4,073 ៛"), a pill saying where it came from
-(National Bank of Cambodia, or Set by hand) and since when. **Update now from NBC** calls `exchangeRateService.syncNbc()` and shows the result
-("Rate updated to …" or "Already the latest NBC rate"); a 502 says the NBC rate couldn't be reached and the current rate stays. The backend also
-updates it by itself every working day (see `backend/docs/features/exchange-rates.md`). The POS payment dialog reads the same rate.
-Under it, **Set rate** (2026-12-12) lets the admin type the rate by hand (e.g. 4071 when NBC's website is ahead of the feed): `khrRate` in
-`utils/validators.ts` allows 1,000–10,000 ៛ with up to 4 decimals, `exchangeRateService.set(rate)` saves it as source `MANUAL` ("Set by hand"),
-and it stays until NBC publishes a different figure.
+## Exchange rate
+
+In **Settings** on either the POS or back office, enter the number of riel per US dollar and select **Set rate**. Cashiers and admins can both save the rate. The shared `ExchangeRateCard` uses `khrRate` to validate the input and `exchangeRateService.set()` to save it. The Sell page fetches the saved rate when opened.
+
 Tests: `components/settings/__tests__/ExchangeRateCard.spec.ts`.
+
+The cashier cart shows the rate between **Subtotal** and **Total**, and shows the approximate riel equivalent under the dollar total. Its pencil button opens the same manual form. Saving updates both the cart preview and checkout without leaving the sale or clearing the cart.

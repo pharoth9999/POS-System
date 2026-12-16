@@ -18,7 +18,6 @@ vi.mock('@/services/exchangeRateService', () => ({
       sourceRate: '4073.0000',
       effectiveFrom: '2026-12-11T01:30:00.000Z',
     })),
-    syncNbc: vi.fn<typeof exchangeRateService.syncNbc>(),
   },
 }))
 vi.mock('@/services/memberService', () => ({
