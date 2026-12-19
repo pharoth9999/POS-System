@@ -3,10 +3,19 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DebtPayment } from './entities/debt-payment.entity.js';
 import { DebtsController } from './debts.controller.js';
 import { DebtsService } from './debts.service.js';
+import { MembersModule } from '../members/members.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { MemberDebtsController } from './member-debts.controller.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DebtPayment])],
-  controllers: [DebtsController],
+  imports: [
+    TypeOrmModule.forFeature([DebtPayment]),
+    MembersModule,
+    SettingsModule,
+    AuditModule,
+  ],
+  controllers: [DebtsController, MemberDebtsController],
   providers: [DebtsService],
   exports: [DebtsService],
 })

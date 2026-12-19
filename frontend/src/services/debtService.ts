@@ -1,12 +1,23 @@
-/**
- * Debts API: backend/src/modules/debts.
- *
- * Empty until that backend module has endpoints. Add one function per
- * endpoint, typed with @/types, calling `api` from './api', e.g.
- *
- *   async list(query: PaginationQuery = {}) {
- *     const { data } = await api.get<Paginated<X>>('/debts', { params: query })
- *     return data
- *   },
- */
-export const debtService = {}
+import type {
+  CreateDebtPaymentRequest,
+  DebtPaymentResult,
+  DebtSummary,
+} from '@/types'
+import type { Member, Paginated, PaginationQuery } from '@/types'
+
+import { api } from './api'
+
+export const debtService = {
+  async summary(): Promise<DebtSummary> {
+    const { data } = await api.get<DebtSummary>('/debts/summary')
+    return data
+  },
+  async list(query: PaginationQuery = {}): Promise<Paginated<Member>> {
+    const { data } = await api.get<Paginated<Member>>('/debts', { params: query })
+    return data
+  },
+  async pay(memberId: string, body: CreateDebtPaymentRequest): Promise<DebtPaymentResult> {
+    const { data } = await api.post<DebtPaymentResult>(`/members/${memberId}/debt-payments`, body)
+    return data
+  },
+}
