@@ -150,7 +150,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-5">
+  <div class="flex h-full min-h-0 min-w-0 flex-col gap-3 sm:gap-5">
     <header>
       <RouterLink
         :to="{ name: 'stock' }"
@@ -162,7 +162,7 @@ onMounted(async () => {
       <p class="mt-1 text-sm text-slate-500">{{ t('stockHistory.subtitle') }}</p>
     </header>
 
-    <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <p class="text-sm text-slate-500" data-testid="history-count">{{ t('stockHistory.count', pager.total.value) }}</p>
         <div class="hidden flex-1 sm:block" />
@@ -170,14 +170,14 @@ onMounted(async () => {
           v-model="search"
           :label="t('stockHistory.search')"
           :placeholder="t('stockHistory.searchPlaceholder')"
-          class="w-full sm:w-72"
+          class="w-full min-w-0 sm:w-72"
         />
-        <BaseSelect v-model="type" :label="t('stockHistory.type')" hide-label class="sm:!w-44">
+        <BaseSelect v-model="type" :label="t('stockHistory.type')" hide-label class="w-full sm:!w-44">
           <option value="">{{ t('stockHistory.allTypes') }}</option>
           <option value="PURCHASE">{{ t('stock.purchase') }}</option>
           <option value="ADJUSTMENT">{{ t('stock.adjustment') }}</option>
         </BaseSelect>
-        <BaseSelect v-model="supplierId" :label="t('stock.supplier')" hide-label class="sm:!w-52">
+        <BaseSelect v-model="supplierId" :label="t('stock.supplier')" hide-label class="w-full sm:!w-52">
           <option value="">{{ t('stock.allSuppliers') }}</option>
           <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
             {{ supplier.code }} · {{ supplier.name }}
@@ -193,6 +193,7 @@ onMounted(async () => {
         flush
         fill
         nowrap
+        min-width="60rem"
         :empty-text="filtered ? t('catalog.emptyFiltered') : t('stockHistory.empty')"
       >
         <template #cell-createdAt="{ row }">
