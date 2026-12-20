@@ -310,7 +310,7 @@ async function saveStockOut() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-5">
+  <div class="flex h-full min-h-0 min-w-0 flex-col gap-3 sm:gap-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div><h1 class="text-2xl font-bold text-slate-900">{{ t('stock.title') }}</h1><p class="mt-1 text-sm text-slate-500">{{ t('stock.subtitle') }}</p></div>
       <div class="flex flex-wrap gap-2">
@@ -319,30 +319,30 @@ async function saveStockOut() {
       </div>
     </header>
 
-    <div class="grid gap-3 md:grid-cols-3">
-      <button v-for="location in locations" :key="location.id" type="button" :aria-pressed="locationId === location.id" class="relative min-h-28 overflow-hidden rounded-xl border bg-white p-4 text-left shadow-xs transition hover:shadow-md" :class="locationId === location.id ? 'border-brand-500 ring-2 ring-brand-100' : 'border-slate-200'" @click="locationId = location.id">
+    <div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 lg:pb-0">
+      <button v-for="location in locations" :key="location.id" type="button" :aria-pressed="locationId === location.id" class="relative min-h-28 min-w-[min(78vw,18rem)] shrink-0 snap-start overflow-hidden rounded-xl border bg-white p-4 text-left shadow-xs transition hover:shadow-md lg:min-w-0" :class="locationId === location.id ? 'border-brand-500 ring-2 ring-brand-100' : 'border-slate-200'" @click="locationId = location.id">
         <div class="absolute inset-y-0 right-0 w-2/5 overflow-hidden"><img :src="location.image" alt="" class="size-full object-contain" /></div>
         <div class="relative max-w-[60%]">
           <h2 class="text-xl font-semibold leading-normal">{{ location.name }}</h2>
           <template v-if="summaries.get(location.id)">
-            <p class="mt-1 text-4xl font-bold leading-tight text-brand-600 tabular-nums" data-testid="location-units">{{ formatUnits(summaries.get(location.id)!.quantity) }} <span class="sr-only">{{ t('stock.locationUnits') }}</span></p>
+          <p class="mt-1 text-3xl font-bold leading-tight text-brand-600 tabular-nums sm:text-4xl" data-testid="location-units">{{ formatUnits(summaries.get(location.id)!.quantity) }} <span class="sr-only">{{ t('stock.locationUnits') }}</span></p>
             <p class="mt-1 text-sm text-slate-500" data-testid="location-summary">{{ summaryText(summaries.get(location.id)!) }}</p>
           </template>
         </div>
       </button>
     </div>
 
-    <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <p class="text-sm text-slate-500" data-testid="stock-count">{{ currentLocation ? `${currentLocation.name} • ` : '' }}{{ t('products.count', filtered.length) }}</p>
         <div class="hidden flex-1 sm:block" />
-        <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full sm:w-72" />
-        <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
-        <BaseSelect v-if="showSupplier" v-model="supplierFilter" :label="t('stock.allSuppliers')" hide-label class="sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
-        <BaseSelect v-model="stockStatus" :label="t('catalog.status')" hide-label class="sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
+        <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full min-w-0 sm:w-72" />
+        <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
+        <BaseSelect v-if="showSupplier" v-model="supplierFilter" :label="t('stock.allSuppliers')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
+        <BaseSelect v-model="stockStatus" :label="t('catalog.status')" hide-label class="w-full sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
       </div>
 
-      <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id" flush fill nowrap :empty-text="search || category || stockStatus || supplierFilter ? t('catalog.emptyFiltered') : t('products.empty')">
+      <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id" flush fill nowrap min-width="68rem" :empty-text="search || category || stockStatus || supplierFilter ? t('catalog.emptyFiltered') : t('products.empty')">
         <template #cell-nameKm="{ row }">
           <div class="flex items-center gap-3">
             <div class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">

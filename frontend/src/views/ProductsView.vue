@@ -323,7 +323,7 @@ async function exportProducts(format: string) {
 <template>
   <!-- Fills the screen like TransfersView: the card reaches the bottom and only the rows scroll. -->
   <section
-    class="flex min-h-[36rem] flex-col gap-4 h-page"
+    class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -370,7 +370,7 @@ async function exportProducts(format: string) {
     </p>
 
     <div
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
     >
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <p class="text-sm text-slate-500">
@@ -381,21 +381,21 @@ async function exportProducts(format: string) {
           v-model="search"
           :label="t('products.search')"
           :placeholder="t('products.searchPlaceholder')"
-          class="w-full sm:w-72"
+          class="w-full min-w-0 sm:w-72"
         />
         <BaseSelect
           v-model="categoryId"
           :label="t('products.categoryFilter')"
           hide-label
           :disabled="!catalogReady"
-          class="sm:!w-44"
+          class="w-full sm:!w-44"
         >
           <option value="">{{ t('products.allCategories') }}</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">
             {{ displayName(category) }}
           </option>
         </BaseSelect>
-        <BaseSelect v-model="status" :label="t('catalog.status')" hide-label class="sm:!w-40">
+        <BaseSelect v-model="status" :label="t('catalog.status')" hide-label class="w-full sm:!w-40">
           <option value="">{{ t('catalog.statusAll') }}</option>
           <option v-for="value in STATUS_FILTERS" :key="value" :value="value">
             {{ t(`products.stockStatus.${value}`) }}
@@ -411,6 +411,7 @@ async function exportProducts(format: string) {
         row-key="id"
         flush
         fill
+        min-width="64rem"
         :empty-text="filtered ? t('catalog.emptyFiltered') : t('products.empty')"
       >
         <template #cell-nameKm="{ row }">
