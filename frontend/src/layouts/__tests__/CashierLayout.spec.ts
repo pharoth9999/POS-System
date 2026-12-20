@@ -32,6 +32,7 @@ async function mountAt(path: string, role: 'ADMIN' | 'CASHIER' = 'CASHIER') {
             meta: { nav: 'posTransfers' },
           },
           { path: 'members', name: 'posMembers', component: page },
+          { path: 'debts', name: 'posDebts', component: page },
           { path: 'settings', name: 'posSettings', component: page },
         ],
       },
@@ -62,7 +63,14 @@ describe('CashierLayout sidebar', () => {
   it('shows the cashier links with icons and highlights the current page', async () => {
     const wrapper = await mountAt('/pos')
 
-    expect(navLinks(wrapper).map((a) => a.text())).toEqual(['Sell', 'Stock', 'Transfers', 'Members', 'Settings'])
+    expect(navLinks(wrapper).map((a) => a.text())).toEqual([
+      'Sell',
+      'Stock',
+      'Transfers',
+      'Members',
+      'Debts',
+      'Settings',
+    ])
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)
     expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-600')
     expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-600')

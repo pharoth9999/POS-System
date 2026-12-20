@@ -23,7 +23,6 @@ import type {
   Member,
   TableColumn,
 } from '@/types'
-import { formatDate } from '@/utils/formatDate'
 import { printReceipt } from '@/utils/print'
 
 const { t, te } = useI18n()
