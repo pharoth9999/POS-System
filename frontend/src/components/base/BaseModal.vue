@@ -12,6 +12,8 @@ const props = withDefaults(
     title: string
     size?: 'sm' | 'md' | 'lg'
     placement?: 'center' | 'right'
+    /** White header and footer for a self-contained dialog. */
+    plain?: boolean
     /** Close when clicking the backdrop. Turn off for forms with unsaved input. */
     closeOnBackdrop?: boolean
   }>(),
@@ -89,11 +91,12 @@ onBeforeUnmount(() => {
           :class="
             props.placement === 'right'
               ? 'drawer-panel h-full max-w-xl rounded-l-xl'
-              : ['modal-panel rounded-xl', WIDTHS[size]]
+              : ['modal-panel rounded-xl', WIDTHS[size], plain && 'rounded-2xl sm:max-w-[35rem]']
           "
         >
           <header
-            class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4"
+            class="flex items-center justify-between gap-4 px-5 py-4"
+            :class="plain ? 'pb-1 sm:px-7' : 'border-b border-slate-200'"
           >
             <div class="flex min-w-0 flex-wrap items-center gap-3">
               <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
@@ -109,12 +112,13 @@ onBeforeUnmount(() => {
               <BaseIcon name="x-mark" class="size-5" />
             </button>
           </header>
-          <div class="overflow-y-auto px-5 py-4" :class="props.placement === 'right' && 'flex-1'">
+          <div class="overflow-y-auto px-5 py-4" :class="[props.placement === 'right' && 'flex-1', plain && 'sm:px-7']">
             <slot />
           </div>
           <footer
             v-if="$slots.footer"
-            class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"
+            class="flex flex-wrap justify-end py-3"
+            :class="plain ? 'items-center gap-3 bg-white px-5 sm:px-7 sm:pb-5' : 'gap-2 border-t border-slate-200 bg-slate-50 px-3 sm:px-5'"
           >
             <slot name="footer" :close="close" />
           </footer>

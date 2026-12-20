@@ -1,36 +1,35 @@
-import type { PaperFormat } from '@/types'
-
 const PAGE_STYLE_ID = 'print-page-size'
-
-const PAGE_SIZE: Record<PaperFormat, string> = {
-  // Thermal roll: fixed width, the height grows with the receipt.
-  '80mm': '@page { size: 80mm auto; margin: 0; }',
-  a4: '@page { size: A4 portrait; margin: 12mm; }',
-}
+const MM_PER_CSS_PIXEL = 25.4 / 96
 
 /**
- * Prints the <ReceiptPrint> on the page in the given paper format.
+ * Prints the <ReceiptPrint> on the selected paper size.
  *
  * @page can't be switched by a CSS class, so this injects the right @page
- * rule, sets <html data-print> for the width and type size rules in
- * assets/print.css, prints, then cleans up.
+ * rule and sets <html data-print> for the width and type size rules in
+ * assets/print.css before opening Chrome's preview. Keep the selected layout
+ * active after window.print() returns: Chrome may render preview asynchronously.
  */
-export function printReceipt(format: PaperFormat): void {
+export type ReceiptPaperSize = '80mm' | 'A4'
+
+export async function printReceipt(paperSize: ReceiptPaperSize = '80mm'): Promise<void> {
   const html = document.documentElement
+  const receipt = document.querySelector<HTMLElement>('.print-area')
+  if (!receipt) throw new Error('Cannot print: receipt content is not mounted.')
+
+  html.dataset.print = paperSize
+  await document.fonts?.ready
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  const pageHeight = Math.ceil(receipt.getBoundingClientRect().height * MM_PER_CSS_PIXEL + 2)
+
   let style = document.getElementById(PAGE_STYLE_ID)
   if (!style) {
     style = document.createElement('style')
     style.id = PAGE_STYLE_ID
     document.head.appendChild(style)
   }
-  style.textContent = PAGE_SIZE[format]
-  html.dataset.print = format
+  style.textContent = paperSize === '80mm'
+    ? `@page { size: 80mm ${pageHeight}mm; margin: 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }`
+    : '@page { size: A4 portrait; margin: 12mm; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }'
 
-  const cleanup = () => {
-    delete html.dataset.print
-    style.textContent = ''
-    window.removeEventListener('afterprint', cleanup)
-  }
-  window.addEventListener('afterprint', cleanup)
   window.print()
 }

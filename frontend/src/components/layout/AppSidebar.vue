@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-import BaseIcon from '@/components/base/BaseIcon.vue'
-
 /**
  * The dark left sidebar shared by AdminLayout and CashierLayout.
  * - `v-model:open`: the mobile drawer (below lg), opened by AppHeader's ☰ button.
@@ -13,6 +11,7 @@ import BaseIcon from '@/components/base/BaseIcon.vue'
 const open = defineModel<boolean>('open', { default: false })
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 const { t } = useI18n()
+withDefaults(defineProps<{ tone?: 'dark' | 'light' }>(), { tone: 'dark' })
 </script>
 
 <template>
@@ -23,8 +22,14 @@ const { t } = useI18n()
     @click="open = false"
   />
   <aside
-    class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col bg-slate-900 text-slate-100 transition-[translate,width] lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
-    :class="[open ? 'translate-x-0' : '-translate-x-full', collapsed && 'lg:w-18']"
+    class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col transition-[translate,width] lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
+    :class="[
+      open ? 'translate-x-0' : '-translate-x-full',
+      collapsed && 'lg:w-18',
+      tone === 'light'
+        ? 'border-r border-slate-200 bg-white text-slate-700'
+        : 'bg-slate-900 text-slate-100',
+    ]"
     data-testid="sidebar"
     :data-collapsed="collapsed"
   >
@@ -37,18 +42,32 @@ const { t } = useI18n()
       </span>
       <button
         type="button"
-        class="hidden size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white lg:grid"
+        class="hidden size-11 shrink-0 place-items-center rounded-lg lg:grid"
+        :class="
+          tone === 'light'
+            ? 'text-slate-600 hover:bg-slate-50 hover:text-blue-700'
+            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        "
         :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')"
         :title="collapsed ? t('nav.expand') : t('nav.collapse')"
         :aria-expanded="!collapsed"
         data-testid="sidebar-toggle"
         @click="collapsed = !collapsed"
       >
-        <BaseIcon
-          name="chevron-left"
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
           class="size-5 transition-transform"
           :class="collapsed && 'rotate-180'"
-        />
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18M16 15l-3-3 3-3" />
+        </svg>
       </button>
     </div>
     <nav
@@ -57,7 +76,11 @@ const { t } = useI18n()
     >
       <slot :collapsed="collapsed" />
     </nav>
-    <div v-if="$slots.footer" class="space-y-2 border-t-2 border-black p-3">
+    <div
+      v-if="$slots.footer"
+      class="space-y-2 p-3"
+      :class="tone === 'light' ? 'border-t border-slate-200' : 'border-t-2 border-black'"
+    >
       <slot name="footer" :collapsed="collapsed" />
     </div>
   </aside>

@@ -27,8 +27,6 @@ export interface AppConfig {
       transfer: number | null;
     };
   };
-  /** Daily USD→KHR rate from the National Bank of Cambodia (via Frankfurter). */
-  nbcRate: { enabled: boolean; url: string };
   s3: {
     endpoint: string;
     region: string;
@@ -75,12 +73,6 @@ export default (): AppConfig => ({
       stockAlert: topicId(process.env.TELEGRAM_TOPIC_STOCK_ALERT),
       transfer: topicId(process.env.TELEGRAM_TOPIC_TRANSFER),
     },
-  },
-  nbcRate: {
-    enabled: process.env.NBC_RATE_SYNC !== 'false',
-    url:
-      process.env.NBC_RATE_URL ||
-      'https://api.frankfurter.dev/v2/rates?base=USD&quotes=KHR&providers=nbc',
   },
   s3: {
     endpoint: process.env.S3_ENDPOINT!,

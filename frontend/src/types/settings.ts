@@ -16,11 +16,3 @@ export interface CurrentExchangeRate {
   sourceRate: string | null
   effectiveFrom: string
 }
-
-/** backend: modules/settings/dto/exchange-rate.dto.ts NbcSyncResponseDto (POST /exchange-rates/sync-nbc) */
-export interface NbcSyncResult {
-  status: 'saved' | 'unchanged'
-  /** NBC's publication day, YYYY-MM-DD. */
-  nbcDate: string
-  current: CurrentExchangeRate
-}

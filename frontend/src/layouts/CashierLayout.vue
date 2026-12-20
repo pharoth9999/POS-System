@@ -22,6 +22,8 @@ const LINKS: ReadonlyArray<{ name: string; label: string; icon: IconName }> = [
   { name: 'posStock', label: 'nav.stock', icon: 'stock' },
   { name: 'posTransfers', label: 'nav.transfers', icon: 'transfer' },
   { name: 'posMembers', label: 'nav.members', icon: 'member' },
+  { name: 'posDebts', label: 'nav.debts', icon: 'debt' },
+  { name: 'posSettings', label: 'nav.settings', icon: 'setting' },
 ]
 
 /** The sidebar item for this page: its own name, or meta.nav (e.g. posTransferNew → posTransfers). */
@@ -62,7 +64,7 @@ const { collapsed } = useSidebarCollapse()
         </p>
       </template>
     </AppSidebar>
-    <main class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden">
       <AppHeader
         v-model:menu-open="sidebarOpen"
         :role="t('roles.CASHIER')"
@@ -71,7 +73,7 @@ const { collapsed } = useSidebarCollapse()
         <LanguageSwitcher />
         <UserMenu v-if="auth.user" />
       </AppHeader>
-      <div class="min-h-0 flex-1" :class="route.meta.padded && 'overflow-y-auto p-4 sm:p-6'">
+      <div class="min-h-0 flex-1" :class="route.meta.padded && 'p-3 sm:p-4 lg:p-6'">
         <RouterView />
       </div>
     </main>

@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
-import BaseInput from '@/components/base/BaseInput.vue'
+import MemberFields from '@/components/members/MemberFields.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
@@ -402,22 +402,7 @@ async function confirmDelete() {
       <form class="flex flex-col" @submit.prevent="save">
         <p class="mb-6 text-sm text-slate-500">{{ t('members.description') }}</p>
         <div class="space-y-4">
-          <BaseInput
-            v-model="form.name"
-            :label="t('members.name')"
-            :placeholder="t('members.namePlaceholder')"
-            :maxlength="150"
-            :disabled="saving"
-            required
-          />
-          <BaseInput
-            v-model="form.phone"
-            :label="t('members.phone')"
-            :placeholder="t('members.phonePlaceholder')"
-            :hint="t('members.phoneOptionalHint')"
-            :maxlength="30"
-            :disabled="saving"
-          />
+          <MemberFields v-model:name="form.name" v-model:phone="form.phone" :disabled="saving" />
           <p v-if="formError" role="alert" class="text-sm text-red-600">{{ t(formError) }}</p>
         </div>
         <div class="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">

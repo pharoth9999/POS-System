@@ -8,6 +8,7 @@ import { i18n } from '@/locales'
 
 const PAGES = [
   'dashboard',
+  'reports',
   'products',
   'categories',
   'units',
@@ -18,6 +19,7 @@ const PAGES = [
   'users',
   'settings',
   'pos',
+  'debts',
 ]
 
 async function mountAt(path: string) {
@@ -86,7 +88,7 @@ describe('AdminLayout sidebar', () => {
     const units = groupList(wrapper)
       .findAll('a')
       .find((a) => a.text() === 'Units')
-    expect(units?.classes()).toContain('!bg-brand-600')
+    expect(units?.classes()).toContain('!bg-blue-50')
     expect(wrapper.text()).toContain('Units')
   })
 
@@ -153,6 +155,6 @@ describe('AdminLayout collapsed sidebar', () => {
     localStorage.setItem('pos.sidebarCollapsed', 'true')
     const { wrapper } = await mountAt('/products')
 
-    expect(groupButton(wrapper).classes()).toContain('lg:bg-brand-600')
+    expect(groupButton(wrapper).classes()).toContain('lg:bg-blue-50')
   })
 })

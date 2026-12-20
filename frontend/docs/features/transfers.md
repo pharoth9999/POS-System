@@ -89,3 +89,9 @@ The rules are in `backend/docs/features/transfers.md`.
   2. Receive it with one line short: choose Damaged and write a note.
   3. Resolve the line in **Shortages**.
   4. As a cashier, open `/pos/transfers`: only Warehouse B → Shop C is offered, and Send isn't.
+
+## Phone and tablet responsiveness — 2026-12-15
+
+Populated lists keep all transfer columns in a named, keyboard-focusable horizontal scrolling panel with a readable minimum width. Empty results render a centered message instead of a wide empty table. The existing filters, pager and action permissions remain unchanged. Transfer details similarly keep all quantities in a local scroll panel, and long route/step/note text wraps. Receive forms place product names and quantity inputs on separate rows on phones. Selected request products omit their thumbnail below 640px so the existing quantity and remove controls fit; thumbnails remain in the product picker and on larger screens.
+
+Verification includes live Khmer/English pages and synthetic read-only transfer responses (the local database has no saved transfers). No request, send, receive, cancel or stock mutation is performed during browser testing. Phone/tablet/laptop/desktop checks cover 320, 390, 768, 1024, 1366 and 1920px widths.

@@ -258,7 +258,7 @@ async function send() {
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
     <!-- Products at the sender -->
     <section class="min-w-0 space-y-5">
       <div>
@@ -352,7 +352,7 @@ async function send() {
 
     <!-- The transfer being built -->
     <aside
-      class="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+      class="min-w-0 flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)]"
     >
       <!-- The route: a dropdown when there's a choice (admin), plain text otherwise (cashier). -->
       <BaseSelect
@@ -414,7 +414,7 @@ async function send() {
           class="flex gap-3 rounded-xl border border-slate-200 p-3"
         >
           <span
-            class="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50"
+            class="relative hidden size-16 shrink-0 sm:grid place-items-center overflow-hidden rounded-lg bg-slate-50"
           >
             <img
               v-if="line.level.product.thumbnailUrl"
@@ -426,7 +426,9 @@ async function send() {
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate font-semibold text-slate-900">{{ line.level.product.nameKm }}</p>
-            <p class="truncate text-xs text-slate-500" data-testid="line-code">{{ line.level.product.code }}</p>
+            <p class="truncate text-xs text-slate-500" data-testid="line-code">
+              {{ line.level.product.code }}
+            </p>
             <div class="mt-2 flex items-center gap-2">
               <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
                 <button
@@ -537,8 +539,12 @@ async function send() {
             :key="line.level.productId"
             class="flex items-center justify-between gap-3 px-4 py-2.5"
           >
-            <span class="min-w-0 truncate text-slate-800 font-semibold" data-testid="confirm-line-name">
-              <span class="font-medium">{{ line.level.product.nameKm }}</span> • {{ line.level.product.code }}
+            <span
+              class="min-w-0 truncate text-slate-800 font-semibold"
+              data-testid="confirm-line-name"
+            >
+              <span class="font-medium">{{ line.level.product.nameKm }}</span> •
+              {{ line.level.product.code }}
             </span>
             <span class="shrink-0 font-semibold tabular-nums text-slate-900"
               >× {{ formatQuantity(line.quantity.trim()) }}</span

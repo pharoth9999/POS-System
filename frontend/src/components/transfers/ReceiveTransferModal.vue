@@ -16,7 +16,13 @@ import {
   type Transfer,
   type TransferLine,
 } from '@/types'
-import { formatQuantity, isQuantity, quantityGreaterThan, quantityLessThan, unitLabel } from '@/utils/quantity'
+import {
+  formatQuantity,
+  isQuantity,
+  quantityGreaterThan,
+  quantityLessThan,
+  unitLabel,
+} from '@/utils/quantity'
 
 /**
  * The receiver confirms what arrived in good condition. Less than sent is a shortage:
@@ -122,7 +128,7 @@ async function submit() {
     size="lg"
     :close-on-backdrop="false"
   >
-    <div class="space-y-4">
+    <div class="transfer-receive-content space-y-4">
       <p class="text-sm text-slate-600">{{ t('transfers.receive.hint') }}</p>
       <ul class="space-y-3">
         <li
@@ -132,16 +138,17 @@ async function submit() {
           :class="isShort(row) ? 'border-red-200 bg-red-50/40' : 'border-slate-200'"
         >
           <div class="flex flex-wrap items-start gap-3">
-            <div class="min-w-40 flex-1">
+            <div class="min-w-0 basis-full break-words sm:basis-40 flex-1">
               <p class="text-slate-800 font-semibold" data-testid="receive-line-name">
-                <span class="font-medium">{{ row.line.product.nameKm }}</span> • {{ row.line.product.code }}
+                <span class="font-medium">{{ row.line.product.nameKm }}</span> •
+                {{ row.line.product.code }}
               </p>
               <p class="text-sm text-slate-500" data-testid="receive-line-sent">
                 {{ t('transfers.columns.sent') }} {{ formatQuantity(row.line.qtySent) }}
                 {{ unitLabel(row.line.product.unit, settings.locale) }}
               </p>
             </div>
-            <div class="w-40">
+            <div class="w-full sm:w-40">
               <BaseInput
                 v-model="row.qtyReceived"
                 inputmode="decimal"
@@ -150,7 +157,7 @@ async function submit() {
               />
             </div>
           </div>
-          <div v-if="isShort(row)" class="grid gap-3 sm:grid-cols-[12rem_1fr]">
+          <div v-if="isShort(row)" class="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
             <BaseSelect
               :model-value="row.reason"
               :label="t('transfers.columns.reason')"
@@ -186,3 +193,10 @@ async function submit() {
     </template>
   </BaseModal>
 </template>
+
+<style scoped>
+.transfer-receive-content :deep(input) {
+  min-width: 0;
+  width: 100%;
+}
+</style>

@@ -212,7 +212,7 @@ async function confirmStatus() {
 </script>
 
 <template>
-  <section class="flex min-h-[36rem] flex-col gap-4 h-page">
+  <section class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold text-slate-900">{{ t(`nav.${kind}`) }}</h1>
       <BaseButton :disabled="saving" @click="openForm()">
@@ -226,7 +226,7 @@ async function confirmStatus() {
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
         <span
           class="text-sm text-slate-500"
@@ -238,13 +238,13 @@ async function confirmStatus() {
           v-model="search"
           :label="t('catalog.search')"
           :placeholder="t('catalog.searchPlaceholder')"
-          class="w-full sm:w-80"
+          class="w-full min-w-0 sm:w-80"
         />
         <BaseSelect
           v-model="status"
           :label="t('catalog.status')"
           hide-label
-          class="!text-sm sm:!w-48"
+          class="w-full !text-sm sm:!w-48"
         >
           <option value="">{{ t('catalog.statusAll') }}</option>
           <option value="active">{{ t('catalog.active') }}</option>
@@ -259,6 +259,7 @@ async function confirmStatus() {
         row-key="id"
         flush
         fill
+        min-width="36rem"
         :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
         <template #cell-nameKm="{ row }">

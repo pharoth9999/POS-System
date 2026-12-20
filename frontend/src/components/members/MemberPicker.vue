@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import { memberService } from '@/services/memberService'
@@ -10,6 +11,8 @@ import type { Member } from '@/types'
 const model = defineModel<Member | null>({ default: null })
 /** Whether the list is open; bind it to pause page shortcuts while choosing. */
 const open = defineModel<boolean>('open', { default: false })
+defineProps<{ allowCreate?: boolean }>()
+const emit = defineEmits<{ create: [] }>()
 
 const { t } = useI18n()
 const query = ref('')
@@ -70,6 +73,11 @@ function choose(member: Member) {
   close()
 }
 
+function createMember() {
+  close(true)
+  emit('create')
+}
+
 /** Enter in the search picks the only result. */
 function chooseOnlyMatch(event: KeyboardEvent) {
   const [match] = results.value
@@ -124,13 +132,17 @@ onBeforeUnmount(() => {
         :aria-label="t('pos.memberSearch')"
         class="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
       >
-        <div class="border-b border-slate-100 p-3">
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
           <BaseSearchInput
             v-model="query"
             :label="t('pos.memberSearch')"
             :placeholder="t('pos.memberSearchPlaceholder')"
+            class="min-w-36 flex-1"
             @keydown.enter.stop="chooseOnlyMatch"
           />
+          <BaseButton v-if="allowCreate" variant="secondary" @click="createMember" @keydown.enter.stop>
+            <span aria-hidden="true">+</span>{{ t('members.add') }}
+          </BaseButton>
         </div>
         <p v-if="failed" class="px-4 py-6 text-center text-sm text-red-700" role="alert">
           {{ t('errors.unexpected') }}

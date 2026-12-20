@@ -2,17 +2,19 @@
 **Date:** 2026-12-11 · **Author:** POS team (with Claude)
 
 ## What it does
-At Pay (F2) the cashier picks how the buyer pays (Cash or KHQR; Bank was dropped from the POS on 2026-12-11, the API still accepts it), then the currency (Dollar or Riel), and types what was received.
+The cashier selects Pay, picks the payment method (Cash or KHQR), chooses the currency (Dollar or Riel), and enters the amount received. The API still accepts Bank, which was removed from the POS on 2026-12-11.
+The payment method and currency use rectangular icon tiles. A stronger border and soft gray background indicate the active choice. The white checkout dialog groups both currencies under the total and change, with the rate beside **Complete sale** at the bottom.
 Cash over the total shows the change in both currencies. When less than the total is received, the rest (total − received) can go on the
 member's debt by itself, with a line saying how much (no checkbox); that needs a chosen member, otherwise Complete sale stays off.
 The amount must be typed: 0 puts the whole sale on the member's debt.
 
 
 ## Cart quantities
-A cart line can never go above what Shop C has available. The card is disabled once the cart holds all of it, `+` is disabled at the
-limit, and a typed quantity above it is lowered to the limit with "Only {count} in stock." Text that isn't a quantity keeps the old
+A cart line can never go above what Shop C has available. Clicking a product card adds one unit. The card is disabled once the cart holds all available units.
+A typed quantity above the limit is lowered with "Only {count} in stock." Text that isn't a quantity keeps the old
 value. When the page loads (the cart outlives the page in Pinia), any line now above the stock is lowered with one message.
 The rule is `capQuantity()` in `utils/quantity.ts`; the backend still rejects a sale over the stock (409) as the last guard.
+Cards for products in the cart have a blue border and shadow. The **×** on the card removes that product from the cart.
 
 ## How it works
 - `components/pos/PaymentModal.vue` is the dialog; `PosView.vue` opens it and checks out with the tender it emits (`submit(payments)`).

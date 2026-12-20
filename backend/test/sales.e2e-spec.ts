@@ -313,6 +313,66 @@ describe('Sales (e2e)', () => {
     ]);
   });
 
+  it('records partial debt payments, updates the balance and rejects overpayment', async () => {
+    const memberId = await createMember();
+    const productId = await stock('debt-payment', '2.50');
+    await sell({
+      member_id: memberId,
+      lines: [{ productId, quantity: '1' }],
+      payments: [cash('1.00')],
+    }).expect(201);
+    expect(await memberTotals(memberId)).toMatchObject({ debtBalance: '1.50' });
+    const debtors = await cashier
+      .get('/api/debts')
+      .query({ search: `Checkout member ${run}` })
+      .expect(200);
+    expect(debtors.body).toMatchObject({
+      meta: { total: 1 },
+      items: [{ id: memberId, debtBalance: '1.50' }],
+    });
+
+    const first = await cashier
+      .post(`/api/members/${memberId}/debt-payments`)
+      .send({
+        method: 'CASH',
+        currency: 'USD',
+        amount: '0.50',
+        note: 'Part payment',
+      })
+      .expect(201);
+    expect(first.body).toMatchObject({
+      balanceBefore: '1.50',
+      member: { id: memberId, debtBalance: '1.00' },
+      payment: {
+        amount: '0.50',
+        amountUsd: '0.50',
+        note: 'Part payment',
+        receivedBy: cashierId,
+      },
+    });
+    await cashier
+      .post(`/api/members/${memberId}/debt-payments`)
+      .send({ method: 'KHQR', currency: 'USD', amount: '1.01' })
+      .expect(409);
+    expect(await memberTotals(memberId)).toMatchObject({ debtBalance: '1.00' });
+
+    await cashier
+      .post(`/api/members/${memberId}/debt-payments`)
+      .send({ method: 'CASH', currency: 'USD', amount: '1.00' })
+      .expect(201);
+    expect(await memberTotals(memberId)).toMatchObject({ debtBalance: '0.00' });
+    const history = await cashier
+      .get(`/api/members/${memberId}/debts`)
+      .expect(200);
+    expect(history.body).toMatchObject({
+      meta: { total: 2 },
+      items: [
+        { amount: '1.00', amountUsd: '1.00' },
+        { amount: '0.50', amountUsd: '0.50', note: 'Part payment' },
+      ],
+    });
+  });
+
   it('rejects unauthenticated checkout, edited prices, walk-in credit, warehouses and insufficient stock', async () => {
     const productId = await stock('reject');
     const lines = [{ productId, quantity: '1' }];

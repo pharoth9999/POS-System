@@ -255,6 +255,17 @@ describe('TransfersView', () => {
     expect(currentRoute()).toEqual({ name: 'posTransferDetail', params: { id: '3' } })
   })
 
+  it('shows a centered empty message without a wide, empty table', async () => {
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
+    })
+    const wrapper = await mountPage()
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.text()).toContain(i18n.global.t('transfers.empty.history'))
+    expect(wrapper.find('button[aria-label^="Open transfer"]').exists()).toBe(false)
+  })
+
   it('fills the screen: the card stretches and only the rows scroll', async () => {
     const wrapper = await mountPage()
     const scroller = wrapper.get('table').element.parentElement!
