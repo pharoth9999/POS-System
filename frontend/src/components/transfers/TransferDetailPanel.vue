@@ -55,7 +55,7 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="min-w-0 space-y-4 break-words">
     <p class="font-medium text-slate-800">
       {{
         t('transfers.routeLabel', {
@@ -70,7 +70,16 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
     <p v-if="transfer.note" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
       {{ transfer.note }}
     </p>
-    <BaseTable :columns="columns" :rows="rows" row-key="id" :is-expanded="isOpen">
+    <BaseTable
+      :columns="columns"
+      :rows="rows"
+      row-key="id"
+      min-width="34rem"
+      tabindex="0"
+      role="region"
+      :aria-label="t('transfers.columns.product')"
+      :is-expanded="isOpen"
+    >
       <template #cell-name="{ row }">
         <button
           v-if="row.reason"
