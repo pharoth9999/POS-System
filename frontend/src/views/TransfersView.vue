@@ -298,9 +298,7 @@ async function runConfirm() {
     (1 / 1.5 / 2rem per side): the card reaches the bottom and only the rows scroll. On a short
     screen it keeps 36rem and the page scrolls instead.
   -->
-  <section
-    class="flex min-h-[36rem] flex-col gap-4 h-page"
-  >
+  <section class="flex min-h-[36rem] flex-col gap-4 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.transfers') }}</h1>
@@ -328,9 +326,7 @@ async function runConfirm() {
       class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
     >
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
-        <p
-          class="text-sm text-slate-500"
-        >
+        <p class="text-sm text-slate-500">
           {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
         </p>
         <div class="hidden flex-1 sm:block" />
@@ -364,7 +360,22 @@ async function runConfirm() {
         </BaseSelect>
       </div>
 
+      <p
+        v-if="!loading && !transferRows.length"
+        class="flex min-h-40 flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500"
+      >
+        {{
+          search || status || routeFilter
+            ? t('transfers.list.emptyFiltered')
+            : t('transfers.empty.history')
+        }}
+      </p>
       <BaseTable
+        v-else
+        min-width="52rem"
+        tabindex="0"
+        role="region"
+        :aria-label="t('nav.transfers')"
         :columns="transferColumns"
         :rows="transferRows"
         row-key="id"
@@ -448,10 +459,7 @@ async function runConfirm() {
       @saved="onReceived"
       @conflict="onConflict"
     />
-    <TransferDetailModal
-      v-model:open="detailOpen"
-      :transfer="selected"
-    >
+    <TransferDetailModal v-model:open="detailOpen" :transfer="selected">
       <template
         v-if="
           selected && (can('send', selected) || can('receive', selected) || can('cancel', selected))
