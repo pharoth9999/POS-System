@@ -22,6 +22,9 @@ vi.mock('@/services/reportService', () => ({
 vi.mock('@/services/locationService', () => ({
   locationService: { list: vi.fn<typeof locationService.list>().mockResolvedValue([]) },
 }))
+vi.mock('@/services/saleService', () => ({
+  saleService: { get: vi.fn<() => Promise<never>>().mockRejectedValue(new Error('unavailable')) },
+}))
 vi.mock('@/utils/download', () => ({ saveFile: vi.fn<typeof saveFile>() }))
 
 const salesResult = {
@@ -56,6 +59,7 @@ describe('ReportsView', () => {
     i18n.global.locale.value = 'en'
     vi.mocked(reportService.sales).mockResolvedValue(salesResult)
     vi.mocked(reportService.profit).mockResolvedValue(profitResult)
+    vi.mocked(reportService.debts).mockResolvedValue({ rows: [] })
     vi.mocked(reportService.export).mockResolvedValue(new Blob(['csv']))
   })
 
@@ -161,31 +165,23 @@ describe('ReportsView', () => {
     await flushPromises()
     expect(dashboard.findAll('.dashboard-metric')).toHaveLength(4)
     expect(dashboard.get('.dashboard-financial').text()).toContain('$125.00')
+    const toggle = dashboard.get(
+      '.dashboard-metric button[aria-controls="dashboard-payment-details"]',
+    )
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(dashboard.find('.dashboard-payment-details').exists()).toBe(false)
+    await toggle.trigger('click')
     const payments = dashboard.get('.dashboard-payment-details')
-    expect((payments.element as HTMLDetailsElement).open).toBe(false)
-    expect(dashboard.findAll('.dashboard-collection')).toHaveLength(5)
-    await payments.get('summary').trigger('click')
-    expect((payments.element as HTMLDetailsElement).open).toBe(true)
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(payments.findAll('.dashboard-collection')).toHaveLength(5)
     expect(payments.text()).toContain('$80.00')
     expect(payments.text()).toContain('$40.00')
     expect(payments.text()).toContain('$5.00')
-    await payments.get('summary').trigger('click')
-    expect((payments.element as HTMLDetailsElement).open).toBe(false)
-    expect((dashboard.get('.dashboard-top-products').element as HTMLDetailsElement).open).toBe(
-      false,
-    )
-    await dashboard
-      .get('.dashboard-metric button[aria-controls="dashboard-payment-details"]')
-      .trigger('click')
-    await flushPromises()
-    expect((payments.element as HTMLDetailsElement).open).toBe(true)
-    expect(
-      dashboard
-        .get('.dashboard-metric button[aria-controls="dashboard-payment-details"]')
-        .attributes('aria-expanded'),
-    ).toBe('true')
+    await toggle.trigger('click')
+    expect(dashboard.find('.dashboard-payment-details').exists()).toBe(false)
+    expect(dashboard.find('.dashboard-top-products').exists()).toBe(false)
     expect(dashboard.findAll('.dashboard-metric button[aria-haspopup="dialog"]')).toHaveLength(2)
-    expect(dashboard.findAll('.dashboard-metric')[1]!.find('button').exists()).toBe(false)
+    expect(dashboard.findAll('.dashboard-metric button')).toHaveLength(4)
     const selectedRange = vi.mocked(reportService.dashboard).mock.lastCall?.[0]
     await dashboard.findAll('.dashboard-metric button[aria-haspopup="dialog"]')[0]!.trigger('click')
     await flushPromises()

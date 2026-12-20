@@ -35,3 +35,20 @@ export function performanceGeometry(rows: Array<{ salesUsd: string; profitUsd: s
     bars: rows.map((row) => ({ sales: y(row.salesUsd), profit: y(row.profitUsd) })),
   }
 }
+
+/** Use persisted USD equivalents, subtracting change from the original tender method. */
+export function paymentBreakdown(sale: import('@/types/sale').SaleDetail) {
+  const totals = new Map<string, ReturnType<typeof money>>()
+  for (const payment of sale.payments) {
+    const value = money(payment.amountUsd)
+    const current = totals.get(payment.method) ?? money('0')
+    totals.set(
+      payment.method,
+      payment.direction === 'CHANGE' ? current.minus(value) : current.plus(value),
+    )
+  }
+  if (money(sale.creditAmount).gt(0)) totals.set('CREDIT', money(sale.creditAmount))
+  return [...totals]
+    .filter(([, amount]) => !amount.isZero())
+    .map(([method, amount]) => ({ method, amount: amount.toFixed(2) }))
+}

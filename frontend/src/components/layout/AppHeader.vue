@@ -13,7 +13,7 @@ const { t } = useI18n()
 
 <template>
   <header
-    class="sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white/90 px-2 py-2 backdrop-blur sm:gap-3 sm:px-4 sm:py-3"
+    class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white/90 px-2 py-2 backdrop-blur sm:gap-3 sm:px-4 sm:py-3"
   >
     <button
       type="button"
@@ -36,6 +36,8 @@ const { t } = useI18n()
       <span class="hidden sm:inline" aria-hidden="true">/</span>
       <span class="truncate font-bold text-slate-800">{{ props.page }}</span>
     </div>
-    <div class="flex shrink-0 items-center gap-1 sm:gap-2"><slot /></div>
+    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
+      <slot />
+    </div>
   </header>
 </template>
