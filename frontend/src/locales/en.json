@@ -52,7 +52,9 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "backOffice": "Back office",
-    "menu": "Menu"
+    "menu": "Menu",
+    "debts": "Debts",
+    "posDebts": "Debts"
   },
   "stock": {
     "title": "Inventory",
@@ -870,6 +872,48 @@
       "Silver": "Silver",
       "Gold": "Gold",
       "Diamond": "Diamond"
+    }
+  },
+  "debts": {
+    "title": "Outstanding debts",
+    "subtitle": "Review member balances and record repayments.",
+    "search": "Search name, code, or phone...",
+    "count": "{count} member with balance | {count} members with balance",
+    "empty": "No outstanding balances found.",
+    "member": "Member",
+    "balance": "Outstanding balance",
+    "outstandingTotal": "Total outstanding",
+    "membersOwing": "Members with a balance",
+    "paidTotal": "Total repaid",
+    "paymentCount": "Payments recorded",
+    "lifetimeSpend": "Lifetime spend",
+    "pay": "Record payment",
+    "payTitle": "Record debt payment",
+    "method": "Payment method",
+    "currency": "Payment currency",
+    "amount": "Amount received",
+    "note": "Note (optional)",
+    "confirmPayment": "Record payment",
+    "paymentConflict": "The balance changed or the payment exceeds the amount owed. Refresh and try again.",
+    "paymentInvalid": "Enter a valid payment amount.",
+    "serverError": "The server could not confirm this payment. The balance has been refreshed; check it before retrying.",
+    "endpointUnavailable": "The debt payment endpoint is unavailable. Restart the backend and try again.",
+    "permissionDenied": "Your account is not allowed to record debt payments. Sign in again or ask an admin to check your access.",
+    "requestFailed": "Payment request failed (HTTP {status}). Check the backend terminal for the error.",
+    "unknownRequestError": "The payment request failed unexpectedly. Check the browser console for details.",
+    "receiptTitle": "Debt payment receipt",
+    "receiptNo": "Payment #",
+    "date": "Date",
+    "cashier": "Cashier",
+    "paid": "Received",
+    "appliedUsd": "Applied to debt (USD)",
+    "balanceBefore": "Balance before",
+    "balanceAfter": "Balance after",
+    "reprint": "Print last receipt",
+    "methods": {
+      "CASH": "Cash",
+      "KHQR": "KHQR",
+      "BANK": "Bank"
     }
   }
 }

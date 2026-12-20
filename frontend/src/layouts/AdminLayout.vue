@@ -25,6 +25,7 @@ type NavName =
   | 'stock'
   | 'transfers'
   | 'members'
+  | 'debts'
   | 'users'
   | 'settings'
 
@@ -45,6 +46,7 @@ const NAV: NavEntry[] = [
   { kind: 'link', name: 'stock', icon: 'stock' },
   { kind: 'link', name: 'transfers', icon: 'transfer' },
   { kind: 'link', name: 'members', icon: 'member' },
+  { kind: 'link', name: 'debts', icon: 'debt' },
   { kind: 'link', name: 'users', icon: 'user' },
   { kind: 'link', name: 'settings', icon: 'setting' },
 ]
