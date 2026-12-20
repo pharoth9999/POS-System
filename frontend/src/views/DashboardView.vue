@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -9,17 +10,35 @@ import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import PerformanceChart from '@/components/dashboard/PerformanceChart.vue'
 import SaleDetailsModal from '@/components/dashboard/SaleDetailsModal.vue'
+import StockAlertsModal from '@/components/dashboard/StockAlertsModal.vue'
 import StockStatusBadge from '@/components/products/StockStatusBadge.vue'
+import { saleService } from '@/services/saleService'
+import { stockService } from '@/services/stockService'
+import { locationService } from '@/services/locationService'
+import { paymentBreakdown } from '@/utils/dashboard'
+import { money } from '@/utils/money'
+import type { StockReportRow } from '@/services/reportService'
 import { reportService, type Dashboard } from '@/services/reportService'
 import { cambodiaToday, dashboardRange, type DashboardPeriod } from '@/utils/dashboard'
 import { formatMoney } from '@/utils/formatMoney'
 import { formatDate } from '@/utils/formatDate'
-import { formatQuantity } from '@/utils/quantity'
+import { formatQuantity, unitLabel } from '@/utils/quantity'
 import type { TableColumn } from '@/types'
 
 const { t, locale } = useI18n()
-const period = ref<DashboardPeriod>('today')
-const range = ref(dashboardRange('today'))
+const router = useRouter()
+const saved = window.history.state?.dashboardSelection
+const period = ref<DashboardPeriod>(saved?.period ?? 'today')
+const range = ref<{ from: string; to: string }>(saved?.range ?? dashboardRange('today'))
+onBeforeRouteLeave(() => {
+  window.history.replaceState(
+    {
+      ...window.history.state,
+      dashboardSelection: { period: period.value, range: { ...range.value } },
+    },
+    '',
+  )
+})
 const data = ref<Dashboard | null>(null)
 const loading = ref(true)
 const failed = ref(false)
@@ -30,8 +49,46 @@ const allFailed = ref(false)
 const page = ref(1)
 const limit = ref(20)
 const receiptId = ref<string | null>(null)
-const paymentDetails = ref<HTMLDetailsElement | null>(null)
+const listMode = ref<'sales' | 'transactions'>('transactions')
+const alertStatus = ref<'OUT' | 'LOW' | null>(null)
 const paymentOpen = ref(false)
+const paymentAmounts = ref<Record<string, ReturnType<typeof paymentBreakdown>>>({})
+const debtorCount = ref<number | null>(null)
+const stockProduct = ref<StockReportRow | null>(null)
+const stockRows = ref<{ id: string; name: string; quantity: string; unit: string }[]>([])
+const stockLoading = ref(false)
+const stockFailed = ref(false)
+let stockRequest = 0
+async function showStock(item: StockReportRow) {
+  const request = ++stockRequest
+  stockProduct.value = item
+  stockLoading.value = true
+  stockFailed.value = false
+  stockRows.value = []
+  try {
+    const locations = (await locationService.list()).filter(
+      (location) => location.isActive && location.type !== 'TRANSIT',
+    )
+    const rows = await Promise.all(
+      locations.map(async (loc) => {
+        const levels = await stockService.allLevels(loc.id)
+        const level = levels.find((itemLevel) => itemLevel.productId === item.productId)
+        return {
+          id: loc.id,
+          name: loc.name,
+          quantity: level?.available ?? '0',
+          unit: unitLabel(level?.product.unit, locale.value),
+        }
+      }),
+    )
+    if (request === stockRequest) stockRows.value = rows
+  } catch {
+    if (request === stockRequest) stockFailed.value = true
+  } finally {
+    if (request === stockRequest) stockLoading.value = false
+  }
+}
+
 let requestId = 0
 const regionalLocale = computed(() => (locale.value === 'km' ? 'km-KH' : 'en-US'))
 const dateLocale = computed(() => (locale.value === 'km' ? 'en-GB' : 'en-US'))
@@ -48,13 +105,19 @@ const invalidRange = computed(
 const metrics = computed(() =>
   data.value
     ? [
-        { key: 'sales', value: amount(data.value.salesUsd) },
-        { key: 'profit', value: amount(data.value.profitUsd), profit: true },
+        { key: 'sales', icon: 'cart' as const, value: amount(data.value.salesUsd) },
+        {
+          key: 'profit',
+          icon: 'dashboard' as const,
+          value: amount(data.value.profitUsd),
+          profit: true,
+        },
         {
           key: 'transactions',
+          icon: 'history' as const,
           value: new Intl.NumberFormat(regionalLocale.value).format(data.value.salesCount),
         },
-        { key: 'collected', value: amount(data.value.collectedUsd) },
+        { key: 'collected', icon: 'debt' as const, value: amount(data.value.collectedUsd) },
       ]
     : [],
 )
@@ -81,6 +144,10 @@ const methods = (row: Dashboard['customers'][number]) =>
     ...row.paymentMethods.map((method) => t(`dashboard.paymentMethods.${method}`)),
     ...(row.creditUsd !== '0.00' ? [t('dashboard.creditOnly')] : []),
   ].join(' + ') || t('dashboard.creditOnly')
+const recentMethods = (row: Dashboard['customers'][number]) =>
+  paymentAmounts.value[row.id]
+    ?.map((entry) => `${t(`dashboard.paymentMethods.${entry.method}`)} ${amount(entry.amount)}`)
+    .join(' + ') || methods(row)
 async function load() {
   const current = ++requestId
   if (invalidRange.value) {
@@ -92,7 +159,23 @@ async function load() {
   failed.value = false
   try {
     const result = await reportService.dashboard({ ...range.value, limit: 5 })
-    if (current === requestId) data.value = result
+    if (current === requestId) {
+      data.value = result
+      paymentAmounts.value = {}
+      void Promise.allSettled(
+        result.customers.map(async (row) => {
+          const detail = await saleService.get(row.id)
+          if (current === requestId) paymentAmounts.value[row.id] = paymentBreakdown(detail)
+        }),
+      )
+      debtorCount.value = null
+      void Promise.resolve(reportService.debts({ ...range.value }))
+        .then((report) => {
+          if (current === requestId)
+            debtorCount.value = report?.rows.filter((row) => money(row.balanceUsd).gt(0)).length
+        })
+        .catch(() => {})
+    }
   } catch {
     if (current === requestId) failed.value = true
   } finally {
@@ -119,13 +202,16 @@ function changeLimit(value: number) {
   page.value = 1
 }
 function openMetric(key: string) {
-  if (key === 'sales' || key === 'transactions') openAll()
-  else if (key === 'collected' && paymentDetails.value) {
-    paymentDetails.value.open = true
-    paymentOpen.value = true
+  if (key === 'profit') {
+    void router.push({ name: 'reports', query: { tab: 'profit', ...range.value } })
+  } else if (key === 'collected') {
+    paymentOpen.value = !paymentOpen.value
+  } else if (key === 'sales' || key === 'transactions') {
+    openAll(key)
   }
 }
-function openAll() {
+function openAll(mode: 'sales' | 'transactions' = 'transactions') {
+  listMode.value = mode
   page.value = 1
   allOpen.value = true
   void loadAll()
@@ -148,7 +234,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="dashboard mx-auto max-w-[1600px] space-y-5" :lang="locale">
+  <section class="dashboard mx-auto max-w-[1600px] space-y-4" :lang="locale">
     <header class="dashboard-header flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="dashboard-title font-semibold tracking-tight">{{ t('dashboard.title') }}</h1>
@@ -159,16 +245,34 @@ onMounted(load)
           >
         </p>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <BaseSelect v-model="period" :label="t('dashboard.date')" hide-label class="w-44">
-          <option
+      <div class="dashboard-date-filters flex flex-wrap items-center justify-end gap-2">
+        <div
+          class="hidden flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 md:flex"
+          role="group"
+          :aria-label="t('dashboard.date')"
+        >
+          <BaseButton
             v-for="option in ['today', 'yesterday', 'week', 'month', 'custom'] as const"
             :key="option"
-            :value="option"
+            variant="ghost"
+            size="sm"
+            class="dashboard-period"
+            :aria-pressed="period === option"
+            @click="period = option"
+            >{{ t(`dashboard.periods.${option}`) }}</BaseButton
           >
-            {{ t(`dashboard.periods.${option}`) }}
-          </option>
-        </BaseSelect>
+        </div>
+        <div class="md:hidden">
+          <BaseSelect v-model="period" :label="t('dashboard.date')" hide-label class="w-44">
+            <option
+              v-for="option in ['today', 'yesterday', 'week', 'month', 'custom'] as const"
+              :key="option"
+              :value="option"
+            >
+              {{ t(`dashboard.periods.${option}`) }}
+            </option>
+          </BaseSelect>
+        </div>
         <template v-if="period === 'custom'">
           <label class="text-sm text-slate-600"
             >{{ t('reports.from')
@@ -208,14 +312,13 @@ onMounted(load)
       <div class="dashboard-financial">
         <div class="dashboard-metrics">
           <article v-for="metric in metrics" :key="metric.key" class="dashboard-metric">
-            <component
-              :is="metric.profit ? 'div' : BaseButton"
-              :variant="metric.profit ? undefined : 'ghost'"
+            <BaseButton
+              variant="ghost"
               class="dashboard-metric-trigger"
               :aria-label="
-                metric.profit
-                  ? undefined
-                  : `${metric.key === 'collected' ? t('dashboard.paymentDetails') : t('dashboard.openMetric', { metric: t(`dashboard.${metric.key}`) })}: ${metric.value}`
+                metric.key === 'collected'
+                  ? t('dashboard.paymentDetails')
+                  : t('dashboard.openMetric', { metric: t(`dashboard.${metric.key}`) })
               "
               :aria-haspopup="
                 metric.key === 'sales' || metric.key === 'transactions' ? 'dialog' : undefined
@@ -224,7 +327,13 @@ onMounted(load)
               :aria-expanded="metric.key === 'collected' ? paymentOpen : undefined"
               @click="openMetric(metric.key)"
             >
-              <span class="dashboard-metric-label block">{{ t(`dashboard.${metric.key}`) }}</span>
+              <span class="dashboard-metric-heading"
+                ><span class="dashboard-icon" :data-metric="metric.key"
+                  ><BaseIcon :name="metric.icon" class="size-4" /></span
+                ><span class="dashboard-metric-label block">{{
+                  t(`dashboard.${metric.key}`)
+                }}</span></span
+              >
               <span
                 class="dashboard-metric-value block font-semibold tabular-nums"
                 :class="
@@ -236,97 +345,49 @@ onMounted(load)
                 "
                 >{{ metric.value }}</span
               >
-              <BaseIcon
-                v-if="!metric.profit"
-                name="chevron-right"
-                class="dashboard-metric-arrow size-3"
-              />
-            </component>
+              <span
+                v-if="metric.profit && data.salesCount > 0"
+                class="block text-xs text-slate-500 mt-1"
+                >{{ t('dashboard.recordedProfit') }}</span
+              >
+              <BaseIcon name="chevron-right" class="dashboard-metric-arrow size-3" />
+            </BaseButton>
           </article>
         </div>
       </div>
-      <details
+      <section
+        v-if="paymentOpen"
         id="dashboard-payment-details"
-        ref="paymentDetails"
-        class="dashboard-payment-details dashboard-panel"
-        @toggle="paymentOpen = ($event.target as HTMLDetailsElement).open"
+        class="dashboard-panel dashboard-payment-details"
+        :aria-label="t('dashboard.paymentDetails')"
       >
-        <summary class="dashboard-disclosure">
-          <span>{{ t('dashboard.paymentDetails') }}</span>
-          <BaseIcon name="chevron-down" class="dashboard-disclosure-icon size-4 text-slate-500" />
-        </summary>
         <div class="dashboard-collections">
           <article v-for="item in collections" :key="item.key" class="dashboard-collection">
             <h2 class="text-sm text-slate-500">{{ t(`dashboard.${item.key}`) }}</h2>
             <p class="mt-2 text-xl font-semibold tabular-nums">{{ amount(item.value) }}</p>
           </article>
         </div>
-      </details>
-      <div class="dashboard-grid grid gap-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
-        <section
-          class="dashboard-panel dashboard-sales min-w-0 overflow-hidden"
-          :class="{ 'is-empty': !data.customers.length }"
-        >
-          <header class="dashboard-panel-header">
-            <h2 class="dashboard-section-title">{{ t('dashboard.recentSales') }}</h2>
-            <BaseButton variant="ghost" size="sm" @click="openAll"
-              >{{ t('dashboard.viewAll') }} →</BaseButton
-            >
-          </header>
-          <BaseTable
-            v-if="data.customers.length"
-            :columns="columns"
-            :rows="data.customers"
-            row-key="id"
-            flush
-          >
-            <template #cell-createdAt="{ value }"
-              ><span class="whitespace-nowrap text-sm text-slate-600">{{
-                formatDate(
-                  String(value),
-                  period === 'today' || period === 'yesterday' ? 'time' : 'datetime',
-                  regionalLocale,
-                )
-              }}</span></template
-            >
-            <template #cell-receiptNo="{ row }"
-              ><BaseButton
-                variant="ghost"
-                size="sm"
-                class="!min-h-11 !px-0 !text-sm !text-blue-700"
-                @click="receiptId = row.id"
-                >{{ row.receiptNo }}</BaseButton
-              ></template
-            >
-            <template #cell-customerName="{ value }"
-              ><span class="text-sm" :title="String(value || t('dashboard.walkIn'))">{{
-                value || t('dashboard.walkIn')
-              }}</span></template
-            >
-            <template #cell-totalUsd="{ value }"
-              ><span class="whitespace-nowrap text-sm font-semibold">{{
-                amount(String(value))
-              }}</span></template
-            >
-            <template #cell-paymentMethods="{ row }"
-              ><span class="text-sm text-slate-600">{{ methods(row) }}</span></template
-            >
-            <template #empty>{{ t('dashboard.noSales') }}</template>
-          </BaseTable>
-          <p v-else class="dashboard-empty px-5 py-6 text-sm text-slate-500">
-            {{ t('dashboard.noSales') }}
-          </p>
+      </section>
+      <div class="dashboard-grid grid gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <section class="dashboard-panel dashboard-chart min-w-0 p-4">
+          <PerformanceChart :rows="data.performance" :end-date="range.to">
+            <template #reports>
+              <RouterLink :to="{ name: 'reports', query: { ...range } }" class="dashboard-link"
+                >{{ t('dashboard.viewReports') }} →</RouterLink
+              >
+            </template>
+          </PerformanceChart>
         </section>
         <section class="dashboard-panel min-w-0">
           <header class="dashboard-panel-header">
             <h2 class="dashboard-section-title">{{ t('dashboard.debtTitle') }}</h2>
-            <RouterLink :to="{ name: 'members' }" class="dashboard-link"
-              >{{ t('dashboard.viewAllDebts') }} →</RouterLink
+            <RouterLink
+              :to="{ name: 'reports', query: { tab: 'debts', ...range } }"
+              class="dashboard-link"
+              >{{ t('dashboard.viewAll') }} →</RouterLink
             >
           </header>
-          <div
-            class="dashboard-debt-total flex flex-wrap items-center justify-between gap-2 px-5 pt-4"
-          >
+          <div class="dashboard-debt-total mx-5 mt-4 flex flex-col gap-1">
             <span class="text-sm text-slate-600">{{ t('dashboard.balanceNow') }}</span
             ><strong
               class="text-2xl font-semibold tabular-nums"
@@ -334,6 +395,9 @@ onMounted(load)
               >{{ amount(data.debtUsd) }}</strong
             >
           </div>
+          <p v-if="debtorCount !== null" class="px-5 pt-2 text-sm text-slate-500">
+            {{ t('dashboard.debtorCount', { count: debtorCount }) }}
+          </p>
           <ul class="px-5 py-2">
             <li
               v-for="debtor in data.debtors.slice(0, 3)"
@@ -354,15 +418,49 @@ onMounted(load)
             {{ t('dashboard.noOutstandingDebt') }}
           </p>
         </section>
-        <section class="dashboard-panel dashboard-chart min-w-0 p-5">
-          <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 class="dashboard-section-title">{{ t('dashboard.performance') }}</h2>
-            <RouterLink :to="{ name: 'reports' }" class="dashboard-link"
-              >{{ t('dashboard.viewReports') }} →</RouterLink
-            >
-          </div>
-          <PerformanceChart :rows="data.performance" />
-        </section>
+        <div class="min-w-0 space-y-3">
+          <section
+            class="dashboard-panel dashboard-sales min-w-0 overflow-hidden"
+            :class="{ 'is-empty': !data.customers.length }"
+          >
+            <header class="dashboard-panel-header">
+              <h2 class="dashboard-section-title">{{ t('dashboard.recentSales') }}</h2>
+              <BaseButton variant="ghost" size="sm" @click="openAll()"
+                >{{ t('dashboard.viewAll') }} →</BaseButton
+              >
+            </header>
+            <div v-if="data.customers.length" class="divide-y divide-slate-100">
+              <BaseButton
+                v-for="row in data.customers"
+                :key="row.id"
+                variant="ghost"
+                class="w-full !rounded-none !justify-start !text-left !px-4 !py-3"
+                @click="receiptId = row.id"
+              >
+                <span
+                  class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)]"
+                >
+                  <span class="font-medium break-words">{{
+                    row.customerName || t('dashboard.walkIn')
+                  }}</span>
+                  <span class="text-right font-semibold sm:order-3">{{
+                    amount(row.totalUsd)
+                  }}</span>
+                  <span class="text-xs text-slate-500 sm:order-2">{{
+                    formatDate(row.createdAt, 'datetime', dateLocale)
+                  }}</span>
+                  <span
+                    class="text-right text-sm font-normal break-words sm:order-4 sm:text-left"
+                    >{{ recentMethods(row) }}</span
+                  >
+                </span>
+              </BaseButton>
+            </div>
+            <p v-else class="dashboard-empty px-5 py-6 text-sm text-slate-500">
+              {{ t('dashboard.noSales') }}
+            </p>
+          </section>
+        </div>
         <section class="dashboard-panel min-w-0">
           <header class="dashboard-panel-header">
             <h2 class="dashboard-section-title">{{ t('dashboard.stockAlerts') }}</h2>
@@ -370,14 +468,26 @@ onMounted(load)
               >{{ t('dashboard.viewInventory') }} →</RouterLink
             >
           </header>
-          <div class="dashboard-stock-counts flex gap-6 px-5 pt-4">
-            <span class="dashboard-stock-count text-red-700"
-              >{{ t('dashboard.outOfStock') }} <strong>{{ data.outOfStockCount }}</strong></span
-            ><span class="dashboard-stock-count text-amber-700"
-              >{{ t('dashboard.lowStockLabel') }} <strong>{{ data.lowOnlyCount }}</strong></span
+          <div class="dashboard-stock-counts flex flex-wrap gap-2 px-4 pt-3">
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              class="dashboard-stock-count bg-red-50 text-red-700 hover:bg-red-100"
+              aria-haspopup="dialog"
+              @click="alertStatus = 'OUT'"
+              >{{ t('dashboard.outOfStock') }}
+              <strong>{{ data.outOfStockCount }}</strong></BaseButton
+            >
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              class="dashboard-stock-count bg-orange-50 text-orange-800 hover:bg-orange-100"
+              aria-haspopup="dialog"
+              @click="alertStatus = 'LOW'"
+              >{{ t('dashboard.lowStockLabel') }}
+              <strong>{{ data.lowOnlyCount }}</strong></BaseButton
             >
           </div>
-
           <ul class="px-5 py-2">
             <li
               v-for="item in data.lowStock.slice(0, 3)"
@@ -385,7 +495,13 @@ onMounted(load)
               class="dashboard-stock-row flex items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0"
             >
               <div class="min-w-0">
-                <p class="truncate text-sm text-slate-700" :title="name(item)">{{ name(item) }}</p>
+                <BaseButton
+                  variant="ghost"
+                  size="sm"
+                  class="!px-0 !text-left"
+                  @click="showStock(item)"
+                  >{{ name(item) }}</BaseButton
+                >
                 <p class="mt-0.5 text-sm text-slate-500">{{ location(item) }}</p>
               </div>
               <span
@@ -400,34 +516,28 @@ onMounted(load)
           </p>
         </section>
       </div>
-      <details class="dashboard-panel dashboard-top-products">
-        <summary class="dashboard-disclosure">
-          <span>{{ t('dashboard.topProducts') }}</span
-          ><BaseIcon name="chevron-down" class="dashboard-disclosure-icon size-4 text-slate-500" />
-        </summary>
-        <div
-          v-if="data.topProducts.length"
-          class="grid gap-4 border-t border-slate-100 p-5 sm:grid-cols-2 xl:grid-cols-5"
-        >
-          <article
-            v-for="(product, index) in data.topProducts"
-            :key="product.id"
-            class="flex min-w-0 gap-3"
-          >
-            <span class="text-sm font-medium text-slate-500">{{ index + 1 }}</span>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium" :title="name(product)">{{ name(product) }}</p>
-              <p class="mt-1 text-sm text-slate-600">
-                {{ t('dashboard.quantitySold', { quantity: formatQuantity(product.quantity) }) }} ·
-                <span class="font-semibold text-slate-700">{{ amount(product.salesUsd) }}</span>
-              </p>
-            </div>
-          </article>
-        </div>
-        <p v-else class="px-5 pb-4 text-sm text-slate-500">{{ t('dashboard.noTopProducts') }}</p>
-      </details>
     </template>
-    <BaseModal v-model:open="allOpen" :title="t('dashboard.recentSales')" size="lg">
+    <BaseModal
+      v-model:open="allOpen"
+      :title="t(listMode === 'sales' ? 'dashboard.sales' : 'dashboard.transactions')"
+      size="lg"
+    >
+      <p class="mb-3 text-sm text-slate-600">
+        {{ formatDate(range.from, 'date', dateLocale) }} —
+        {{ formatDate(range.to, 'date', dateLocale) }}
+      </p>
+      <dl v-if="listMode === 'sales' && data" class="mb-4 grid gap-2 sm:grid-cols-3">
+        <div
+          v-for="entry in collections.filter((item) =>
+            ['cashFromSales', 'khqrReceived', 'newCredit'].includes(item.key),
+          )"
+          :key="entry.key"
+          class="rounded-lg bg-slate-50 p-3"
+        >
+          <dt class="text-sm text-slate-600">{{ t(`dashboard.${entry.key}`) }}</dt>
+          <dd class="font-semibold">{{ amount(entry.value) }}</dd>
+        </div>
+      </dl>
       <p v-if="allFailed" role="alert" class="mb-3 text-sm text-red-700">
         {{ t('reports.loadFailed') }}
         <BaseButton variant="ghost" @click="loadAll">{{ t('dashboard.retry') }}</BaseButton>
@@ -440,7 +550,7 @@ onMounted(load)
         flush
       >
         <template #cell-createdAt="{ value }">{{
-          formatDate(String(value), 'datetime', regionalLocale)
+          formatDate(String(value), 'datetime', dateLocale)
         }}</template>
         <template #cell-receiptNo="{ row }"
           ><BaseButton variant="ghost" size="sm" @click="receiptId = row.id">{{
@@ -461,6 +571,37 @@ onMounted(load)
         @update:limit="changeLimit"
       />
     </BaseModal>
+    <StockAlertsModal :status="alertStatus" @close="alertStatus = null" />
+    <BaseModal
+      :open="!!stockProduct"
+      :title="stockProduct ? name(stockProduct) : ''"
+      @update:open="stockProduct = null"
+    >
+      <p class="mb-3 text-sm">{{ t('dashboard.availableByLocation') }}</p>
+      <p v-if="stockLoading">{{ t('common.loading') }}</p>
+      <p v-else-if="stockFailed" role="alert">{{ t('reports.loadFailed') }}</p>
+      <ul v-else class="divide-y divide-slate-100">
+        <li v-for="row in stockRows" :key="row.id" class="flex justify-between py-3">
+          <span>{{ row.name }}</span
+          ><strong>{{ formatQuantity(row.quantity) }} {{ row.unit }}</strong>
+        </li>
+      </ul>
+      <template #footer
+        ><RouterLink :to="{ name: 'stock' }" class="dashboard-link">{{
+          t('dashboard.viewInventory')
+        }}</RouterLink
+        ><RouterLink
+          v-if="
+            stockRows.some(
+              (row) => row.id !== stockProduct?.locationId && money(row.quantity).gt(0),
+            )
+          "
+          :to="{ name: 'transferNew' }"
+          class="dashboard-link"
+          >{{ t('nav.transfers') }}</RouterLink
+        ></template
+      >
+    </BaseModal>
     <SaleDetailsModal v-model:id="receiptId" />
   </section>
 </template>
@@ -470,7 +611,7 @@ onMounted(load)
   font-size: 14px;
   line-height: 1.65;
   color: #172033;
-  background: #f7f8fa;
+  background: #f6f8fc;
 }
 .dashboard-title {
   font-size: 28px;
@@ -485,7 +626,7 @@ onMounted(load)
   min-width: 0;
   padding: 0;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
 }
 
@@ -518,7 +659,7 @@ onMounted(load)
 }
 .dashboard-panel {
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
 }
 .dashboard-panel-header {
@@ -554,12 +695,14 @@ onMounted(load)
 }
 .dashboard-stock-count {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 999px;
   gap: 10px;
   font-size: 14px;
 }
 .dashboard-stock-count strong {
-  font-size: 26px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
@@ -602,7 +745,7 @@ onMounted(load)
     padding: 18px;
   }
   .dashboard-panel-header {
-    padding: 12px 16px;
+    padding: 6px 16px;
   }
   .dashboard-sales :deep(th),
   .dashboard-sales :deep(td) {
@@ -718,6 +861,94 @@ button.dashboard-metric-trigger:focus-visible {
 @media (max-width: 1439px) {
   .dashboard-metric-trigger {
     padding: 18px;
+  }
+}
+@media (max-width: 639px) {
+  .dashboard-date-filters {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .dashboard-date-filters label {
+    display: flex;
+    flex: 1 1 130px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .dashboard-date-filters input {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .dashboard-metric-trigger {
+    padding: 14px;
+  }
+  .dashboard-metric-label {
+    min-height: 3em;
+  }
+  .dashboard-metric-value {
+    font-size: 26px;
+  }
+  .dashboard-panel-header {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .dashboard-stock-counts {
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  .dashboard-collections {
+    gap: 20px 16px;
+  }
+  .dashboard-collection p {
+    overflow-wrap: anywhere;
+  }
+}
+.dashboard-metric-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dashboard-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+.dashboard-icon[data-metric='profit'] {
+  background: #ecfdf5;
+  color: #15803d;
+}
+.dashboard-icon[data-metric='transactions'] {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+.dashboard-icon[data-metric='collected'] {
+  background: #ecfeff;
+  color: #0e7490;
+}
+.dashboard-period {
+  min-height: 44px;
+}
+.dashboard-period[aria-pressed='true'] {
+  background: #2563eb;
+  color: white;
+}
+.dashboard-metric-value {
+  margin-top: 12px;
+}
+.dashboard-debt-total strong {
+  font-size: 30px;
+}
+@media (max-width: 639px) {
+  .dashboard-metric-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
   }
 }
 </style>

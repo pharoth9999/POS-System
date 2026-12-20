@@ -75,3 +75,31 @@ Production readiness: the development DOM contains `__vue-devtools-container__`;
 Build, explicit type-check, strict lint, 137 tests across 33 files, and `git diff --check` passed. Dashboard tests verify card actions, selected-range modal requests, disclosures and genuine zero-data states; the new PerformanceChart test covers localized keyboard tooltips, exact zero/negative values and Escape. Production code contains no example financial data. Business records, private env, backend, shared services/types, routes and global styling were not changed.
 
 A final fetch and non-destructive check still show develop `2626de6`, 66 commits ahead, with the same seven pre-existing conflict files. No additional conflicting paths were introduced; the approved locale files still require future reconciliation. This pass stops for user review without committing, pushing or integrating branches.
+
+## Phone and tablet responsiveness — 2026-12-15
+
+The existing four metrics, payment disclosure and date presets are retained. On phones the date controls wrap, custom date inputs fill their columns, and metric labels reserve two lines. Payment values can wrap instead of widening the page. The operations panels use a single column below 1280px. The seven-day chart keeps readable labels on phones inside a horizontally scrollable, named keyboard-focusable region; its tooltips still expose exact values. Desktop chart geometry and financial calculations are unchanged.
+
+The shared AppHeader now wraps its controls only when needed, resolving overflow at 320px while retaining the sidebar toggle, language, account and logout controls. No authentication, API or global CSS changes are involved.
+
+## Shop owner overview, 19 December 2026
+
+The four cards show period sales, gross profit, receipt count and collections. Desktop preset buttons and the mobile date selector share one period model. Money collected opens or closes the payment breakdown. Cash and KHQR are components of sales payments. Collections already includes sales payments and debt repayments. Credit at sale describes the original receipt, even if the customer later repays it.
+
+The seven-day chart ends on the selected range’s final date. Each bar uses the report API’s daily totals. Both profit queries deduct quantity times the unit cost recorded on each sale item. Current debt appears alongside the chart. View all opens the debts tab of Reports, while individual customer links open member history. Recent sales and stock alerts form the next row. All three stock preview rows use the API’s urgency ordering and configured threshold.
+
+Browser checks compared Today, Yesterday, This week and This month against the local dashboard API. They also covered the payment disclosure, receipt modal, full receipt list, debt report, member history route, inventory route, chart tooltip, custom dates and retry after a simulated service failure. Screenshots cover Khmer and English at 1366, 1440, 1920, 768 and 390 pixels wide.
+
+### Final review refinements
+
+The Money collected card toggles payment details. The breakdown occupies space only while open. Total sales opens the period’s sales list with cash, KHQR and credit totals; individual receipts show the recorded tenders. Transactions opens the paginated receipt list. Gross profit opens the profit report with the same inclusive dates. Returning with the browser Back button restores the dashboard selection for that history entry. Numeric Khmer dashboard dates use day/month/year in Phnom Penh time.
+
+Top products sits immediately under Recent sales. Each stock count opens a list across locations using the report’s configured stock status and active products, matching the population counted by the dashboard. The Stock management link remains available.
+
+In the local sample, the completed sales on 14 and 17 December 2026 have totals of USD 70 and USD 50 and no sale item rows. The sample debt-history seed creates sale headers and tenders without product lines. With no recorded item cost to deduct, the API reports the same gross profit and sales. Normal checkout records unit cost on the sale item; changing the current catalog price does not rewrite that historical cost.
+
+### Final chart and transaction overview
+
+The chart has its own seven-day, thirty-day and twelve-completed-month controls ending at the dashboard's selected end date (the monthly mode uses the previous completed calendar month). It reads grouped profit data, fills dates with no completed sales with zeroes, and uses the existing sales report for the previous equivalent period. Sales percentage is omitted for unavailable or zero previous sales. The API does not expose complete historical cost coverage, so profit percentages are omitted and recorded-profit labels warn about missing cost data.
+
+The five recent transactions load the persisted tender details through the existing sale endpoint. Stored USD equivalents are netted by payment method after change, and credit comes from the receipt. If a receipt cannot load, the preview retains its method labels. The receipt modal and full paginated list still open normally. Current debtor count uses all positive balances from the debt report. Stock product details read available quantities across active physical locations through existing stock endpoints. Transfers require the user to open and complete the existing workflow. Top Products is removed from the dashboard only.

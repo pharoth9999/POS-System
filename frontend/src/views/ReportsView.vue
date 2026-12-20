@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -7,6 +8,7 @@ import BaseTable from '@/components/base/BaseTable.vue'
 import { useToast } from '@/composables/useToast'
 import { reportService, type DateRange, type MemberLevelSummary } from '@/services/reportService'
 import { saveFile } from '@/utils/download'
+import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
 import type { TableColumn } from '@/types'
 
@@ -14,10 +16,15 @@ type Kind = 'sales' | 'profit' | 'stock' | 'debts' | 'members'
 const { t, locale } = useI18n()
 const toast = useToast()
 const tabs: Kind[] = ['sales', 'profit', 'stock', 'debts', 'members']
-const active = ref<Kind>('sales')
+const route = useRoute()
+const active = ref<Kind>(
+  route?.query.tab === 'profit' ? 'profit' : route?.query.tab === 'debts' ? 'debts' : 'sales',
+)
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Phnom_Penh' })
-const from = ref(today.slice(0, 7) + '-01')
-const to = ref(today)
+const queryDate = (value: unknown, fallback: string) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback
+const from = ref(queryDate(route?.query.from, today.slice(0, 7) + '-01'))
+const to = ref(queryDate(route?.query.to, today))
 const groupBy = ref<'day' | 'month'>('day')
 const locationId = ref('')
 const locations = ref<Array<{ id: string; code: string; name: string }>>([])
@@ -68,6 +75,10 @@ const dateQuery = computed<DateRange>(() => ({ from: from.value, to: to.value })
 function formatReportMoney(value: string) {
   return formatMoney(value, { locale: locale.value === 'km' ? 'km-KH' : 'en-US' })
 }
+const displayPeriod = (period: string) =>
+  locale.value === 'km' && /^\d{4}-\d{2}-\d{2}$/.test(period)
+    ? formatDate(period, 'date', 'en-GB')
+    : period
 const chartRows = computed(() => {
   if (active.value !== 'sales' && active.value !== 'profit') return []
   const amountKey = active.value === 'sales' ? 'salesUsd' : 'profitUsd'
@@ -81,6 +92,7 @@ const chartRows = computed(() => {
 const displayRows = computed(() =>
   rows.value.map((row, index) => {
     const formatted = { ...row }
+    if (typeof row.period === 'string') formatted.period = displayPeriod(row.period)
     if (formatted.nameEn == null && formatted.nameKm != null) {
       formatted.nameEn = formatted.nameKm
     }
@@ -246,7 +258,7 @@ onMounted(async () => {
           :key="bar.period"
           class="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm"
         >
-          <span class="truncate text-slate-600">{{ bar.period }}</span>
+          <span class="truncate text-slate-600">{{ displayPeriod(bar.period) }}</span>
           <span class="h-3 overflow-hidden rounded-full bg-slate-100">
             <span
               class="block h-full rounded-full bg-blue-600"

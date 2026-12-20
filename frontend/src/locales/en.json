@@ -720,8 +720,8 @@
     "searchDebtsPlaceholder": "Search by method or note…",
     "emptyHistoryFiltered": "No records match your search.",
     "saleStatuses": {
-      "PAID": "Paid",
       "CREDIT": "Credit",
+      "PAID": "Paid",
       "VOIDED": "Voided"
     }
   },
@@ -748,6 +748,7 @@
     "noCustomers": "No customers bought on this date.",
     "customerPreview": "Showing the latest 50 receipts.",
     "paymentMethods": {
+      "CREDIT": "Credit",
       "CASH": "Cash",
       "KHQR": "KHQR",
       "BANK": "Bank"
@@ -766,8 +767,10 @@
     "noSales": "No sales for this period.",
     "subtitle": "Sales, payments and the things that need your attention.",
     "transactions": "Transactions",
+    "paid": "Paid",
+    "onCredit": "Credit at sale",
     "currentBalance": "Current balance · all dates",
-    "collected": "Total money collected",
+    "collected": "Money collected",
     "salesPayments": "Sales payments",
     "repayments": "Debt repayments",
     "newCredit": "New credit sales",
@@ -776,7 +779,7 @@
     "viewAll": "View all",
     "viewAllDebts": "View all debts",
     "noDebts": "No outstanding customer debt.",
-    "performance": "Sales and profit",
+    "performance": "Sales and gross profit",
     "lastSeven": "7 days ending on the selected date",
     "stockAlerts": "Stock alerts",
     "viewInventory": "View inventory",
@@ -799,13 +802,20 @@
       "SHOP_C": "Shop C"
     },
     "retry": "Retry",
-    "balanceNow": "Current outstanding balance",
+    "balanceNow": "Outstanding debt",
     "outOfStock": "Out of stock",
     "lowStockLabel": "Low stock",
     "paymentDetails": "Payment details",
     "cashFromSales": "Cash received from sales",
     "debtTitle": "Customer debts",
     "openMetric": "View {metric}",
+    "debtorCount": "{count} customers with debt",
+    "availableByLocation": "Available stock by location",
+    "recordedProfit": "Recorded costs only",
+    "costWarningShort": "Cost data may be incomplete",
+    "previousComparison": "Compared with the previous equivalent period",
+    "costNotice": "Recorded costs only; missing sale costs may overstate profit. Sales comparison uses the preceding equivalent period.",
+    "chartPeriod": { "7": "7 days", "30": "30 days", "12": "12 months" },
     "sevenDays": "Last 7 days",
     "noTopProducts": "No products sold for this period.",
     "noStockAlerts": "No stock alerts.",
@@ -837,6 +847,7 @@
       "members": "Members"
     },
     "columns": {
+      "name": "Customer",
       "period": "Period",
       "salesCount": "Transactions",
       "salesUsd": "Sales (USD)",
