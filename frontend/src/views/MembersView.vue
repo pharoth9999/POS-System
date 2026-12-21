@@ -12,15 +12,19 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import { useMoney } from '@/composables/useMoney'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
+import { debtService } from '@/services/debtService'
+import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
 import { useAuthStore } from '@/stores/authStore'
-import type { Member, TableColumn } from '@/types'
-import { money } from '@/utils/money'
+import type { CreateDebtPaymentRequest, DebtPaymentResult, Member, TableColumn } from '@/types'
+import { money, toMoneyString, toWholeMoneyString } from '@/utils/money'
+import { printReceipt } from '@/utils/print'
 
 type SortOption = '' | 'nameAsc' | 'spendDesc' | 'debtDesc' | 'visitsDesc'
 type Row = Member & { actions?: never }
@@ -49,12 +53,33 @@ const deleteTarget = ref<Row | null>(null)
 const createConfirmOpen = ref(false)
 const createConfirmed = ref(false)
 const clearConfirmOpen = ref(false)
+const paymentOpen = ref(false)
+const paymentSaving = ref(false)
+const paymentError = ref('')
+const paymentErrorStatus = ref<number | null>(null)
+const paymentResult = ref<DebtPaymentResult | null>(null)
+const paymentMembers = ref<Member[]>([])
+const paymentMemberSearch = ref('')
+const paymentMemberId = ref('')
+const paymentMemberPickerOpen = ref(false)
+const paymentMembersLoading = ref(false)
+const paymentMembersError = ref('')
+const exchangeRate = ref('')
+const paymentForm = ref<CreateDebtPaymentRequest>({
+  method: 'CASH',
+  currency: 'USD',
+  amount: '',
+  note: '',
+})
 const form = ref({ name: '', phone: '' })
 const createDraft = ref({ name: '', phone: '' })
 let request = 0
 
 const detailRouteName = computed(() =>
   route.name === 'posMembers' ? 'posMemberDetail' : 'memberDetail',
+)
+const selectedPaymentMember = computed(() =>
+  paymentMembers.value.find((member) => member.id === paymentMemberId.value) ?? null,
 )
 
 const rows = computed<Row[]>(() => {
@@ -150,6 +175,150 @@ watch(search, (value, _, onCleanup) => {
   onCleanup(() => clearTimeout(timer))
 })
 watch(query, () => void load(), { immediate: true })
+
+let paymentMemberRequest = 0
+async function loadPaymentMembers() {
+  const current = ++paymentMemberRequest
+  paymentMembersLoading.value = true
+  paymentMembersError.value = ''
+  try {
+    const result = await debtService.list({
+      page: 1,
+      limit: 50,
+      search: paymentMemberSearch.value.trim() || undefined,
+    })
+    if (current === paymentMemberRequest) paymentMembers.value = result.items
+  } catch (error: unknown) {
+    if (current === paymentMemberRequest) {
+      const { isNetworkError } = toApiError(error)
+      paymentMembersError.value = isNetworkError ? 'errors.network' : 'errors.unexpected'
+    }
+  } finally {
+    if (current === paymentMemberRequest) paymentMembersLoading.value = false
+  }
+}
+
+watch(paymentOpen, (open) => {
+  if (!open) {
+    paymentMemberRequest++
+    paymentMemberPickerOpen.value = false
+  }
+})
+watch(paymentMemberSearch, (_, __, onCleanup) => {
+  if (!paymentOpen.value || !paymentMemberPickerOpen.value) return
+  const timer = setTimeout(() => void loadPaymentMembers(), 300)
+  onCleanup(() => clearTimeout(timer))
+})
+
+function openPaymentDialog() {
+  paymentMemberSearch.value = ''
+  paymentMemberId.value = ''
+  paymentMembers.value = []
+  exchangeRate.value = ''
+  void loadExchangeRate()
+  paymentMemberPickerOpen.value = false
+  paymentError.value = ''
+  paymentErrorStatus.value = null
+  paymentForm.value = { method: 'CASH', currency: 'USD', amount: '', note: '' }
+  paymentOpen.value = true
+}
+
+function openPaymentMemberPicker() {
+  if (paymentMemberPickerOpen.value) return
+  paymentMemberPickerOpen.value = true
+  paymentMemberSearch.value = ''
+  paymentMembers.value = []
+  void loadPaymentMembers()
+}
+
+function searchPaymentMembers(event: Event) {
+  paymentMemberSearch.value = (event.target as HTMLInputElement).value
+  paymentMemberId.value = ''
+  paymentMemberPickerOpen.value = true
+}
+
+function selectPaymentMember(member: Member) {
+  paymentMemberId.value = member.id
+  paymentMemberPickerOpen.value = false
+  paymentMemberSearch.value = ''
+}
+
+function paymentMemberLabel(member: Member) {
+  const balance = exchangeRate.value
+    ? `${format(member.debtBalance, 'USD')} · ${format(money(member.debtBalance).mul(exchangeRate.value), 'KHR')}`
+    : format(member.debtBalance, 'USD')
+  return `${member.name} · ${member.code} · ${balance}`
+}
+
+async function loadExchangeRate() {
+  try {
+    exchangeRate.value = (await exchangeRateService.current()).rate
+  } catch {
+    exchangeRate.value = ''
+  }
+}
+
+function fillExactDebtPayment() {
+  const member = selectedPaymentMember.value
+  if (!member) return
+  paymentForm.value.amount = paymentForm.value.currency === 'USD'
+    ? toMoneyString(member.debtBalance)
+    : exchangeRate.value
+      ? toWholeMoneyString(money(member.debtBalance).times(exchangeRate.value))
+      : ''
+}
+
+async function submitDebtPayment() {
+  const target = selectedPaymentMember.value
+  if (!target || paymentSaving.value) return
+  paymentSaving.value = true
+  paymentError.value = ''
+  paymentErrorStatus.value = null
+  try {
+    paymentResult.value = await debtService.pay(target.id, {
+      ...paymentForm.value,
+      amount: String(paymentForm.value.amount).trim(),
+      note: paymentForm.value.note?.trim() || undefined,
+    })
+    paymentOpen.value = false
+    toast.success(t('members.debtPaymentRecorded'))
+    await load()
+    try {
+      await printReceipt('80mm')
+    } catch {
+      // Payment is saved; its receipt can be printed again from the member list.
+    }
+  } catch (cause) {
+    const apiError = toApiError(cause)
+    paymentError.value =
+      apiError.status === 409
+        ? 'debts.paymentConflict'
+        : apiError.status === 400
+          ? 'debts.paymentInvalid'
+          : apiError.status === 404
+            ? 'debts.endpointUnavailable'
+            : (apiError.status ?? 0) >= 500
+              ? 'debts.serverError'
+              : apiError.status === 401 || apiError.status === 403
+                ? 'debts.permissionDenied'
+                : apiError.isNetworkError
+                  ? 'errors.network'
+                  : apiError.status !== null
+                    ? 'debts.requestFailed'
+                    : 'debts.unknownRequestError'
+    paymentErrorStatus.value = apiError.status
+    try {
+      const refreshed = await memberService.get(target.id)
+      paymentMembers.value = paymentMembers.value.map((member) =>
+        member.id === refreshed.id ? refreshed : member,
+      )
+    } catch {
+      // Keep the selected member and last known balance if refreshing also fails.
+    }
+  } finally {
+    paymentSaving.value = false
+  }
+}
 
 function resetCreateForm() {
   form.value = { name: '', phone: '' }
@@ -284,10 +453,13 @@ async function confirmDelete() {
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.members') }}</h1>
         <p class="mt-1 text-sm text-slate-500">{{ t('members.description') }}</p>
       </div>
-      <BaseButton :disabled="saving" @click="openForm()">
-        <BaseIcon name="add" class="size-4" />
-        {{ t('members.add') }}
-      </BaseButton>
+      <div class="flex flex-wrap gap-2">
+        <BaseButton variant="secondary" @click="openPaymentDialog">{{ t('debts.pay') }}</BaseButton>
+        <BaseButton :disabled="saving" @click="openForm()">
+          <BaseIcon name="add" class="size-4" />
+          {{ t('members.add') }}
+        </BaseButton>
+      </div>
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -520,5 +692,151 @@ async function confirmDelete() {
         </BaseButton>
       </template>
     </BaseModal>
+
+    <BaseModal v-model:open="paymentOpen" :title="t('debts.payTitle')">
+      <form class="space-y-4" @submit.prevent="submitDebtPayment">
+        <div class="space-y-1">
+          <label for="debt-member-search" class="block text-sm font-medium text-slate-700">
+            {{ t('debts.selectMember') }}
+          </label>
+          <div class="relative">
+            <BaseIcon
+              name="search"
+              class="pointer-events-none absolute top-3.5 left-3 size-4 text-slate-400"
+            />
+            <input
+              id="debt-member-search"
+              :value="paymentMemberPickerOpen ? paymentMemberSearch : selectedPaymentMember ? paymentMemberLabel(selectedPaymentMember) : ''"
+              :placeholder="t('debts.search')"
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              :aria-expanded="paymentMemberPickerOpen"
+              aria-controls="debt-member-options"
+              class="min-h-11 w-full rounded-lg border border-slate-300 bg-white pr-10 pl-10 text-base text-slate-900 shadow-xs outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              @focus="openPaymentMemberPicker"
+              @input="searchPaymentMembers"
+              @keydown.esc="paymentMemberPickerOpen = false"
+            />
+            <button
+              type="button"
+              class="absolute inset-y-0 right-0 grid w-10 place-items-center text-slate-400"
+              :aria-label="t('debts.selectMember')"
+              @click="paymentMemberPickerOpen ? (paymentMemberPickerOpen = false) : openPaymentMemberPicker()"
+            >
+              <BaseIcon
+                name="chevron-down"
+                class="size-5 transition-transform"
+                :class="paymentMemberPickerOpen && 'rotate-180'"
+              />
+            </button>
+            <div
+              v-if="paymentMemberPickerOpen"
+              id="debt-member-options"
+              role="listbox"
+              class="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            >
+              <p v-if="paymentMembersLoading" class="px-3 py-3 text-sm text-slate-500">
+                {{ t('common.loading') }}
+              </p>
+              <div v-else-if="paymentMembersError" role="alert" class="px-3 py-3 text-sm text-red-600">
+                {{ t(paymentMembersError) }}
+                <button type="button" class="ml-1 font-semibold underline" @click="loadPaymentMembers">
+                  {{ t('common.retry') }}
+                </button>
+              </div>
+              <p v-else-if="paymentMembers.length === 0" class="px-3 py-3 text-sm text-slate-500">
+                {{ t('debts.empty') }}
+              </p>
+              <button
+                v-for="member in paymentMembers"
+                :key="member.id"
+                type="button"
+                role="option"
+                :aria-selected="paymentMemberId === member.id"
+                class="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
+                @click="selectPaymentMember(member)"
+              >
+                <span class="min-w-0 truncate font-medium text-slate-800">
+                  {{ member.name }} · {{ member.code }}
+                </span>
+                <span class="shrink-0 tabular-nums text-red-700">{{ format(member.debtBalance) }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div v-if="selectedPaymentMember" class="rounded-lg bg-slate-50 p-3 text-sm">
+          <p class="font-semibold text-slate-900">
+            {{ selectedPaymentMember.name }} · {{ selectedPaymentMember.code }}
+          </p>
+          <p class="mt-1 text-slate-500">
+            {{ t('debts.balance') }}:
+            <strong class="text-slate-700">{{ format(selectedPaymentMember.debtBalance, 'USD') }}</strong>
+            <template v-if="exchangeRate">
+              ·
+              <strong class="text-slate-700">
+                {{ format(money(selectedPaymentMember.debtBalance).mul(exchangeRate), 'KHR') }}
+              </strong>
+            </template>
+          </p>
+        </div>
+        <div class="relative">
+          <label for="members-debt-payment-amount" class="block text-sm font-medium text-slate-700">
+            {{ t('debts.amountToPay') }}
+          </label>
+          <input
+            id="members-debt-payment-amount"
+            v-model="paymentForm.amount"
+            type="text"
+            inputmode="decimal"
+            pattern="[0-9]{1,12}([.][0-9]{1,2})?"
+            maxlength="15"
+            placeholder="0.00"
+            required
+            :disabled="paymentSaving"
+            class="mt-1 min-h-13 w-full rounded-lg border border-slate-300 bg-white pr-24 pl-3 text-xl font-semibold text-slate-900 shadow-xs outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100"
+          />
+          <BaseButton
+            type="button"
+            variant="ghost"
+            class="absolute right-1 bottom-1 !text-sm"
+            :disabled="!selectedPaymentMember || paymentSaving || (paymentForm.currency === 'KHR' && !exchangeRate)"
+            @click="fillExactDebtPayment"
+          >
+            <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
+          </BaseButton>
+        </div>
+        <label class="block text-sm font-medium text-slate-700">
+          {{ t('debts.method') }}
+          <select v-model="paymentForm.method" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3">
+            <option value="CASH">{{ t('debts.methods.CASH') }}</option>
+            <option value="KHQR">{{ t('debts.methods.KHQR') }}</option>
+          </select>
+        </label>
+        <label class="block text-sm font-medium text-slate-700">
+          {{ t('debts.currency') }}
+          <select v-model="paymentForm.currency" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" @change="paymentForm.amount = ''">
+            <option value="USD">USD</option>
+            <option value="KHR">KHR</option>
+          </select>
+        </label>
+        <p v-if="paymentError" role="alert" class="text-sm text-red-600">
+          {{ t(paymentError, { status: paymentErrorStatus ?? '' }) }}
+        </p>
+        <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
+          <BaseButton variant="secondary" :disabled="paymentSaving" @click="paymentOpen = false">
+            {{ t('common.cancel') }}
+          </BaseButton>
+          <BaseButton type="submit" :disabled="!selectedPaymentMember" :loading="paymentSaving">
+            {{ t('debts.confirmPayment') }}
+          </BaseButton>
+        </div>
+      </form>
+    </BaseModal>
+    <DebtPaymentReceiptPrint
+      v-if="paymentResult"
+      :result="paymentResult"
+      :cashier="auth.user?.full_name ?? ''"
+    />
   </section>
 </template>

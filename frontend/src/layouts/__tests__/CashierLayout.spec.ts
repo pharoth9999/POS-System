@@ -32,7 +32,6 @@ async function mountAt(path: string, role: 'ADMIN' | 'CASHIER' = 'CASHIER') {
             meta: { nav: 'posTransfers' },
           },
           { path: 'members', name: 'posMembers', component: page },
-          { path: 'debts', name: 'posDebts', component: page },
           { path: 'settings', name: 'posSettings', component: page },
         ],
       },
@@ -68,7 +67,6 @@ describe('CashierLayout sidebar', () => {
       'Stock',
       'Transfers',
       'Members',
-      'Debts',
       'Settings',
     ])
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)

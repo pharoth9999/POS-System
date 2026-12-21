@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
 
-export const TELEGRAM_TOPICS = ['INVOICE', 'STOCK_ALERT', 'TRANSFER'] as const;
+export const TELEGRAM_TOPICS = ['INVOICE', 'STOCK_ALERT', 'TRANSFER', 'DEBT_PAYMENT'] as const;
 export type TelegramTopic = (typeof TELEGRAM_TOPICS)[number];
 
 export class TelegramTestDto {
@@ -37,6 +37,9 @@ class TelegramTopicsDto {
     description: 'Transfers',
   })
   TRANSFER: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 301, description: 'Debt payment alerts' })
+  DEBT_PAYMENT: number | null;
 }
 
 class OutboxCountsDto {

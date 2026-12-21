@@ -8,13 +8,6 @@ export interface CreateDebtPaymentRequest {
   note?: string
 }
 
-export interface DebtSummary {
-  memberCount: number
-  outstandingUsd: MoneyString
-  paymentCount: number
-  paidUsd: MoneyString
-}
-
 export interface DebtPaymentResult {
   payment: MemberDebtPayment & { receivedBy: string }
   member: { id: string; code: string; name: string; debtBalance: MoneyString }

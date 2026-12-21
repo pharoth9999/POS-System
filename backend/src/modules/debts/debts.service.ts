@@ -13,6 +13,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { Member } from '../members/entities/member.entity.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { DebtPayment } from './entities/debt-payment.entity.js';
+import { TelegramService } from '../telegram/telegram.service.js';
+import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
 import type {
   CreateDebtPaymentDto,
   DebtListQueryDto,
@@ -24,6 +26,7 @@ export class DebtsService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly telegram: TelegramService,
   ) {}
 
   async getSummary() {
@@ -83,7 +86,7 @@ export class DebtsService {
     return paginate([items, total], query);
   }
 
-  pay(memberId: string, dto: CreateDebtPaymentDto, actorId: string) {
+  pay(memberId: string, dto: CreateDebtPaymentDto, actor: { id: string; username?: string; full_name?: string }) {
     return this.db.transaction(async (manager) => {
       const member = await manager.findOne(Member, {
         where: { id: memberId },
@@ -116,7 +119,7 @@ export class DebtsService {
           exchangeRateId: rate.id,
           rate: rate.rate,
           amountUsd,
-          receivedBy: actorId,
+          receivedBy: actor.id,
           note: dto.note?.trim() || null,
         }),
       );
@@ -126,7 +129,7 @@ export class DebtsService {
         { debtBalance: nextBalance },
       );
       await this.audit.record(manager, {
-        userId: actorId,
+        userId: actor.id,
         action: 'DEBT_PAYMENT',
         entity: 'member',
         entityId: memberId,
@@ -139,6 +142,19 @@ export class DebtsService {
           currency: dto.currency,
           amount: dto.amount,
         },
+      });
+      await this.telegram.enqueue(manager, OutboxKind.DEBT_PAYMENT, {
+        member: member.name,
+        memberCode: member.code,
+        amount: dto.amount,
+        currency: dto.currency,
+        amountUsd,
+        method: dto.method,
+        balanceBefore: member.debtBalance,
+        balanceAfter: nextBalance,
+        cashier: actor.full_name || actor.username || actor.id,
+        note: dto.note?.trim() || null,
+        time: payment.createdAt.toISOString(),
       });
       return {
         payment,

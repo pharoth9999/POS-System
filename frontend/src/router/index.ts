@@ -71,12 +71,7 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MemberDetailView.vue'),
         meta: { title: 'members.detailTitle', padded: true, nav: 'posMembers' },
       },
-      {
-        path: 'debts',
-        name: 'posDebts',
-        component: () => import('@/views/DebtsView.vue'),
-        meta: { title: 'nav.debts', padded: true },
-      },
+      { path: 'debts', redirect: { name: 'posMembers' } },
       {
         path: 'settings',
         name: 'posSettings',
@@ -165,12 +160,7 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MemberDetailView.vue'),
         meta: { title: 'members.detailTitle', nav: 'members' },
       },
-      {
-        path: 'debts',
-        name: 'debts',
-        component: () => import('@/views/DebtsView.vue'),
-        meta: { title: 'nav.debts' },
-      },
+      { path: 'debts', redirect: { name: 'members' } },
       {
         path: 'reports',
         name: 'reports',

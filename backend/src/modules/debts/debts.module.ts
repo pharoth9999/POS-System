@@ -7,6 +7,7 @@ import { MembersModule } from '../members/members.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { MemberDebtsController } from './member-debts.controller.js';
+import { TelegramModule } from '../telegram/telegram.module.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { MemberDebtsController } from './member-debts.controller.js';
     MembersModule,
     SettingsModule,
     AuditModule,
+    TelegramModule,
   ],
   controllers: [DebtsController, MemberDebtsController],
   providers: [DebtsService],
