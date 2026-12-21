@@ -323,6 +323,60 @@ async function confirmDelete() {
         </button>
       </p>
 
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 md:hidden" :aria-busy="loading">
+        <p v-if="loading" class="py-8 text-center text-sm text-slate-500">{{ t('common.loading') }}</p>
+        <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-slate-500">
+          {{ search ? t('members.emptyFiltered') : t('members.empty') }}
+        </p>
+        <ul v-else class="space-y-3">
+          <li
+            v-for="row in rows"
+            :key="row.id"
+            class="rounded-xl border border-slate-200 bg-white p-4"
+          >
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
+                <BaseIcon name="profile" class="size-5 text-ink" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <RouterLink
+                  :to="{ name: detailRouteName, params: { id: row.id } }"
+                  class="inline-flex min-h-11 max-w-full items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
+                >
+                  {{ row.name }}
+                </RouterLink>
+                <p class="truncate text-sm text-slate-500">
+                  <span class="font-mono">{{ row.code }}</span><span v-if="row.phone"> · {{ row.phone }}</span>
+                </p>
+              </div>
+              <BaseActionMenu
+                :label="t('members.actionsFor', { name: row.name })"
+                :items="actionItems(row)"
+                :disabled="saving"
+                @select="(key) => onAction(row, key)"
+              />
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <MemberLevelBadge :level="row.level" />
+              <span class="text-xs text-slate-500">{{ t('members.visits') }}: {{ row.visitCount }}</span>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <p class="text-xs text-slate-500">{{ t('members.totalSpend') }}</p>
+                <p class="mt-1 tabular-nums text-slate-700">{{ format(row.totalSpend) }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500">{{ t('members.debtBalance') }}</p>
+                <p class="mt-1 tabular-nums" :class="money(row.debtBalance).gt(0) ? 'text-red-600' : 'text-slate-600'">
+                  {{ format(row.debtBalance) }}
+                </p>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="hidden min-h-0 flex-1 md:block">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -381,6 +435,7 @@ async function confirmDelete() {
           </div>
         </template>
       </BaseTable>
+      </div>
 
       <BasePagination
         class="shrink-0 border-t border-slate-100"
