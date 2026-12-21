@@ -25,6 +25,7 @@ export interface AppConfig {
       invoice: number | null;
       stockAlert: number | null;
       transfer: number | null;
+      debtPayment: number | null;
     };
   };
   s3: {
@@ -72,6 +73,7 @@ export default (): AppConfig => ({
       invoice: topicId(process.env.TELEGRAM_TOPIC_INVOICE),
       stockAlert: topicId(process.env.TELEGRAM_TOPIC_STOCK_ALERT),
       transfer: topicId(process.env.TELEGRAM_TOPIC_TRANSFER),
+      debtPayment: topicId(process.env.TELEGRAM_TOPIC_DEBT_PAYMENT || '301'),
     },
   },
   s3: {

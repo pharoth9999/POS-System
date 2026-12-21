@@ -1,18 +1,14 @@
 import type {
   CreateDebtPaymentRequest,
   DebtPaymentResult,
-  DebtSummary,
+  Member,
+  Paginated,
 } from '@/types'
-import type { Member, Paginated, PaginationQuery } from '@/types'
 
 import { api } from './api'
 
 export const debtService = {
-  async summary(): Promise<DebtSummary> {
-    const { data } = await api.get<DebtSummary>('/debts/summary')
-    return data
-  },
-  async list(query: PaginationQuery = {}): Promise<Paginated<Member>> {
+  async list(query: { page?: number; limit?: number; search?: string } = {}): Promise<Paginated<Member>> {
     const { data } = await api.get<Paginated<Member>>('/debts', { params: query })
     return data
   },

@@ -19,7 +19,6 @@ const PAGES = [
   'users',
   'settings',
   'pos',
-  'debts',
 ]
 
 async function mountAt(path: string) {

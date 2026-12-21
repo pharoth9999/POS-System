@@ -67,6 +67,7 @@ export const envValidationSchema = Joi.object({
   TELEGRAM_TOPIC_INVOICE: Joi.number().integer().min(1).allow('').empty(''),
   TELEGRAM_TOPIC_STOCK_ALERT: Joi.number().integer().min(1).allow('').empty(''),
   TELEGRAM_TOPIC_TRANSFER: Joi.number().integer().min(1).allow('').empty(''),
+  TELEGRAM_TOPIC_DEBT_PAYMENT: Joi.number().integer().min(1).allow('').empty(''),
 })
   // Each DB_* part is required unless DATABASE_URL is set.
   .or('DATABASE_URL', 'DB_HOST')
