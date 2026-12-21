@@ -278,7 +278,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <section class="flex min-h-[36rem] flex-col gap-3 h-page">
+  <section class="flex min-h-[36rem] min-w-0 flex-col gap-3 h-page">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.members') }}</h1>
@@ -376,7 +376,7 @@ async function confirmDelete() {
         </ul>
       </div>
 
-      <div class="hidden min-h-0 flex-1 md:block">
+      <div class="hidden min-h-0 min-w-0 flex-1 md:flex">
       <BaseTable
         :columns="columns"
         :rows="rows"
