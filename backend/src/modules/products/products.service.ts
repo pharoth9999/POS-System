@@ -55,6 +55,7 @@ const DETAIL_FIELDS = [
   'nameEn',
   'categoryId',
   'unitId',
+  'note',
 ] as const;
 
 /** `%` and `_` in a search are literal characters, not LIKE wildcards. */
@@ -159,6 +160,7 @@ export class ProductsService {
           unitId: dto.unitId,
           buyPrice: dto.buyPrice,
           sellPrice: dto.sellPrice,
+          note: dto.note?.trim() || null,
         };
         const { id } = await manager.save(manager.create(Product, fields));
         await manager.insert(ProductPriceHistory, {

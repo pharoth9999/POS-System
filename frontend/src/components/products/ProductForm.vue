@@ -40,6 +40,7 @@ const form = ref({
   unitId: props.product?.unitId ?? '',
   buyPrice: props.product?.buyPrice ?? '',
   sellPrice: props.product?.sellPrice ?? '',
+  note: props.product?.note ?? '',
 })
 const submitted = ref(false)
 const values = computed(() => ({
@@ -49,6 +50,7 @@ const values = computed(() => ({
   nameEn: form.value.nameEn.trim(),
   buyPrice: form.value.buyPrice.trim(),
   sellPrice: form.value.sellPrice.trim(),
+  note: form.value.note.trim(),
 }))
 const errors = computed(() => ({
   code: validate(values.value.code, required, maxLength(50)),
@@ -101,7 +103,7 @@ function choose(field: 'categoryId' | 'unitId', id: string) {
 }
 defineExpose({ choose })
 
-function fieldError(field: keyof typeof form.value) {
+function fieldError(field: keyof typeof errors.value) {
   const key = errors.value[field]
   return submitted.value && key ? t(key) : null
 }
@@ -109,8 +111,8 @@ function fieldError(field: keyof typeof form.value) {
 function submit() {
   submitted.value = true
   if (props.saving || Object.values(errors.value).some(Boolean)) return
-  const { nameEn, ...body } = values.value
-  emit('save', { ...body, ...(nameEn ? { nameEn } : {}) }, image.value)
+  const { nameEn, note, ...body } = values.value
+  emit('save', { ...body, ...(nameEn ? { nameEn } : {}), note }, image.value)
 }
 </script>
 
@@ -214,6 +216,14 @@ function submit() {
           required
         />
       </div>
+      <BaseInput
+        v-model="form.note"
+        name="note"
+        :label="t('products.note')"
+        :placeholder="t('products.notePlaceholder')"
+        :disabled="saving"
+        maxlength="500"
+      />
       <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
     </div>
     <div
