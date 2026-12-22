@@ -112,7 +112,15 @@ function submit() {
   submitted.value = true
   if (props.saving || Object.values(errors.value).some(Boolean)) return
   const { nameEn, note, ...body } = values.value
-  emit('save', { ...body, ...(nameEn ? { nameEn } : {}), note }, image.value)
+  emit(
+    'save',
+    {
+      ...body,
+      ...(nameEn ? { nameEn } : {}),
+      ...(note || props.product?.note ? { note } : {}),
+    },
+    image.value,
+  )
 }
 </script>
 
