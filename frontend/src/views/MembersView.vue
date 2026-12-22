@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseInput from '@/components/base/BaseInput.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import MemberFields from '@/components/members/MemberFields.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
@@ -780,6 +781,20 @@ async function confirmDelete() {
             </template>
           </p>
         </div>
+        <label class="block text-sm font-medium text-slate-700">
+          {{ t('debts.method') }}
+          <select v-model="paymentForm.method" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3">
+            <option value="CASH">{{ t('debts.methods.CASH') }}</option>
+            <option value="KHQR">{{ t('debts.methods.KHQR') }}</option>
+          </select>
+        </label>
+        <label class="block text-sm font-medium text-slate-700">
+          {{ t('debts.currency') }}
+          <select v-model="paymentForm.currency" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" @change="paymentForm.amount = ''">
+            <option value="USD">USD</option>
+            <option value="KHR">KHR</option>
+          </select>
+        </label>
         <div class="relative">
           <label for="members-debt-payment-amount" class="block text-sm font-medium text-slate-700">
             {{ t('debts.amountToPay') }}
@@ -806,20 +821,7 @@ async function confirmDelete() {
             <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
           </BaseButton>
         </div>
-        <label class="block text-sm font-medium text-slate-700">
-          {{ t('debts.method') }}
-          <select v-model="paymentForm.method" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3">
-            <option value="CASH">{{ t('debts.methods.CASH') }}</option>
-            <option value="KHQR">{{ t('debts.methods.KHQR') }}</option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-slate-700">
-          {{ t('debts.currency') }}
-          <select v-model="paymentForm.currency" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" @change="paymentForm.amount = ''">
-            <option value="USD">USD</option>
-            <option value="KHR">KHR</option>
-          </select>
-        </label>
+        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" :maxlength="500" />
         <p v-if="paymentError" role="alert" class="text-sm text-red-600">
           {{ t(paymentError, { status: paymentErrorStatus ?? '' }) }}
         </p>

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { IsIn, IsString, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { BooleanQuery } from '../../../common/decorators/boolean-query.decorator.js';
 import { CatalogText } from '../../../common/decorators/catalog-text.decorator.js';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
@@ -46,6 +47,13 @@ export class CreateProductDto {
   @ApiProperty(PRICE_DOC)
   @IsMoneyAmount()
   sellPrice: string;
+
+  @ApiPropertyOptional({ maxLength: 500, example: 'Keep chilled' })
+  @Optional()
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
 
 /** Every field is optional, but at least one must be sent. Status changes use PATCH /:id/active. */
@@ -84,6 +92,13 @@ export class UpdateProductDto {
   @Optional()
   @IsMoneyAmount()
   sellPrice?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @Optional()
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
 
 /** `?search=&categoryId=&isActive=&page=&limit=` */

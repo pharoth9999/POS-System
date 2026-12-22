@@ -61,6 +61,9 @@ export class Product {
   @MoneyColumn()
   sellPrice: string;
 
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
 

@@ -331,6 +331,8 @@
     "sellPrice": "Sell price",
     "costUsd": "Cost (USD)",
     "sellPriceUsd": "Sell price (USD)",
+    "note": "Note (optional)",
+    "notePlaceholder": "Add product details…",
     "search": "Search by SKU or name",
     "categoryFilter": "Filter by category",
     "allCategories": "All categories",
