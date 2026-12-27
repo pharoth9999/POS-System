@@ -34,3 +34,17 @@ Cards for products in the cart have a blue border and shadow. The **×** on the 
 `npm test`: `components/pos/__tests__/PaymentModal.spec.ts` (cash change, KHQR in riel at the exact total, no over-payment by KHQR/bank,
 debt needs a member, total − received on debt, all on debt) and `utils/__tests__/paymentMath.spec.ts`. By hand: sell to a member, pay $100
 of $163 in cash (the dialog says $63 goes on debt), complete it, and check the member's debt went up by $63.
+
+## Sales history (cashier)
+**Date:** 2026-12-27
+
+Cashier sidebar → **Sales history** (`/pos/sales`, `views/SalesHistoryView.vue`): every sale, newest first, 20 per page.
+Columns: receipt #, date, customer ("General" for a walk-in), total, paid, credit and a Paid / Credit / Voided pill
+(same rule as the member page: voided first, then credit if `creditAmount > 0`). Clicking the receipt # or the arrow opens
+the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dashboard).
+- Data: `saleService.list(query)` → `GET /sales` (`SalesQuery`: `page`, `limit`, `date`, `search`). The date is a Cambodia calendar day.
+- The search box matches a receipt number **exactly** (the backend does an equality check), not a partial one.
+- Not filtered by cashier or shop: the backend list has no location filter, so it shows all sales.
+- Read only: voiding stays admin-only on the API and isn't on this page.
+
+Tests: `views/__tests__/SalesHistoryView.spec.ts`.

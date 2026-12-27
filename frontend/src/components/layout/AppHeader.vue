@@ -3,7 +3,8 @@ import { useI18n } from 'vue-i18n'
 
 /**
  * The white top bar shared by AdminLayout and CashierLayout: the ☰ button that opens the
- * mobile sidebar (`v-model:menu-open`), the "Role / Page" breadcrumb, and a default slot
+ * mobile sidebar (`v-model:menu-open`), the "Role / Page" breadcrumb, a `center` slot
+ * (the exchange rate) and a default slot
  * for the right side (language switcher, user menu).
  */
 const props = defineProps<{ role: string; page: string }>()
@@ -36,7 +37,11 @@ const { t } = useI18n()
       <span class="hidden sm:inline" aria-hidden="true">/</span>
       <span class="truncate font-bold text-slate-800">{{ props.page }}</span>
     </div>
-    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
+    <div v-if="$slots.center" class="flex shrink-0 justify-center">
+      <slot name="center" />
+    </div>
+    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2"
+      :class="$slots.center && 'flex-1'">
       <slot />
     </div>
   </header>

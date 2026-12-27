@@ -7,6 +7,7 @@ import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import UserMenu from '@/components/auth/UserMenu.vue'
 import type { IconName } from '@/components/base/icons'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import HeaderExchangeRate from '@/components/layout/HeaderExchangeRate.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import SidebarLink from '@/components/layout/SidebarLink.vue'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
@@ -19,6 +20,7 @@ const route = useRoute()
 
 const LINKS: ReadonlyArray<{ name: string; label: string; icon: IconName }> = [
   { name: 'pos', label: 'nav.pos', icon: 'cart' },
+  { name: 'posSales', label: 'nav.salesHistory', icon: 'history' },
   { name: 'posStock', label: 'nav.stock', icon: 'stock' },
   { name: 'posTransfers', label: 'nav.transfers', icon: 'transfer' },
   { name: 'posMembers', label: 'nav.members', icon: 'member' },
@@ -69,6 +71,7 @@ const { collapsed } = useSidebarCollapse()
         :role="t('roles.CASHIER')"
         :page="currentLink ? t(currentLink.label) : ''"
       >
+        <template #center><HeaderExchangeRate /></template>
         <LanguageSwitcher />
         <UserMenu v-if="auth.user" />
       </AppHeader>

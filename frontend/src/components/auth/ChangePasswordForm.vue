@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -16,6 +16,7 @@ const oldPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const submitting = ref(false)
+const filled = computed(() => !!oldPassword.value && !!newPassword.value && !!confirmPassword.value)
 const formError = ref('')
 const formNotice = ref('')
 
@@ -76,7 +77,9 @@ async function submit() {
       <BaseButton v-if="showCancel" variant="secondary" @click="emit('cancel')">
         {{ t('common.cancel') }}
       </BaseButton>
-      <BaseButton type="submit" :loading="submitting">{{ t('common.save') }}</BaseButton>
+      <BaseButton type="submit" :loading="submitting" :disabled="!filled">{{
+        t('common.save')
+      }}</BaseButton>
     </div>
   </form>
 </template>

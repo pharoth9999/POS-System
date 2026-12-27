@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useToast } from '@/composables/useToast'
 import { i18n } from '@/locales'
 import { exchangeRateService } from '@/services/exchangeRateService'
@@ -80,6 +81,7 @@ const lastToast = () => useToast().toasts.value.at(-1)?.message
 
 describe('PosView', () => {
   beforeEach(() => {
+    useExchangeRate().rate.value = ''
     setActivePinia(createPinia())
     i18n.global.locale.value = 'en'
     for (const item of useToast().toasts.value) useToast().dismiss(item.id)
@@ -173,29 +175,16 @@ describe('PosView', () => {
     }
   })
 
-  it('updates the cart rate and checkout total after saving a rate on the Sell page', async () => {
-    vi.mocked(exchangeRateService.set).mockResolvedValueOnce({
-      rate: '4100.0000',
-      source: 'MANUAL',
-      sourceRate: null,
-      effectiveFrom: '2026-12-16T01:00:00.000Z',
-    })
+  it('updates the checkout total when the shared rate changes', async () => {
     const cart = useCartStore()
     cart.addItem({ productId: '7', name: 'Gas stove', unitPrice: '150.00' })
     const wrapper = await mountPos()
 
     try {
-      expect(wrapper.get('[data-testid="pos-exchange-rate"]').text()).toContain('4,073')
       expect(wrapper.get('[data-testid="pos-total-khr"]').text()).toContain('610,950')
-      await wrapper.get('button[aria-label="Edit exchange rate"]').trigger('click')
-      await flushPromises()
-      const form = wrapper.get('[data-testid="exchange-rate-manual"]')
-      await form.get('input').setValue('4100')
-      await form.trigger('submit')
+      useExchangeRate().rate.value = '4100.0000'
       await flushPromises()
 
-      expect(exchangeRateService.set).toHaveBeenCalledWith('4100')
-      expect(wrapper.get('[data-testid="pos-exchange-rate"]').text()).toContain('4,100')
       expect(wrapper.get('[data-testid="pos-total-khr"]').text()).toContain('615,000')
       expect(cart.lines).toHaveLength(1)
 

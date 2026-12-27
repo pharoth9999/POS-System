@@ -53,7 +53,8 @@
     "expand": "Expand sidebar",
     "backOffice": "Back office",
     "menu": "Menu",
-    "debts": "Debts"
+    "debts": "Debts",
+    "salesHistory": "Sales history"
   },
   "stock": {
     "title": "Inventory",
@@ -919,5 +920,21 @@
       "KHQR": "KHQR",
       "BANK": "Bank"
     }
+  },
+  "salesHistory": {
+    "title": "Sales history",
+    "subtitle": "Every sale, newest first. Open one to see its receipt.",
+    "count": "{count} sale | {count} sales",
+    "searchPlaceholder": "Receipt # (exact)…",
+    "search": "Search by receipt number",
+    "date": "Date",
+    "customer": "Customer",
+    "walkIn": "General",
+    "empty": "No sales yet.",
+    "emptyFiltered": "No sales match your filters.",
+    "loadError": "Couldn't load the sales.",
+    "clearDate": "All dates",
+    "view": "View receipt",
+    "viewFor": "View receipt {receipt}"
   }
 }

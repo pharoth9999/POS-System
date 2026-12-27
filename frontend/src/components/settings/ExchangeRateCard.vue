@@ -30,7 +30,9 @@ async function load() {
   try {
     current.value = await exchangeRateService.current()
   } catch (error: unknown) {
-    loadError.value = t(toApiError(error).isNetworkError ? 'errors.network' : 'settings.rate.loadError')
+    loadError.value = t(
+      toApiError(error).isNetworkError ? 'errors.network' : 'settings.rate.loadError',
+    )
   }
 }
 
@@ -50,7 +52,15 @@ async function setManual() {
     emit('saved', current.value)
   } catch (error: unknown) {
     const { status, isNetworkError } = toApiError(error)
-    toast.error(t(status === 400 ? 'settings.rate.setInvalid' : isNetworkError ? 'errors.network' : 'errors.unexpected'))
+    toast.error(
+      t(
+        status === 400
+          ? 'settings.rate.setInvalid'
+          : isNetworkError
+            ? 'errors.network'
+            : 'errors.unexpected',
+      ),
+    )
   } finally {
     setting.value = false
   }
@@ -60,7 +70,10 @@ onMounted(load)
 </script>
 
 <template>
-  <section :class="!embedded && 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6'" data-testid="exchange-rate">
+  <section
+    :class="!embedded && 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6'"
+    data-testid="exchange-rate"
+  >
     <div v-if="!embedded" class="mb-5 border-b border-slate-100 pb-4">
       <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.rate.title') }}</h2>
       <p class="mt-1 text-sm text-slate-500">{{ t('settings.rate.description') }}</p>
@@ -73,39 +86,42 @@ onMounted(load)
           1 $ = {{ riel(current.rate) }}
         </p>
         <p v-if="!embedded" class="text-sm text-slate-500">
-          {{ t('settings.rate.since', { date: formatDate(current.effectiveFrom, 'datetime', settings.intlLocale) }) }}
+          {{
+            t('settings.rate.since', {
+              date: formatDate(current.effectiveFrom, 'datetime', settings.intlLocale),
+            })
+          }}
         </p>
       </div>
       <p v-else class="text-sm text-slate-500">{{ t('common.loading') }}</p>
     </div>
 
     <form
-      class="mt-5 grid grid-cols-1 items-start gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(0,20rem)_auto] sm:gap-y-0"
+      class="mt-5 space-y-4 border-t border-slate-100 pt-4"
       novalidate
       data-testid="exchange-rate-manual"
       @submit.prevent="setManual"
     >
-      <div class="w-full max-w-xs">
-        <BaseInput
-          v-model="manual"
-          grouped
-          inputmode="decimal"
-          :label="t('settings.rate.setLabel')"
-          :placeholder="t('settings.rate.setPlaceholder')"
-          :error="manualError"
-          :hint="manualError ? undefined : t('settings.rate.setHint')"
-          :disabled="setting || (!current && !loadError)"
-        />
+      <BaseInput
+        v-model="manual"
+        grouped
+        inputmode="decimal"
+        :label="t('settings.rate.setLabel')"
+        :placeholder="t('settings.rate.setPlaceholder')"
+        :error="manualError"
+        :hint="manualError ? undefined : t('settings.rate.setHint')"
+        :disabled="setting || (!current && !loadError)"
+      />
+      <div class="flex justify-end pt-2">
+        <BaseButton
+          type="submit"
+          :loading="setting"
+          :disabled="!manual.trim() || (!current && !loadError)"
+          data-testid="exchange-rate-set"
+        >
+          {{ t('settings.rate.setButton') }}
+        </BaseButton>
       </div>
-      <BaseButton
-        type="submit"
-        class="w-fit justify-self-start sm:mt-6"
-        :loading="setting"
-        :disabled="!current && !loadError"
-        data-testid="exchange-rate-set"
-      >
-        {{ t('settings.rate.setButton') }}
-      </BaseButton>
     </form>
   </section>
 </template>

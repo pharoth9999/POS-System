@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import { useTransferDetail } from '@/composables/useTransferDetail'
 import type { TableColumn, Transfer, TransferLine } from '@/types'
@@ -51,6 +52,14 @@ function toggle(line: TransferLine) {
   open.value = next
 }
 const isOpen = (line: Row) => Boolean(line.reason) && open.value.has(line.id)
+/** The product whose image is open full screen. */
+const viewing = ref<Row | null>(null)
+const viewerOpen = computed({
+  get: () => viewing.value !== null,
+  set: (value: boolean) => {
+    if (!value) viewing.value = null
+  },
+})
 const hasShortLines = computed(() => props.transfer.lines.some((line) => line.reason))
 </script>
 
@@ -95,6 +104,19 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
             :class="open.has(row.id) && 'rotate-90'"
             data-testid="detail-line-arrow"
           />
+          <span
+            class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+          >
+            <img
+              v-if="row.product.thumbnailUrl"
+              :src="row.product.thumbnailUrl"
+              alt=""
+              loading="lazy"
+              class="size-full object-contain"
+              data-testid="detail-line-image"
+            />
+            <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
+          </span>
           <span data-testid="detail-line-name">
             <span class="font-medium">{{ row.name }}</span> • {{ row.product.code }}
           </span>
@@ -103,6 +125,27 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
         <p v-else class="flex min-h-11 items-center gap-2 text-slate-800 font-semibold">
           <!-- Keeps the names in line with the short lines' arrows. -->
           <span v-if="hasShortLines" class="size-4 shrink-0" aria-hidden="true" />
+          <button
+            v-if="row.product.imageUrl || row.product.thumbnailUrl"
+            type="button"
+            class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+            :aria-label="t('products.image.view', { name: row.name })"
+            @click="viewing = row"
+          >
+            <img
+              :src="row.product.thumbnailUrl ?? row.product.imageUrl ?? ''"
+              alt=""
+              loading="lazy"
+              class="size-full object-contain"
+              data-testid="detail-line-image"
+            />
+          </button>
+          <span
+            v-else
+            class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+          >
+            <BaseIcon name="photo" class="size-5 text-slate-300" />
+          </span>
           <span data-testid="detail-line-name">
             <span class="font-medium">{{ row.name }}</span> • {{ row.product.code }}
           </span>
@@ -132,5 +175,10 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
         </div>
       </template>
     </BaseTable>
+    <BaseImageViewer
+      v-model:open="viewerOpen"
+      :src="viewing?.product.imageUrl ?? viewing?.product.thumbnailUrl ?? null"
+      :alt="viewing?.name"
+    />
   </div>
 </template>
