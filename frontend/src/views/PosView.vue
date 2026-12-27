@@ -10,7 +10,7 @@ import MemberFields from '@/components/members/MemberFields.vue'
 import MemberPicker from '@/components/members/MemberPicker.vue'
 import PaymentModal from '@/components/pos/PaymentModal.vue'
 import ReceiptPrint from '@/components/receipt/ReceiptPrint.vue'
-import ExchangeRateCard from '@/components/settings/ExchangeRateCard.vue'
+import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
 import { categoryService } from '@/services/categoryService'
@@ -18,11 +18,10 @@ import { memberService } from '@/services/memberService'
 import { saleService } from '@/services/saleService'
 import { stockService } from '@/services/stockService'
 import { locationService } from '@/services/locationService'
-import { exchangeRateService } from '@/services/exchangeRateService'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { Category, CurrentExchangeRate, Location, Member, Product, Receipt, SaleCreateRequest, SaleTender } from '@/types'
+import type { Category, Location, Member, Product, Receipt, SaleCreateRequest, SaleTender } from '@/types'
 import { toApiError } from '@/services/api'
 import { paymentPreview } from '@/utils/paymentMath'
 import { printReceipt } from '@/utils/print'
@@ -51,14 +50,8 @@ const busy = ref(false)
 const paymentOpen = ref(false)
 const receipt = ref<Receipt | null>(null)
 const receiptOpen = computed({ get: () => !!receipt.value, set: (open: boolean) => { if (!open) receipt.value = null } })
-const exchangeRate = ref('')
-const rateLoadFailed = ref(false)
-const rateEditorOpen = ref(false)
-const rateSaving = ref(false)
-const rateLabel = computed(() => {
-  if (exchangeRate.value) return `$1 = ${formatQuantityGrouped(exchangeRate.value, settings.intlLocale)} ៛`
-  return t(rateLoadFailed.value ? 'settings.rate.loadError' : 'common.loading')
-})
+// Shared with the top bar's rate pill, so a rate edited there updates the totals here.
+const { rate: exchangeRate, load: loadRate } = useExchangeRate()
 const totalKhr = computed(() => {
   if (!exchangeRate.value) return ''
   const { dueKhr } = paymentPreview(cart.total, '', '', exchangeRate.value)
@@ -115,20 +108,6 @@ async function loadProducts() {
     for (const line of lowered) cart.setQuantity(line.productId, line.quantity)
     if (lowered.length > 0) toast.error(t('pos.cartLowered'))
   } catch (e) { error.value = errorText(e) }
-}
-async function loadRate() {
-  try {
-    const { rate } = await exchangeRateService.current()
-    if (!exchangeRate.value) exchangeRate.value = rate
-  } catch {
-    rateLoadFailed.value = true
-  }
-}
-
-function applySavedRate(rate: CurrentExchangeRate) {
-  exchangeRate.value = rate.rate
-  rateLoadFailed.value = false
-  rateEditorOpen.value = false
 }
 /** Sets a cart line's quantity, never above what the shop has in stock. */
 function setLineQuantity(productId: string, value: string, input?: HTMLInputElement) {
@@ -308,30 +287,12 @@ async function pay(payments: SaleTender[]) {
           <div class="flex items-center gap-1">
             <button class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" :aria-label="t('pos.decreaseQuantity')" @click="cart.setQuantity(line.productId,addQuantity(line.quantity,'-1'))">−</button>
             <input class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0.001" step="0.001" :aria-label="t('pos.quantity')" :value="line.quantity" @change="setLineQuantity(line.productId,($event.target as HTMLInputElement).value,$event.target as HTMLInputElement)" />
-            <button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)">×</button>
+            <button class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50" :aria-label="t('pos.removeItem')" @click="cart.removeItem(line.productId)"><BaseIcon name="trash" class="mx-auto size-4" /></button>
           </div>
         </article>
       </div>
       <footer class="mt-3 space-y-2">
         <div class="flex items-center justify-between px-1 text-sm text-slate-500"><span>{{ t('pos.subtotal') }}</span><span class="tabular">{{ format(cart.total) }}</span></div>
-        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-brand-50 px-3 py-1">
-          <span class="text-sm font-medium text-slate-600">{{ t('settings.rate.label') }}</span>
-          <div class="ml-auto flex items-center">
-            <span class="text-right text-sm font-bold tabular-nums text-slate-900" aria-live="polite" data-testid="pos-exchange-rate">
-              {{ rateLabel }}
-            </span>
-            <BaseButton
-              variant="ghost"
-              class="size-11 shrink-0 !px-0 !text-brand-600 hover:!bg-transparent hover:!text-brand-700 focus-visible:!outline-brand-600"
-              :aria-label="t('settings.rate.edit')"
-              :title="t('settings.rate.edit')"
-              aria-haspopup="dialog"
-              @click="rateEditorOpen = true"
-            >
-              <BaseIcon name="pencil" class="size-4" />
-            </BaseButton>
-          </div>
-        </div>
         <div class="flex items-center justify-between gap-3 px-4 py-3 text-lg font-bold text-slate-900">
           <span>{{ t('pos.total') }}</span>
           <div class="text-right tabular-nums">
@@ -361,14 +322,6 @@ async function pay(payments: SaleTender[]) {
         <BaseButton type="submit" :loading="memberSaving">{{ t('common.save') }}</BaseButton>
       </div>
     </form>
-  </BaseModal>
-  <BaseModal
-    :open="rateEditorOpen"
-    :title="t('settings.rate.edit')"
-    size="sm"
-    @update:open="!rateSaving && (rateEditorOpen = $event)"
-  >
-    <ExchangeRateCard v-model:saving="rateSaving" embedded @saved="applySavedRate" />
   </BaseModal>
   <PaymentModal v-if="exchangeRate" v-model:open="paymentOpen" :total="cart.total" :rate="exchangeRate" :member="Boolean(selectedMember)" :busy="busy" @submit="pay" />
     <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm">

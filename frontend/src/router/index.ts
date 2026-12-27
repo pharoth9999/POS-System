@@ -32,6 +32,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.pos' },
       },
       {
+        // Every sale, newest first; a row opens its receipt.
+        path: 'sales',
+        name: 'posSales',
+        component: () => import('@/views/SalesHistoryView.vue'),
+        meta: { title: 'nav.salesHistory', padded: true },
+      },
+      {
         // The same Stock page, view only (StockView reads the route name): every location's stock.
         path: 'stock',
         name: 'posStock',

@@ -8,6 +8,7 @@ import UserMenu from '@/components/auth/UserMenu.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import HeaderExchangeRate from '@/components/layout/HeaderExchangeRate.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import SidebarLink from '@/components/layout/SidebarLink.vue'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
@@ -172,6 +173,7 @@ function onGroupClick(key: string) {
       :class="stickyPage && 'h-full min-h-0 overflow-hidden'"
     >
       <AppHeader v-model:menu-open="sidebarOpen" :role="t('roles.ADMIN')" :page="currentView">
+        <template #center><HeaderExchangeRate /></template>
         <LanguageSwitcher />
         <UserMenu profile-to-settings />
       </AppHeader>

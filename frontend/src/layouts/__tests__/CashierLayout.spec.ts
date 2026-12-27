@@ -23,6 +23,7 @@ async function mountAt(path: string, role: 'ADMIN' | 'CASHIER' = 'CASHIER') {
         component: CashierLayout,
         children: [
           { path: '', name: 'pos', component: page },
+          { path: 'sales', name: 'posSales', component: page },
           { path: 'stock', name: 'posStock', component: page },
           { path: 'transfers', name: 'posTransfers', component: page },
           {
@@ -64,6 +65,7 @@ describe('CashierLayout sidebar', () => {
 
     expect(navLinks(wrapper).map((a) => a.text())).toEqual([
       'Sell',
+      'Sales history',
       'Stock',
       'Transfers',
       'Members',

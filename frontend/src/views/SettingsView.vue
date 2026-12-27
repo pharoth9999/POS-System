@@ -10,23 +10,26 @@ import MemberLevelsForm from '@/components/settings/MemberLevelsForm.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { settingsService } from '@/services/settingsService'
-import { useSettingsStore } from '@/stores/settingsStore'
 
 const { t } = useI18n()
 const toast = useToast()
-const settings = useSettingsStore()
 const threshold = ref('10')
+const savedThreshold = ref('10')
 const loadingThreshold = ref(true)
 const savingThreshold = ref(false)
 const thresholdError = ref('')
 const validThreshold = computed(() => /^\d{1,9}(\.\d{1,3})?$/.test(threshold.value))
+const thresholdChanged = computed(() => threshold.value !== savedThreshold.value)
 
 onMounted(async () => {
   try {
     threshold.value = (await settingsService.lowStockThreshold()).threshold
+    savedThreshold.value = threshold.value
   } catch (error) {
     const apiError = toApiError(error)
-    thresholdError.value = t(apiError.isNetworkError ? 'errors.network' : 'settings.thresholdLoadFailed')
+    thresholdError.value = t(
+      apiError.isNetworkError ? 'errors.network' : 'settings.thresholdLoadFailed',
+    )
   } finally {
     loadingThreshold.value = false
   }
@@ -38,10 +41,13 @@ async function saveThreshold() {
   thresholdError.value = ''
   try {
     threshold.value = (await settingsService.updateLowStockThreshold(threshold.value)).threshold
+    savedThreshold.value = threshold.value
     toast.success(t('settings.thresholdSaved'))
   } catch (error) {
     const apiError = toApiError(error)
-    thresholdError.value = t(apiError.isNetworkError ? 'errors.network' : 'settings.thresholdSaveFailed')
+    thresholdError.value = t(
+      apiError.isNetworkError ? 'errors.network' : 'settings.thresholdSaveFailed',
+    )
   } finally {
     savingThreshold.value = false
   }
@@ -55,44 +61,39 @@ async function saveThreshold() {
       <p class="mt-1 text-sm text-slate-500">{{ t('settings.accountDescription') }}</p>
     </div>
 
-    <ExchangeRateCard />
+    <div class="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <ExchangeRateCard />
 
-    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <h2 class="text-lg font-semibold text-slate-900">{{ t('pos.paper') }}</h2>
-      <p class="mt-1 text-sm text-slate-500">Choose the default receipt layout for this browser.</p>
-      <select v-model="settings.receiptPaperSize" class="mt-3 w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2" @change="settings.setReceiptPaperSize(settings.receiptPaperSize)">
-        <option value="80mm">80 mm thermal</option>
-        <option value="A4">A4</option>
-      </select>
-    </section>
-
-    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div class="mb-5 border-b border-slate-100 pb-4">
-        <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.lowStockTitle') }}</h2>
-        <p class="mt-1 text-sm text-slate-500">{{ t('settings.lowStockDescription') }}</p>
-      </div>
-      <form class="grid grid-cols-1 items-start gap-3 sm:grid-cols-[14rem_auto] sm:gap-y-0" @submit.prevent="saveThreshold">
-        <BaseInput
-          v-model="threshold"
-          class="w-full"
-          type="text"
-          inputmode="decimal"
-          :label="t('settings.lowStockThreshold')"
-          :hint="t('settings.lowStockDefault')"
-          :disabled="loadingThreshold || savingThreshold"
-          required
-        />
-        <BaseButton
-          type="submit"
-          class="w-fit justify-self-start sm:mt-6"
-          :disabled="!validThreshold || loadingThreshold"
-          :loading="savingThreshold"
-        >
-          {{ t('common.save') }}
-        </BaseButton>
-      </form>
-      <p v-if="thresholdError" role="alert" class="mt-3 text-sm text-red-700">{{ thresholdError }}</p>
-    </section>
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-5 border-b border-slate-100 pb-4">
+          <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.lowStockTitle') }}</h2>
+          <p class="mt-1 text-sm text-slate-500">{{ t('settings.lowStockDescription') }}</p>
+        </div>
+        <form class="space-y-4" @submit.prevent="saveThreshold">
+          <BaseInput
+            v-model="threshold"
+            type="text"
+            inputmode="decimal"
+            :label="t('settings.lowStockThreshold')"
+            :hint="t('settings.lowStockDefault')"
+            :disabled="loadingThreshold || savingThreshold"
+            required
+          />
+          <div class="flex justify-end pt-2">
+            <BaseButton
+              type="submit"
+              :disabled="!validThreshold || !thresholdChanged || loadingThreshold"
+              :loading="savingThreshold"
+            >
+              {{ t('common.save') }}
+            </BaseButton>
+          </div>
+        </form>
+        <p v-if="thresholdError" role="alert" class="mt-3 text-sm text-red-700">
+          {{ thresholdError }}
+        </p>
+      </section>
+    </div>
 
     <div class="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
       <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -105,7 +106,9 @@ async function saveThreshold() {
 
       <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div class="mb-5 border-b border-slate-100 pb-4">
-          <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.memberLevels.title') }}</h2>
+          <h2 class="text-lg font-semibold text-slate-900">
+            {{ t('settings.memberLevels.title') }}
+          </h2>
           <p class="mt-1 text-sm text-slate-500">{{ t('settings.memberLevels.description') }}</p>
         </div>
         <MemberLevelsForm />

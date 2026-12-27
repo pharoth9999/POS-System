@@ -37,6 +37,9 @@ export interface TransferProduct {
   code: string
   nameKm: string
   nameEn: string | null
+  /** Public image URLs, null when the product has no image (added by the backend's withImageUrls). */
+  imageUrl?: string | null
+  thumbnailUrl?: string | null
   /** The product's unit (joined by the transfer detail query). */
   unit?: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null } | null
 }

@@ -91,7 +91,11 @@ export class TransfersService {
         }),
       );
     }
-    return paginate(await qb.getManyAndCount(), query);
+    const [items, total] = await qb.getManyAndCount();
+    return paginate(
+      [items.map((item) => this.withProductImages(item)), total],
+      query,
+    );
   }
 
   findOne(id: string): Promise<Transfer> {
@@ -636,6 +640,13 @@ export class TransfersService {
       .orderBy('line.productId', 'ASC')
       .getOne();
     if (!transfer) throw new NotFoundException(`Transfer ${id} not found`);
+    return this.withProductImages(transfer);
+  }
+
+  /** Adds `imageUrl` / `thumbnailUrl` to each line's product (`imageKey` itself is never sent). */
+  private withProductImages(transfer: Transfer): Transfer {
+    for (const line of transfer.lines ?? [])
+      if (line.product) this.products.withImageUrls(line.product);
     return transfer;
   }
 

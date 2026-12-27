@@ -1,4 +1,4 @@
-import type { IsoDateString, MoneyString } from './api'
+import type { IsoDateString, MoneyString, PaginationQuery } from './api'
 
 export type SaleCurrency = 'USD' | 'KHR'
 export type SaleMethod = 'CASH' | 'KHQR' | 'BANK'
@@ -66,4 +66,15 @@ export interface SaleDetail {
     amount: string
     amountUsd: string
   }>
+}
+
+/** backend: modules/sales/dto/sale-response.dto.ts (SaleSummaryDto): one row of GET /sales */
+export type SaleSummary = Omit<SaleReceipt, 'items' | 'payments'>
+
+/** backend: modules/sales/dto/sale.dto.ts (SalesQueryDto). `search` is an exact receipt number. */
+export interface SalesQuery extends PaginationQuery {
+  /** Calendar day in Cambodia, YYYY-MM-DD. */
+  date?: string
+  memberId?: string
+  cashierId?: string
 }
