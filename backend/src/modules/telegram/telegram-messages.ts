@@ -59,6 +59,21 @@ export interface LowStockPayload {
   time: string;
 }
 
+/** Queued atomically with a debt payment. */
+export interface DebtPaymentPayload {
+  member: string;
+  memberCode: string;
+  amount: string;
+  currency: 'USD' | 'KHR';
+  amountUsd: string;
+  method: string;
+  balanceBefore: string;
+  balanceAfter: string;
+  cashier: string;
+  note?: string | null;
+  time: string;
+}
+
 /** Telegram's limit is 4096 characters; long lists are cut before that. */
 const MAX_LENGTH = 3900;
 
@@ -195,6 +210,26 @@ export function lowStockMessage(p: LowStockPayload): string {
   );
 }
 
+export function debtPaymentMessage(p: DebtPaymentPayload): string {
+  const paid =
+    p.currency === 'USD'
+      ? formatMoney(p.amount, 'USD')
+      : `${formatMoney(p.amount, 'KHR')} (ស្មើនឹង ${formatMoney(p.amountUsd, 'USD')})`;
+  return compose(
+    [
+      '<b>💳 បានសងបំណុល</b>',
+      `សមាជិក៖ ${escapeHtml(p.member)} · <code>${escapeHtml(p.memberCode)}</code>`,
+      '',
+      `បានសង៖ <b>${paid}</b>`,
+      `វិធីបង់៖ ${escapeHtml(p.method)}`,
+      `បំណុលនៅសល់៖ ${formatMoney(p.balanceBefore, 'USD')} → <b>${formatMoney(p.balanceAfter, 'USD')}</b>`,
+      ...(p.note ? [`កំណត់ចំណាំ៖ ${escapeHtml(p.note)}`] : []),
+    ],
+    [],
+    ['', `👤 អ្នកទទួលប្រាក់៖ ${escapeHtml(p.cashier)} · ${phnomPenhTime(p.time)}`],
+  );
+}
+
 /** The text for one outbox row. */
 export function outboxMessage(
   kind: OutboxKind,
@@ -207,5 +242,7 @@ export function outboxMessage(
       return receiptMessage(payload as unknown as ReceiptPayload);
     case OutboxKind.LOW_STOCK:
       return lowStockMessage(payload as unknown as LowStockPayload);
+    case OutboxKind.DEBT_PAYMENT:
+      return debtPaymentMessage(payload as unknown as DebtPaymentPayload);
   }
 }

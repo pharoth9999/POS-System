@@ -82,6 +82,22 @@ describe('ProductForm', () => {
     }, undefined)
   })
 
+  it('submits a trimmed optional note', async () => {
+    const { wrapper, onSave } = mountWith(existing)
+    await wrapper.get('input[name="note"]').setValue(' Keep refrigerated ')
+    await wrapper.get('form').trigger('submit')
+
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ note: 'Keep refrigerated' })
+  })
+
+  it('sends an empty note when clearing a saved note', async () => {
+    const { wrapper, onSave } = mountWith({ ...existing, note: 'Keep refrigerated' })
+    await wrapper.get('input[name="note"]').setValue('   ')
+    await wrapper.get('form').trigger('submit')
+
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ note: '' })
+  })
+
   const file = (type: string, size = 10) =>
     new File([new Uint8Array(size)], `photo.${type.split('/')[1]}`, { type })
 

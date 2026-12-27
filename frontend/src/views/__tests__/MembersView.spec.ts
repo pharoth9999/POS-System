@@ -95,6 +95,9 @@ describe('MembersView', () => {
     expect(wrapper.text()).toContain('Sok Dara')
     expect(wrapper.text()).toContain('Silver')
 
+    const addMemberButton = () =>
+      wrapper.findAll('button').find((button) => button.text().includes(i18n.global.t('members.add')))!
+
     vi.mocked(memberService.create).mockResolvedValue({
       ...sampleMember,
       id: '2',
@@ -105,7 +108,7 @@ describe('MembersView', () => {
       level: null,
     })
 
-    await wrapper.get('button').trigger('click')
+    await addMemberButton().trigger('click')
     const inputs = wrapper.findAll('input')
     await inputs[1]!.setValue('  Chan Sophea  ')
     await inputs[2]!.setValue('015998877')
@@ -114,7 +117,7 @@ describe('MembersView', () => {
     await wrapper.get('.modal-backdrop').trigger('click')
     expect(wrapper.find('form').exists()).toBe(false)
 
-    await wrapper.get('button').trigger('click')
+    await addMemberButton().trigger('click')
     const reopenedInputs = wrapper.findAll('input')
     expect((reopenedInputs[1]!.element as HTMLInputElement).value).toBe('  Chan Sophea  ')
     expect((reopenedInputs[2]!.element as HTMLInputElement).value).toBe('015998877')
@@ -136,7 +139,7 @@ describe('MembersView', () => {
     })
 
     // After saving, reopening Add starts with an empty form.
-    await wrapper.get('button').trigger('click')
+    await addMemberButton().trigger('click')
     const afterSaveInputs = wrapper.findAll('input')
     expect((afterSaveInputs[1]!.element as HTMLInputElement).value).toBe('')
     expect((afterSaveInputs[2]!.element as HTMLInputElement).value).toBe('')

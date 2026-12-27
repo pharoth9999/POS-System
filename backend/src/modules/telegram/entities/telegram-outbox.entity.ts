@@ -6,6 +6,7 @@ export enum OutboxKind {
   LOW_STOCK = 'LOW_STOCK',
   /** Written when a transfer is requested, cancelled, sent or received (in full or short). */
   STOCK_TRANSFER = 'STOCK_TRANSFER',
+  DEBT_PAYMENT = 'DEBT_PAYMENT',
 }
 
 /** Postgres enum `outbox_status`. */

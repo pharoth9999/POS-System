@@ -13,6 +13,7 @@ export interface Product extends BaseEntity {
   unit: Unit
   buyPrice: MoneyString
   sellPrice: MoneyString
+  note?: string | null
   isActive: boolean
   imageUrl: string | null
   thumbnailUrl: string | null
@@ -33,6 +34,7 @@ export interface CreateProductRequest {
   unitId: string
   buyPrice: MoneyString
   sellPrice: MoneyString
+  note?: string
 }
 
 /** backend: modules/products/dto/product.dto.ts (UpdateProductDto) */

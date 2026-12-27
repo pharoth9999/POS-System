@@ -19,8 +19,9 @@ const KIND_BY_TOPIC: Record<TelegramTopic, OutboxKind> = {
   INVOICE: OutboxKind.RECEIPT,
   STOCK_ALERT: OutboxKind.LOW_STOCK,
   TRANSFER: OutboxKind.STOCK_TRANSFER,
+  DEBT_PAYMENT: OutboxKind.DEBT_PAYMENT,
 };
-const TOPIC_NAME: Record<TelegramTopic, string> = {
+const TOPIC_NAME: Partial<Record<TelegramTopic, string>> = {
   INVOICE: 'វិក្កយបត្រ (invoice)',
   STOCK_ALERT: 'ស្តុកជិតអស់ (stock alert)',
   TRANSFER: 'ផ្ទេរស្តុក (transfer)',
@@ -65,6 +66,7 @@ export class TelegramService {
         INVOICE: this.worker.topicFor(OutboxKind.RECEIPT),
         STOCK_ALERT: this.worker.topicFor(OutboxKind.LOW_STOCK),
         TRANSFER: this.worker.topicFor(OutboxKind.STOCK_TRANSFER),
+        DEBT_PAYMENT: this.worker.topicFor(OutboxKind.DEBT_PAYMENT),
       },
       outbox,
       lastError: last ? `#${last.id} ${last.kind}: ${last.last_error}` : null,
@@ -84,7 +86,7 @@ export class TelegramService {
     try {
       await this.api.sendMessage(
         this.worker.topicFor(KIND_BY_TOPIC[topic]),
-        `✅ <b>សារសាកល្បងពី POS</b>\n${escapeHtml(TOPIC_NAME[topic])}\n${phnomPenhTime(new Date().toISOString())}`,
+        `✅ <b>សារសាកល្បងពី POS</b>\n${escapeHtml(TOPIC_NAME[topic] ?? topic)}\n${phnomPenhTime(new Date().toISOString())}`,
       );
     } catch (error) {
       if (error instanceof TelegramError)

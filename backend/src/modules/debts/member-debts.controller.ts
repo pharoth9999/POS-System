@@ -47,6 +47,6 @@ export class MemberDebtsController {
     @Param('memberId', ParseIdPipe) memberId: string,
     @Body() dto: CreateDebtPaymentDto,
   ) {
-    return this.debts.pay(memberId, dto, request.user.id);
+    return this.debts.pay(memberId, dto, request.user);
   }
 }

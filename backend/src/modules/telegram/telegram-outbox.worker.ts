@@ -54,6 +54,8 @@ export class TelegramOutboxWorker {
         config.get<number | null>('telegram.topics.stockAlert') ?? null,
       [OutboxKind.STOCK_TRANSFER]:
         config.get<number | null>('telegram.topics.transfer') ?? null,
+      [OutboxKind.DEBT_PAYMENT]:
+        config.get<number | null>('telegram.topics.debtPayment') ?? 301,
     };
     this.isTest = config.get<string>('nodeEnv') === 'test';
   }
