@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 
 /**
- * The dark left sidebar shared by AdminLayout and CashierLayout.
+ * The left sidebar shared by AdminLayout and CashierLayout.
  * - `v-model:open`: the mobile drawer (below lg), opened by AppHeader's ☰ button.
  * - `v-model:collapsed`: desktop icons-only mode (see useSidebarCollapse), toggled here.
  * Slots get `{ collapsed }`: the default slot holds the nav items (SidebarLink),
@@ -45,7 +45,7 @@ withDefaults(defineProps<{ tone?: 'dark' | 'light' }>(), { tone: 'dark' })
         class="hidden size-11 shrink-0 place-items-center rounded-lg lg:grid"
         :class="
           tone === 'light'
-            ? 'text-slate-600 hover:bg-slate-50 hover:text-blue-700'
+            ? 'text-slate-600 hover:bg-slate-50 hover:text-brand-700'
             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         "
         :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')"

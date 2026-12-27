@@ -217,7 +217,7 @@ const description = (row: (typeof props.rows)[number]) =>
       <div class="chart-summary">
         <div class="min-w-0">
           <p class="chart-label">
-            <span class="size-2.5 shrink-0 rounded-sm bg-blue-600" />{{ t('dashboard.sales') }}
+            <span class="size-2.5 shrink-0 rounded-sm bg-brand-600" />{{ t('dashboard.sales') }}
           </p>
           <strong class="chart-total text-slate-900">{{ amount(salesTotal) }}</strong>
           <span
@@ -254,7 +254,7 @@ const description = (row: (typeof props.rows)[number]) =>
               :x2="plotRight"
               :y1="15 + index * 75"
               :y2="15 + index * 75"
-              stroke="#e2e8f0"
+              stroke="var(--color-slate-200)"
               stroke-dasharray="3 4"
             />
             <text
@@ -262,7 +262,7 @@ const description = (row: (typeof props.rows)[number]) =>
               :y="19 + index * 75"
               text-anchor="end"
               font-size="12"
-              fill="#475569"
+              fill="var(--color-slate-600)"
             >
               {{ amount(tick) }}
             </text>
@@ -272,7 +272,7 @@ const description = (row: (typeof props.rows)[number]) =>
             :x2="plotRight"
             :y1="geometry.zero"
             :y2="geometry.zero"
-            stroke="#94a3b8"
+            stroke="var(--color-slate-400)"
           />
           <g
             v-for="(row, index) in rows"
@@ -296,7 +296,7 @@ const description = (row: (typeof props.rows)[number]) =>
               y="7"
               :width="step"
               height="190"
-              :fill="activeIndex === index ? '#eff6ff' : 'transparent'"
+              :fill="activeIndex === index ? 'var(--color-brand-50)' : 'transparent'"
               fill-opacity="0.5"
               rx="4"
               class="dashboard-chart-hitbox"
@@ -307,7 +307,7 @@ const description = (row: (typeof props.rows)[number]) =>
               :x2="center(index)"
               y1="12"
               y2="165"
-              stroke="#93c5fd"
+              stroke="var(--color-brand-300)"
               stroke-dasharray="4 4"
               stroke-width="1"
               pointer-events="none"
@@ -318,7 +318,7 @@ const description = (row: (typeof props.rows)[number]) =>
               :y="Math.min(geometry.zero, geometry.bars[index]!.sales)"
               :width="Math.min(38, step * 0.6)"
               :height="Math.abs(geometry.zero - geometry.bars[index]!.sales)"
-              fill="#2563eb"
+              fill="var(--color-brand-600)"
               rx="4"
             />
             <text
@@ -332,7 +332,7 @@ const description = (row: (typeof props.rows)[number]) =>
               y="193"
               text-anchor="middle"
               font-size="12"
-              fill="#475569"
+              fill="var(--color-slate-600)"
             >
               {{ day(row.period) }}
             </text>
@@ -403,7 +403,7 @@ const description = (row: (typeof props.rows)[number]) =>
   display: flex;
   flex-shrink: 0;
   gap: 2px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-slate-200);
   padding: 2px;
   border-radius: 9px;
 }
@@ -413,7 +413,7 @@ const description = (row: (typeof props.rows)[number]) =>
   font-size: 12px;
 }
 .chart-period[aria-pressed='true'] {
-  background: #2563eb;
+  background: var(--color-brand-600);
   color: white;
 }
 .chart-summary {
@@ -427,7 +427,7 @@ const description = (row: (typeof props.rows)[number]) =>
   gap: 7px;
   align-items: center;
   font-size: 13px;
-  color: #475569;
+  color: var(--color-slate-600);
 }
 .chart-total {
   display: inline-block;
@@ -464,7 +464,7 @@ const description = (row: (typeof props.rows)[number]) =>
   outline: none;
 }
 .dashboard-chart-day:focus-visible .dashboard-chart-hitbox {
-  stroke: #2563eb;
+  stroke: var(--color-brand-600);
   stroke-width: 1;
   stroke-dasharray: 3 3;
 }
@@ -473,10 +473,10 @@ const description = (row: (typeof props.rows)[number]) =>
   z-index: 5;
   max-width: calc(100% - 2px);
   padding: 8px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-slate-200);
   border-radius: 8px;
   background: #fff;
-  color: #172033;
+  color: var(--color-slate-900);
   box-shadow: 0 3px 12px #1720330d;
   font-size: 12px;
   line-height: 1.5;

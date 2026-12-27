@@ -113,11 +113,11 @@ function onGroupClick(key: string) {
         <div v-else>
           <button
             type="button"
-            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-blue-700"
+            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-brand-700"
             :class="[
-              groupActive(entry.children) ? 'text-blue-700' : 'text-slate-600',
+              groupActive(entry.children) ? 'text-brand-700' : 'text-slate-600',
               collapsed && 'lg:justify-center',
-              collapsed && groupActive(entry.children) && 'lg:bg-blue-50',
+              collapsed && groupActive(entry.children) && 'lg:bg-brand-50',
             ]"
             :aria-expanded="openGroups.has(entry.key)"
             :aria-controls="`nav-group-${entry.key}`"
@@ -148,8 +148,8 @@ function onGroupClick(key: string) {
               v-for="child in entry.children"
               :key="child"
               :to="{ name: child }"
-              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"
-              :class="navName === child && '!bg-blue-50 !text-blue-700'"
+              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700"
+              :class="navName === child && '!bg-brand-50 !text-brand-700'"
             >
               {{ t(`nav.${child}`) }}
             </RouterLink>

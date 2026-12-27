@@ -406,7 +406,7 @@ onMounted(load)
             >
               <RouterLink
                 :to="{ name: 'memberDetail', params: { id: debtor.id } }"
-                class="truncate text-sm font-medium text-slate-700 hover:text-blue-700"
+                class="truncate text-sm font-medium text-slate-700 hover:text-brand-700"
                 :title="debtor.name"
                 >{{ debtor.name }}</RouterLink
               ><span class="text-sm font-semibold tabular-nums">{{
@@ -610,8 +610,8 @@ onMounted(load)
 .dashboard {
   font-size: 14px;
   line-height: 1.65;
-  color: #172033;
-  background: #f6f8fc;
+  color: var(--color-slate-900);
+  background: var(--color-slate-50);
 }
 .dashboard-title {
   font-size: 28px;
@@ -625,7 +625,7 @@ onMounted(load)
 .dashboard-metric {
   min-width: 0;
   padding: 0;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-slate-200);
   border-radius: 12px;
   background: #fff;
 }
@@ -634,7 +634,7 @@ onMounted(load)
   min-height: 1.5em;
   font-size: 14px;
   font-weight: 500;
-  color: #475569;
+  color: var(--color-slate-600);
   line-height: 1.5;
 }
 .dashboard-metric-value {
@@ -649,7 +649,7 @@ onMounted(load)
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   padding: 16px 20px 20px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-slate-200);
 }
 .dashboard-collection {
   min-width: 0;
@@ -658,7 +658,7 @@ onMounted(load)
   border: 0;
 }
 .dashboard-panel {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-slate-200);
   border-radius: 12px;
   background: #fff;
 }
@@ -669,13 +669,13 @@ onMounted(load)
   gap: 12px;
   min-height: 56px;
   padding: 8px 20px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-slate-100);
 }
 .dashboard-section-title {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.6;
-  color: #172033;
+  color: var(--color-slate-900);
 }
 .dashboard-link {
   flex-shrink: 0;
@@ -684,7 +684,7 @@ onMounted(load)
   min-height: 40px;
   font-size: 14px;
   font-weight: 500;
-  color: #1d4ed8;
+  color: var(--color-brand-700);
 }
 .dashboard-link:hover {
   text-decoration: underline;
@@ -714,16 +714,16 @@ onMounted(load)
   font-size: 14px;
 }
 .dashboard-sales :deep(th) {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--color-slate-50);
+  color: var(--color-slate-600);
   font-weight: 500;
 }
 .dashboard-sales :deep(tbody td[colspan]) {
   padding: 28px 16px;
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 .dashboard-sales :deep(tbody tr:hover) {
-  background: #f8fafc;
+  background: var(--color-slate-50);
 }
 .dashboard-stock-row {
   padding-top: 8px;
@@ -734,7 +734,7 @@ onMounted(load)
 }
 .dashboard-stock-row > div > p + p {
   font-size: 12.5px;
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 .dashboard-stock-row > span:not(.sr-only) {
   font-size: 14px;
@@ -795,7 +795,7 @@ onMounted(load)
   display: none;
 }
 .dashboard-disclosure:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-brand-600);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -805,8 +805,8 @@ details[open] > .dashboard-disclosure .dashboard-disclosure-icon {
 .dashboard-sales :deep(tbody td[colspan]) {
   padding: 20px 16px;
 }
-.dashboard :deep(.text-blue-700) {
-  color: #2563eb;
+.dashboard :deep(.text-brand-700) {
+  color: var(--color-brand-600);
 }
 .dashboard :deep(.text-emerald-700) {
   color: #15803d;
@@ -833,20 +833,20 @@ details[open] > .dashboard-disclosure .dashboard-disclosure-icon {
   background: transparent;
 }
 button.dashboard-metric-trigger:hover {
-  background: #f8faff;
+  background: var(--color-brand-50);
 }
 button.dashboard-metric-trigger:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-brand-600);
   outline-offset: 3px;
 }
 .dashboard-metric-arrow {
   position: absolute;
   right: 18px;
   top: 24px;
-  color: #94a3b8;
+  color: var(--color-slate-400);
 }
 .dashboard-metric-trigger:hover .dashboard-metric-arrow {
-  color: #2563eb;
+  color: var(--color-brand-600);
 }
 .dashboard-metric-label {
   padding-right: 18px;
@@ -916,8 +916,8 @@ button.dashboard-metric-trigger:focus-visible {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-brand-50);
+  color: var(--color-brand-600);
 }
 .dashboard-icon[data-metric='profit'] {
   background: #ecfdf5;
@@ -935,7 +935,7 @@ button.dashboard-metric-trigger:focus-visible {
   min-height: 44px;
 }
 .dashboard-period[aria-pressed='true'] {
-  background: #2563eb;
+  background: var(--color-brand-600);
   color: white;
 }
 .dashboard-metric-value {

@@ -244,7 +244,7 @@ async function pay(payments: SaleTender[]) {
             <strong class="mt-0.5 line-clamp-2 min-h-6 text-sm leading-6 text-slate-900" :title="`${displayName(p)} • ${p.code}`">{{ p.code }}</strong>
             <div class="mt-auto flex w-full flex-wrap items-baseline justify-between gap-x-2 pt-1">
               <span class="text-xs text-slate-500">{{ t('pos.available', { count: formatQuantity(available[p.id] ?? '0') }) }}</span>
-              <span class="text-lg font-bold text-emerald-700">{{ format(p.sellPrice) }}</span>
+              <span class="text-lg font-bold text-brand-600">{{ format(p.sellPrice) }}</span>
             </div>
           </button>
           <BaseButton

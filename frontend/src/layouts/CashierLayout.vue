@@ -40,9 +40,10 @@ const { collapsed } = useSidebarCollapse()
 </script>
 
 <template>
-  <div class="flex h-dvh overflow-hidden bg-slate-100">
-    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed">
+  <div class="flex h-dvh overflow-hidden bg-slate-50">
+    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed" tone="light">
       <SidebarLink
+        tone="light"
         v-for="link in LINKS"
         :key="link.name"
         :to="{ name: link.name }"
@@ -53,6 +54,7 @@ const { collapsed } = useSidebarCollapse()
       />
       <template #footer>
         <SidebarLink
+          tone="light"
           v-if="auth.isAdmin"
           :to="{ name: 'dashboard' }"
           icon="dashboard"

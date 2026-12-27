@@ -72,8 +72,8 @@ describe('CashierLayout sidebar', () => {
       'Settings',
     ])
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)
-    expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-600')
-    expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-600')
+    expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-50')
+    expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-50')
     expect(wrapper.get('header').text()).toContain('Cashier')
     expect(wrapper.get('header').text()).toContain('Sell')
   })
@@ -81,15 +81,15 @@ describe('CashierLayout sidebar', () => {
   it('links to Settings and highlights it when open', async () => {
     const wrapper = await mountAt('/pos/settings')
     expect(link(wrapper, 'Settings')?.attributes('href')).toBe('/pos/settings')
-    expect(link(wrapper, 'Settings')?.classes()).toContain('!bg-brand-600')
+    expect(link(wrapper, 'Settings')?.classes()).toContain('!bg-brand-50')
     expect(wrapper.get('header').text()).toContain('Settings')
   })
 
   it('keeps Transfers highlighted on the request page', async () => {
     const wrapper = await mountAt('/pos/transfers/new')
 
-    expect(link(wrapper, 'Transfers')?.classes()).toContain('!bg-brand-600')
-    expect(link(wrapper, 'Sell')?.classes()).not.toContain('!bg-brand-600')
+    expect(link(wrapper, 'Transfers')?.classes()).toContain('!bg-brand-50')
+    expect(link(wrapper, 'Sell')?.classes()).not.toContain('!bg-brand-50')
     expect(wrapper.get('header').text()).toContain('Transfers')
   })
 

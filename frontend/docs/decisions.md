@@ -2,6 +2,14 @@
 
 Project-wide frontend decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2026-12-27: Colours follow the POS Figma file
+**Decision:** The colours in `@theme` (`assets/main.css`) come from the Figma "Style Guide" page: primary blue
+`#184c9a` and its grey scale. `brand-*` holds the primary colours and Tailwind's `slate-*` is overridden with the
+greys. The cashier sidebar is now white like the back office. Charts and the dashboard use the tokens, not hex values.
+**Reason:** One place to change the theme. Overriding `slate-*` recolours every screen without renaming classes.
+**Cost:** `slate-*` no longer means Tailwind's bluish greys. Status colours (red, green, amber) and printed receipts keep
+their own colours.
+
 ## 2026-03-01: Restore cookie sessions from the backend
 **Decision:** Authentication uses the backend’s HttpOnly cookie. Axios sends credentials; Pinia holds only the user profile in memory and restores it from `/auth/me`. No auth token is written to localStorage.
 **Reason:** The browser must retain a session across refreshes without exposing bearer tokens to JavaScript.

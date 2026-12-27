@@ -51,7 +51,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-slate-100">
+  <div class="flex min-h-dvh flex-col bg-slate-50">
     <header class="flex min-h-16 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
       <RouterLink to="/login" class="flex flex-col leading-tight" :aria-label="t('app.name')">
         <span class="text-lg font-bold tracking-tight text-slate-900">{{ t('app.name') }}</span>

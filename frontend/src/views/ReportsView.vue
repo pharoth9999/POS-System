@@ -261,7 +261,7 @@ onMounted(async () => {
           <span class="truncate text-slate-600">{{ displayPeriod(bar.period) }}</span>
           <span class="h-3 overflow-hidden rounded-full bg-slate-100">
             <span
-              class="block h-full rounded-full bg-blue-600"
+              class="block h-full rounded-full bg-brand-600"
               :style="{ width: `${bar.width}%` }"
             />
           </span>
