@@ -17,6 +17,7 @@ import {
   monthKey,
   type DashboardPeriod,
 } from '@/utils/dashboard'
+import MetricCard from '@/components/base/MetricCard.vue'
 import { formatMoney } from '@/utils/formatMoney'
 import { printPage } from '@/utils/print'
 
@@ -67,15 +68,8 @@ const metrics = computed(() =>
       ]
     : [],
 )
-/** Each summary card's colour: a tinted circle behind the icon, and the label and value in that colour. */
-const METRIC_TONES = {
-  blue: { circle: 'bg-blue-100 text-blue-600', text: 'text-blue-600' },
-  green: { circle: 'bg-green-100 text-green-600', text: 'text-green-600' },
-  red: { circle: 'bg-red-100 text-red-600', text: 'text-red-600' },
-  purple: { circle: 'bg-purple-100 text-purple-600', text: 'text-purple-600' },
-  cyan: { circle: 'bg-cyan-100 text-cyan-700', text: 'text-cyan-700' },
-} as const
-function metricTone(metric: { key: string; profit?: boolean }): keyof typeof METRIC_TONES {
+/** Each summary card's colour. */
+function metricTone(metric: { key: string; profit?: boolean }) {
   if (metric.profit) return data.value?.profitUsd.startsWith('-') ? 'red' : 'green'
   if (metric.key === 'transactions') return 'purple'
   if (metric.key === 'expenditure') return 'red'
@@ -129,6 +123,17 @@ onMounted(load)
       <div
         class="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end print:hidden"
       >
+        <!-- Custom From / To sit left of Print report, which stays next to the period filter. -->
+        <template v-if="period === 'custom'">
+          <label class="flex items-center gap-2 text-sm text-slate-600"
+            >{{ t('reports.from') }}
+            <WheelDatePicker v-model="range.from" :label="t('reports.from')" :max="cambodiaToday()"
+          /></label>
+          <label class="flex items-center gap-2 text-sm text-slate-600"
+            >{{ t('reports.to') }}
+            <WheelDatePicker v-model="range.to" :label="t('reports.to')" :max="cambodiaToday()"
+          /></label>
+        </template>
         <BaseButton
           variant="outline"
           data-testid="dashboard-print"
@@ -150,16 +155,6 @@ onMounted(load)
             {{ t(`dashboard.periods.${option}`) }}
           </option>
         </BaseSelect>
-        <template v-if="period === 'custom'">
-          <label class="flex items-center gap-2 text-sm text-slate-600"
-            >{{ t('reports.from') }}
-            <WheelDatePicker v-model="range.from" :label="t('reports.from')" :max="cambodiaToday()"
-          /></label>
-          <label class="flex items-center gap-2 text-sm text-slate-600"
-            >{{ t('reports.to') }}
-            <WheelDatePicker v-model="range.to" :label="t('reports.to')" :max="cambodiaToday()"
-          /></label>
-        </template>
       </div>
     </header>
     <p v-if="invalidRange" role="alert" class="text-sm text-red-600">
@@ -180,38 +175,16 @@ onMounted(load)
     <template v-else-if="data">
       <div class="dashboard-financial">
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4 min-[1200px]:gap-4">
-          <article
+          <MetricCard
             v-for="metric in metrics"
             :key="metric.key"
-            class="dashboard-metric min-w-0 rounded-xl border border-slate-200 bg-white"
-          >
-            <div class="h-full p-3.5 sm:p-[18px] min-[1440px]:p-5">
-              <span class="flex items-center gap-4">
-                <span
-                  class="grid size-16 shrink-0 place-items-center rounded-full"
-                  :class="METRIC_TONES[metricTone(metric)].circle"
-                  ><BaseIcon :name="metric.icon" class="size-6"
-                /></span>
-                <span class="min-w-0">
-                  <span
-                    class="block text-sm leading-normal font-medium"
-                    :class="METRIC_TONES[metricTone(metric)].text"
-                    >{{ t(`dashboard.${metric.key}`) }}</span
-                  >
-                  <span
-                    class="mt-0.5 block text-xl leading-[1.3] font-bold [overflow-wrap:anywhere] tabular-nums sm:text-[clamp(22px,1.6vw,26px)]"
-                    :class="METRIC_TONES[metricTone(metric)].text"
-                    >{{ metric.value }}</span
-                  >
-                  <span
-                    v-if="metric.profit && data.salesCount > 0"
-                    class="mt-1 block text-xs text-slate-500"
-                    >{{ t('dashboard.recordedProfit') }}</span
-                  >
-                </span>
-              </span>
-            </div>
-          </article>
+            class="dashboard-metric"
+            :icon="metric.icon"
+            :label="t(`dashboard.${metric.key}`)"
+            :value="metric.value"
+            :tone="metricTone(metric)"
+            :note="metric.profit && data.salesCount > 0 ? t('dashboard.recordedProfit') : undefined"
+          />
         </div>
       </div>
       <!-- Sales overview takes the whole row; payment methods and top sellers share the next. -->

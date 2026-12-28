@@ -64,3 +64,8 @@ the backend enforces roles on every request.
 **Decision:** `<ReceiptPrint>` + `printReceipt('80mm' | 'a4')`, which injects the `@page` size and calls `window.print()`.
 **Reason:** It works with any printer the OS knows, with no print server or driver SDK. A CSS class can't switch
 `@page` size, so it's injected per print.
+
+## 2026-12-28: dates are dd/mm/yyyy
+`formatDate()` always writes the date day first (28/12/2026), in English and Khmer. It used to follow the locale, and
+since Chrome has no Khmer date data both languages came out in the US order (12/28/2026). The time still follows the
+locale (03:45 PM). Short dates written out ("28 Dec 2026") are unchanged.

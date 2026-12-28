@@ -121,7 +121,7 @@ describe('telegram messages', () => {
       lines: [{ name: 'Coca-Cola', qty: '3.000', amount: '7.5' }],
       time: '2026-12-04T03:30:00.000Z',
     });
-    expect(receipt).toContain('<b>🧾 វិក្កយបត្រ #C-000123</b> (ជំពាក់)');
+    expect(receipt).toContain('<b>🧾 វិក្កយបត្រ C-000123</b> (ជំពាក់)');
     expect(receipt).toContain('• Coca-Cola × 3 = $7.50');
     expect(receipt).toContain('<b>សរុប: $7.50</b>');
     expect(receipt).toContain('CASH 10000៛');

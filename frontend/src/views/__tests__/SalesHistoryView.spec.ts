@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { printReceipt } from '@/utils/print'
 
 import { i18n } from '@/locales'
 import { saleService } from '@/services/saleService'
@@ -13,6 +14,7 @@ const base: SaleSummary = {
   receiptNo: 'RC-000005',
   locationId: '3',
   cashierId: '2',
+  cashierName: 'Dara Cashier',
   memberId: null,
   customerName: null,
   customerPhone: null,
@@ -33,6 +35,8 @@ const ROWS: SaleSummary[] = [
     receiptNo: 'RC-000004',
     memberId: '9',
     customerName: 'Sok Dara',
+    cashierId: '7',
+    cashierName: 'Admin User',
     paidAmount: '100.00',
     creditAmount: '63.00',
   },
@@ -44,6 +48,12 @@ vi.mock('@/services/saleService', () => ({
     list: vi.fn<typeof saleService.list>(async () => ({
       items: ROWS,
       meta: { page: 1, limit: 20, total: 3, totalPages: 1 },
+    })),
+    summary: vi.fn<typeof saleService.summary>(async () => ({
+      totalUsd: '489.00',
+      paidUsd: '263.00',
+      creditUsd: '63.00',
+      count: 2,
     })),
     get: vi.fn<typeof saleService.get>(),
   },
@@ -59,14 +69,15 @@ async function mountPage() {
   return wrapper
 }
 
+vi.mock('@/utils/print', () => ({ printReceipt: vi.fn<typeof printReceipt>() }))
+
 describe('SalesHistoryView', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('lists sales with customer, amounts and a Paid / Credit / Voided status', async () => {
+  it('lists sales with customer, cashier, amounts and a Paid / Credit / Voided status', async () => {
     const wrapper = await mountPage()
 
     expect(saleService.list).toHaveBeenCalledWith({ page: 1, limit: 20 })
-    expect(wrapper.get('[data-testid="sales-count"]').text()).toBe('Total • 3 sales')
     const [paid, credit, voided] = wrapper.findAll('tbody tr').map((row) => row.text())
     expect(paid).toContain('RC-000005')
     expect(paid).toContain('General')
@@ -75,6 +86,19 @@ describe('SalesHistoryView', () => {
     expect(credit).toContain('$63.00')
     expect(credit).toContain('Credit')
     expect(voided).toContain('Voided')
+    expect(wrapper.findAll('th').map((th) => th.text())).toContain('Cashier')
+    expect(wrapper.findAll('[data-testid="sales-cashier"]').map((c) => c.text())).toEqual([
+      'Dara Cashier',
+      'Admin User',
+      'Dara Cashier',
+    ])
+  })
+
+  it('shows totals for the filtered sales above the table', async () => {
+    const wrapper = await mountPage()
+    expect(saleService.summary).toHaveBeenLastCalledWith({})
+    const cards = wrapper.findAll('.sales-metric').map((card) => card.text())
+    expect(cards).toEqual(['Total sales$489.00', 'Paid$263.00', 'Credit$63.00', 'Transactions2'])
   })
 
   it('filters by period on the backend, like the Dashboard', async () => {
@@ -126,6 +150,11 @@ describe('SalesHistoryView', () => {
       id: '5',
       receiptNo: 'RC-000005',
       createdAt: base.createdAt,
+      cashierName: 'Dara Cashier',
+      memberName: null,
+      customerName: null,
+      status: 'COMPLETED',
+      totalKhr: '663899',
       total: '163.00',
       paidAmount: '163.00',
       creditAmount: '0.00',
@@ -133,6 +162,7 @@ describe('SalesHistoryView', () => {
         {
           id: '1',
           productName: 'Gas stove',
+          productCode: 'PRD-000007',
           quantity: '1.000',
           unitPrice: '163.00',
           lineTotal: '163.00',
@@ -147,5 +177,36 @@ describe('SalesHistoryView', () => {
 
     expect(saleService.get).toHaveBeenCalledWith('5')
     expect(wrapper.text()).toContain('Gas stove')
+    expect(wrapper.text()).toContain('PRD-000007')
+    expect(wrapper.get('[data-testid="sale-reprint"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('has view and print icons on each row; a voided sale cannot be printed', async () => {
+    vi.mocked(saleService.get).mockResolvedValue({
+      id: '5',
+      receiptNo: 'RC-000005',
+      createdAt: base.createdAt,
+      cashierName: 'Dara Cashier',
+      memberName: null,
+      customerName: null,
+      status: 'COMPLETED',
+      total: '163.00',
+      totalKhr: '663899',
+      paidAmount: '163.00',
+      creditAmount: '0.00',
+      items: [],
+      payments: [],
+    })
+    const wrapper = await mountPage()
+    const prints = wrapper.findAll('[data-testid="sales-print"] button')
+    expect(wrapper.findAll('[data-testid="sales-view"]')).toHaveLength(3)
+    expect(prints).toHaveLength(3)
+    expect(prints[2]!.attributes('disabled')).toBeDefined()
+
+    await prints[0]!.trigger('click')
+    await flushPromises()
+    expect(saleService.get).toHaveBeenCalledWith('5')
+    expect(printReceipt).toHaveBeenCalled()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 })

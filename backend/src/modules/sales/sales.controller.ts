@@ -20,7 +20,11 @@ import { Role } from '../../common/enums/role.enum.js';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { CreateSaleDto, SalesQueryDto } from './dto/sale.dto.js';
-import { SaleSummaryDto, ReceiptDto } from './dto/sale-response.dto.js';
+import {
+  SaleSummaryDto,
+  ReceiptDto,
+  SalesSummaryDto,
+} from './dto/sale-response.dto.js';
 import { SalesService } from './sales.service.js';
 
 @ApiTags('sales')
@@ -45,6 +49,13 @@ export class SalesController {
   @ApiErrorResponses({ 400: 'Invalid date, ID or pagination' })
   list(@Query() query: SalesQueryDto) {
     return this.sales.list(query);
+  }
+
+  @Get('summary')
+  @ApiOkResponse({ type: SalesSummaryDto })
+  @ApiErrorResponses({ 400: 'Invalid date or ID' })
+  summary(@Query() query: SalesQueryDto) {
+    return this.sales.summary(query);
   }
 
   @Get(':id')

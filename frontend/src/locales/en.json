@@ -701,7 +701,7 @@
     "forbidden": "Only admins can edit or delete members.",
     "recentSales": "Recent purchases",
     "noSales": "No purchases yet.",
-    "receiptNo": "Receipt #",
+    "receiptNo": "Receipt",
     "saleTotal": "Total",
     "paidAmount": "Paid",
     "creditAmount": "Credit",
@@ -719,7 +719,7 @@
     "salesCount": "{count} purchase | {count} purchases",
     "debtsCount": "{count} payment | {count} payments",
     "historyTabsLabel": "Member history",
-    "searchSalesPlaceholder": "Search by receipt #…",
+    "searchSalesPlaceholder": "Search by receipt…",
     "searchDebtsPlaceholder": "Search by method or note…",
     "emptyHistoryFiltered": "No records match your search.",
     "saleStatuses": {
@@ -938,8 +938,7 @@
   "salesHistory": {
     "title": "Sales history",
     "subtitle": "Every sale, newest first. Open one to see its receipt.",
-    "count": "{count} sale | {count} sales",
-    "searchPlaceholder": "Receipt # (exact)…",
+    "searchPlaceholder": "Receipt (exact)…",
     "search": "Search by receipt number",
     "date": "Date",
     "customer": "Customer",
@@ -948,8 +947,24 @@
     "emptyFiltered": "No sales match your filters.",
     "loadError": "Couldn't load the sales.",
     "clearDate": "All dates",
-    "view": "View receipt",
-    "viewFor": "View receipt {receipt}"
+    "totals": {
+      "totalSales": "Total sales",
+      "paid": "Paid",
+      "credit": "Credit",
+      "transactions": "Transactions"
+    },
+    "detail": {
+      "title": "Sale details",
+      "number": "Receipt",
+      "status": "Status",
+      "items": "Items",
+      "totalPayment": "Total payment",
+      "reprint": "Reprint"
+    },
+    "actions": "Actions",
+    "view": "View details",
+    "print": "Print receipt",
+    "printVoided": "A voided sale can't be printed"
   },
   "datePicker": {
     "day": "Day",

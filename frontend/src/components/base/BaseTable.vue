@@ -108,7 +108,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
         </tr>
         <template v-else>
           <template v-for="row in rows" :key="String(row[rowKey])">
-            <tr class="hover:bg-slate-50" :class="rowClass?.(row)">
+            <tr :class="rowClass?.(row)">
               <td
                 v-for="column in columns"
                 :key="column.key"

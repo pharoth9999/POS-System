@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
           "
         >
           <header
-            class="flex items-center justify-between gap-4 px-5 py-4"
+            class="flex items-center justify-between gap-4 px-5 py-4 border-b border-slate-200"
             :class="plain ? 'pb-1 sm:px-7' : 'border-b border-slate-200'"
           >
             <div class="flex min-w-0 flex-wrap items-center gap-3">
