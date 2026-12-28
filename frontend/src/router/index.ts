@@ -100,6 +100,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.dashboard' },
       },
       {
+        // The cashier's Sales history page (posSales), in the back office too.
+        path: 'sales',
+        name: 'salesHistory',
+        component: () => import('@/views/SalesHistoryView.vue'),
+        meta: { title: 'nav.salesHistory' },
+      },
+      {
         path: 'products',
         name: 'products',
         component: () => import('@/views/ProductsView.vue'),

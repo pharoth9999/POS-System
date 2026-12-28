@@ -82,6 +82,7 @@ If it almost fits, extend it with a prop or option instead of making a near-copy
   When closed, labels become `lg:sr-only` with a hover `title`, so every sidebar item needs an icon; clicking a group while closed opens the sidebar and the group.
   The cashier sidebar is `LINKS` in `CashierLayout.vue`; its pages also use `meta.nav` (e.g. `posTransferNew` → `posTransfers`).
   A back-office page reused in the POS switches on its route name (`posMembers`, `posStock`: `StockView` is view only there).
+  The other way round, the cashier's Sales history is also an admin page (`salesHistory` at `/sales`, same `SalesHistoryView`).
 - API: add a function to the existing `xxxService.ts`. Types: reuse `src/types/`, never redeclare a DTO in a component.
 - A pattern used in 2+ places becomes a component, composable or util.
 - When you add something reusable, list it above so the next agent finds it.

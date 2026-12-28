@@ -8,6 +8,7 @@ import { i18n } from '@/locales'
 
 const PAGES = [
   'dashboard',
+  'salesHistory',
   'reports',
   'products',
   'categories',
@@ -67,6 +68,14 @@ describe('AdminLayout sidebar', () => {
         .findAll('a')
         .map((a) => a.text()),
     ).toEqual(['Products', 'Categories', 'Units', 'Suppliers'])
+  })
+
+  it('has a Sales history item under Dashboard that highlights on its page', async () => {
+    const { wrapper } = await mountAt('/salesHistory')
+    const labels = wrapper.findAll('nav a').map((a) => a.text())
+    expect(labels.indexOf('Sales history')).toBe(labels.indexOf('Dashboard') + 1)
+    const link = wrapper.findAll('nav a').find((a) => a.text() === 'Sales history')!
+    expect(link.attributes('aria-current')).toBe('page')
   })
 
   it('has no Reports item: reports open from the Dashboard', async () => {
