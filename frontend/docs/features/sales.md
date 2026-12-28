@@ -40,8 +40,8 @@ of $163 in cash (the dialog says $63 goes on debt), complete it, and check the m
 
 Cashier sidebar → **Sales history** (`/pos/sales`, `views/SalesHistoryView.vue`): every sale, newest first, 20 per page.
 Since 2026-12-28 the admin sidebar has it too, under Dashboard (`/sales`, route `salesHistory`, same view, `history` icon).
-Columns: receipt #, date, customer ("General" for a walk-in), total, paid, credit and a Paid / Credit / Voided pill
-(same rule as the member page: voided first, then credit if `creditAmount > 0`). Clicking the receipt # or the arrow opens
+Columns: receipt (header "Receipt", no # since 2026-12-28), date, customer ("General" for a walk-in), cashier (since 2026-12-28: `cashierName`, the full name of the user who rang it up, from `GET /sales` and `GET /sales/:id`), total, paid, credit and a Paid / Credit / Voided pill
+(same rule as the member page: voided first, then credit if `creditAmount > 0`). Clicking the receipt number (the row's arrow button was removed 2026-12-28) opens
 the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dashboard).
 - Data: `saleService.list(query)` → `GET /sales` (`SalesQuery`: `page`, `limit`, `from`, `to`, `search`; `date` = one day still works).
   `from` / `to` are Cambodia calendar days, both included.
@@ -62,3 +62,20 @@ Tests: `views/__tests__/SalesHistoryView.spec.ts`.
 - The day wheel follows the month (28–31 days). Dates after today become today.
 - The day and month wheels have no end: after 31 comes 1, after Dec comes Jan, like the iPhone. The year wheel stops at its first and last year.
 - Component: `components/base/WheelDatePicker.vue` (+ `WheelColumn.vue`).
+
+## 2026-12-28: totals above Sales history
+Four cards: Total sales, Paid, Credit, Transactions. They cover every sale matching the period and receipt search (all pages),
+without voided sales, from `GET /sales/summary` (same filters as the list). Paid and Credit are the amounts at the time of
+sale: later debt payments don't change them.
+
+## 2026-12-28: product code on the receipt window
+Each line in the receipt window shows the product code after the name ("name • code") (`productCode` from `GET /sales/:id`; the product's current code, not a snapshot). The printed receipt is unchanged.
+
+## 2026-12-28: new sale details window
+Title "Sale details": a light blue box (receipt, date, cashier, status), one card per line (name • code, price × quantity,
+line total), the total, then the payments (change in green, money owed in amber) with **Close** and **Reprint**.
+Reprint prints the same receipt as checkout on the paper size chosen in Settings; it is disabled for a voided sale.
+A member's reprint shows the name without the level. No tax or subtotal rows: the shop has neither tax nor discounts.
+
+## 2026-12-28: Sales history actions
+Each row ends with an eye icon (opens Sale details) and a print icon (prints the receipt straight away; off for a voided sale). The mapping to a printable receipt is `utils/saleReceipt.ts`, shared with the window's Reprint.

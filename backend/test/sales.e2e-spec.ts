@@ -219,6 +219,10 @@ describe('Sales (e2e)', () => {
     expect(
       (await cashier.get(`/api/sales/${sale.id}`).expect(200)).body,
     ).toEqual(sale);
+    // Each line carries the product code, never the joined product.
+    const [line] = sale.items as Record<string, unknown>[];
+    expect(line!.productCode).toEqual(expect.stringContaining(`SALE-${run}`));
+    expect(line).not.toHaveProperty('product');
   });
 
   it('reverses member credit, spending, visits, tier and stock once across concurrent admin voids', async () => {
@@ -256,7 +260,20 @@ describe('Sales (e2e)', () => {
     const filter = { memberId, cashierId, date };
     expect(
       (await cashier.get('/api/sales').query(filter).expect(200)).body,
-    ).toMatchObject({ items: [{ id: sale.id }], meta: { total: 1 } });
+    ).toMatchObject({
+      items: [{ id: sale.id, cashierName: 'Sales test cashier' }],
+      meta: { total: 1 },
+    });
+    expect(
+      (await cashier.get('/api/sales/summary').query(filter).expect(200)).body,
+    ).toEqual({ totalUsd: total, paidUsd: paid, creditUsd: credit, count: 1 });
+    // The row names the cashier, never the joined user (no password hash).
+    const [row] = (await cashier.get('/api/sales').query(filter).expect(200))
+      .body.items as Record<string, unknown>[];
+    expect(row).not.toHaveProperty('cashier');
+    expect(sale.cashierName).toBe('Sales test cashier');
+    expect(sale.memberName).toEqual(expect.any(String));
+    expect(sale).not.toHaveProperty('member');
     expect(
       (
         await cashier
@@ -292,6 +309,15 @@ describe('Sales (e2e)', () => {
       status: 'VOIDED',
       voidedAt: expect.any(String),
       voidedBy: expect.any(String),
+    });
+    // A voided sale counts for nothing.
+    expect(
+      (await cashier.get('/api/sales/summary').query(filter).expect(200)).body,
+    ).toEqual({
+      totalUsd: '0.00',
+      paidUsd: '0.00',
+      creditUsd: '0.00',
+      count: 0,
     });
     expect(await getStock(productId)).toBe('5.000');
     expect(await memberTotals(memberId)).toMatchObject({

@@ -174,7 +174,7 @@ export function receiptMessage(p: ReceiptPayload): string {
       : `$${new Decimal(amount).toFixed(2)}`;
   return compose(
     [
-      `<b>🧾 វិក្កយបត្រ #${escapeHtml(p.receiptNo)}</b>${p.credit ? ' (ជំពាក់)' : ''}`,
+      `<b>🧾 វិក្កយបត្រ ${escapeHtml(p.receiptNo)}</b>${p.credit ? ' (ជំពាក់)' : ''}`,
       ...(p.location ? [escapeHtml(p.location)] : []),
       '',
     ],

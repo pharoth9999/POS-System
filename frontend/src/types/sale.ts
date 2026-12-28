@@ -23,6 +23,8 @@ export interface SaleReceipt {
   receiptNo: string
   locationId: string
   cashierId: string
+  /** Full name of the user who rang up the sale. */
+  cashierName: string
   memberId: string | null
   customerName: string | null
   customerPhone: string | null
@@ -48,12 +50,18 @@ export interface SaleDetail {
   id: string
   receiptNo: string
   createdAt: string
+  cashierName: string
+  memberName: string | null
+  customerName: string | null
+  status: 'COMPLETED' | 'VOIDED'
   total: string
+  totalKhr: string
   paidAmount: string
   creditAmount: string
   items: Array<{
     id: string
     productName: string
+    productCode: string
     quantity: string
     unitPrice: string
     lineTotal: string
@@ -69,6 +77,14 @@ export interface SaleDetail {
 }
 
 /** backend: modules/sales/dto/sale-response.dto.ts (SaleSummaryDto): one row of GET /sales */
+/** GET /sales/summary: totals of the filtered sales, voided ones excluded. */
+export interface SalesTotals {
+  totalUsd: MoneyString
+  paidUsd: MoneyString
+  creditUsd: MoneyString
+  count: number
+}
+
 export type SaleSummary = Omit<SaleReceipt, 'items' | 'payments'>
 
 /** backend: modules/sales/dto/sale.dto.ts (SalesQueryDto). `search` is an exact receipt number. */

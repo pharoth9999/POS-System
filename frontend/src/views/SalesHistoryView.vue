@@ -1,21 +1,26 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseButton from '@/components/base/BaseButton.vue'
-import BaseIcon from '@/components/base/BaseIcon.vue'
+import MetricCard from '@/components/base/MetricCard.vue'
 import WheelDatePicker from '@/components/base/WheelDatePicker.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import ReceiptPrint from '@/components/receipt/ReceiptPrint.vue'
 import SaleDetailsModal from '@/components/dashboard/SaleDetailsModal.vue'
+import SaleStatusBadge from '@/components/dashboard/SaleStatusBadge.vue'
+import { printReceipt } from '@/utils/print'
+import { saleReceipt } from '@/utils/saleReceipt'
+import { saleStatus } from '@/utils/saleStatus'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { saleService } from '@/services/saleService'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { SaleSummary, SalesQuery, TableColumn } from '@/types'
+import type { Receipt, SaleSummary, SalesQuery, TableColumn, SalesTotals } from '@/types'
 import {
   cambodiaToday,
   DASHBOARD_PERIODS,
@@ -24,15 +29,13 @@ import {
 } from '@/utils/dashboard'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
-import { money as decimal } from '@/utils/money'
 
 /**
  * Sales history (cashier → Sales history): every sale, newest first, paged by the backend
  * (GET /sales). Search is an exact receipt number; the date is a Cambodia calendar day.
  * A row opens its receipt in `SaleDetailsModal` (GET /sales/:id). Read-only.
  */
-type Row = SaleSummary & { customer?: never; open?: never }
-type StatusKind = 'PAID' | 'CREDIT' | 'VOIDED'
+type Row = SaleSummary & { customer?: never; actions?: never }
 
 const { t } = useI18n()
 const toast = useToast()
@@ -51,6 +54,8 @@ const invalidRange = computed(
 )
 const loading = ref(false)
 const receiptId = ref<string | null>(null)
+/** The receipt being printed from a row's print icon. */
+const printing = ref<Receipt | null>(null)
 let request = 0
 
 const query = computed<SalesQuery>(() => ({
@@ -65,6 +70,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'receiptNo', label: t('members.receiptNo'), class: 'whitespace-nowrap' },
   { key: 'createdAt', label: t('salesHistory.date'), class: 'whitespace-nowrap' },
   { key: 'customer', label: t('salesHistory.customer') },
+  { key: 'cashierName', label: t('receipt.cashier') },
   { key: 'total', label: t('members.saleTotal'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'paidAmount', label: t('members.paidAmount'), align: 'right', class: 'whitespace-nowrap' },
   {
@@ -73,22 +79,64 @@ const columns = computed<TableColumn<Row>[]>(() => [
     align: 'right',
     class: 'whitespace-nowrap',
   },
-  { key: 'status', label: '' },
-  { key: 'open', label: '', align: 'right' },
+  { key: 'status', label: t('salesHistory.detail.status') },
+  { key: 'actions', label: t('salesHistory.actions'), align: 'right' },
 ])
-
-const STATUS_STYLES: Record<StatusKind, string> = {
-  PAID: 'bg-emerald-50 text-emerald-700',
-  CREDIT: 'bg-amber-50 text-amber-700',
-  VOIDED: 'bg-slate-100 text-slate-600',
-}
-function statusOf(sale: SaleSummary): StatusKind {
-  if (sale.status === 'VOIDED') return 'VOIDED'
-  return decimal(sale.creditAmount).gt(0) ? 'CREDIT' : 'PAID'
-}
 
 const amount = (value: string) => formatMoney(value, { locale: settings.intlLocale })
 const dateTime = (value: string) => formatDate(value, 'datetime', settings.intlLocale)
+
+const totals = ref<SalesTotals | null>(null)
+let totalsRequest = 0
+/** The summary cards cover every page of the filtered list, so paging doesn't reload them. */
+const filters = computed(() => {
+  // JSON leaves out undefined keys, so this drops the pagination.
+  return JSON.stringify({ ...query.value, page: undefined, limit: undefined })
+})
+const metrics = computed(() => {
+  const data = totals.value
+  if (!data) return []
+  return [
+    { key: 'totalSales', icon: 'banknote', tone: 'blue', value: amount(data.totalUsd) },
+    { key: 'paid', icon: 'banknote', tone: 'green', value: amount(data.paidUsd) },
+    { key: 'credit', icon: 'debt', tone: 'red', value: amount(data.creditUsd) },
+    {
+      key: 'transactions',
+      icon: 'cart',
+      tone: 'purple',
+      value: new Intl.NumberFormat(settings.intlLocale).format(data.count),
+    },
+  ] as const
+})
+async function loadTotals() {
+  const current = ++totalsRequest
+  totals.value = null
+  if (invalidRange.value) return
+  try {
+    const result = await saleService.summary(JSON.parse(filters.value))
+    if (current === totalsRequest) totals.value = result
+  } catch {
+    // The list shows the error toast; the cards just stay hidden.
+  }
+}
+watch(filters, () => void loadTotals(), { immediate: true })
+
+function view(id: string) {
+  // The details window mounts its own receipt: only one may exist when printing.
+  printing.value = null
+  receiptId.value = id
+}
+async function print(id: string) {
+  try {
+    const receipt = saleReceipt(await saleService.get(id))
+    if (!receipt) return
+    printing.value = receipt
+    await nextTick()
+    await printReceipt(settings.receiptPaperSize)
+  } catch (error: unknown) {
+    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'salesHistory.loadError'))
+  }
+}
 
 async function load() {
   const current = ++request
@@ -140,12 +188,16 @@ watch(
     <section
       class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
     >
-      <div
-        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4"
-      >
-        <p class="text-sm text-slate-500" data-testid="sales-count">
-          {{ t('common.total') }} • {{ t('salesHistory.count', pager.total.value) }}
-        </p>
+      <div v-if="metrics.length" class="grid shrink-0 grid-cols-2 gap-3 p-4 pb-0 lg:grid-cols-4">
+        <MetricCard
+          v-for="metric in metrics"
+          :key="metric.key"
+          class="sales-metric"
+          :icon="metric.icon"
+          :label="t(`salesHistory.totals.${metric.key}`)"
+          :value="metric.value"
+          :tone="metric.tone"
+        />
       </div>
       <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
@@ -206,9 +258,9 @@ watch(
           <template #cell-receiptNo="{ row }">
             <button
               type="button"
-              class="min-h-11 rounded-lg px-2 font-semibold text-brand-700 hover:bg-slate-100"
+              class="min-h-11 rounded-lg px-2 font-semibold text-brand-700"
               data-testid="sales-receipt"
-              @click="receiptId = row.id"
+              @click="view(row.id)"
             >
               {{ row.receiptNo }}
             </button>
@@ -218,6 +270,9 @@ watch(
           </template>
           <template #cell-customer="{ row }">
             <span class="text-slate-700">{{ row.customerName || t('salesHistory.walkIn') }}</span>
+          </template>
+          <template #cell-cashierName="{ row }">
+            <span class="text-slate-700" data-testid="sales-cashier">{{ row.cashierName }}</span>
           </template>
           <template #cell-total="{ row }">
             <span class="font-semibold tabular-nums">{{ amount(row.total) }}</span>
@@ -229,24 +284,27 @@ watch(
             <span class="tabular-nums">{{ amount(row.creditAmount) }}</span>
           </template>
           <template #cell-status="{ row }">
-            <span
-              class="inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium"
-              :class="STATUS_STYLES[statusOf(row)]"
-            >
-              {{ t(`members.saleStatuses.${statusOf(row)}`) }}
-            </span>
+            <SaleStatusBadge :status="saleStatus(row)" />
           </template>
-          <template #cell-open="{ row }">
-            <BaseButton
-              variant="ghost"
-              size="sm"
-              class="!px-2"
-              :aria-label="t('salesHistory.viewFor', { receipt: row.receiptNo })"
-              :title="t('salesHistory.view')"
-              @click="receiptId = row.id"
-            >
-              <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
-            </BaseButton>
+          <template #cell-actions="{ row }">
+            <div class="flex justify-end gap-1">
+              <BaseIconButton
+                icon="eye"
+                :label="t('salesHistory.view')"
+                :name="row.receiptNo"
+                data-testid="sales-view"
+                @click="view(row.id)"
+              />
+              <BaseIconButton
+                icon="print"
+                :label="t('salesHistory.print')"
+                :name="row.receiptNo"
+                :hint="row.status === 'VOIDED' ? t('salesHistory.printVoided') : undefined"
+                :disabled="row.status === 'VOIDED'"
+                data-testid="sales-print"
+                @click="print(row.id)"
+              />
+            </div>
           </template>
         </BaseTable>
       </div>
@@ -264,5 +322,6 @@ watch(
     </section>
 
     <SaleDetailsModal v-model:id="receiptId" />
+    <ReceiptPrint v-if="printing" :receipt="printing" />
   </div>
 </template>

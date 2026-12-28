@@ -1,3 +1,4 @@
+import type { SalesSummaryDto } from './dto/sale-response.dto.js';
 import {
   BadRequestException,
   ConflictException,
@@ -34,6 +35,11 @@ import {
   Sale,
   SaleStatus,
 } from './entities/sale.entity.js';
+
+/** A sale as the API returns it: the cashier's name instead of the joined user row (no password hash). */
+function withCashierName({ cashier, ...sale }: Sale) {
+  return { ...sale, cashierName: cashier.fullName };
+}
 
 @Injectable()
 export class SalesService {
@@ -176,7 +182,8 @@ export class SalesService {
     });
   }
 
-  async list(query: SalesQueryDto) {
+  /** Sales matching the list filters (without pagination). */
+  private filtered(query: SalesQueryDto) {
     const qb = this.db.manager.createQueryBuilder(Sale, 'sale');
     if (query.memberId)
       qb.andWhere('sale.memberId = :memberId', { memberId: query.memberId });
@@ -206,24 +213,61 @@ export class SalesService {
       qb.andWhere('sale.receiptNo = :receiptNo', {
         receiptNo: query.search.trim(),
       });
-    return paginate(
-      await qb
-        .orderBy('sale.createdAt', 'DESC')
-        .addOrderBy('sale.id', 'DESC')
-        .take(query.limit)
-        .skip(query.skip)
-        .getManyAndCount(),
-      query,
-    );
+    return qb;
+  }
+
+  /** Totals of the filtered sales, voided ones excluded (like the reports). */
+  async summary(query: SalesQueryDto) {
+    const row = await this.filtered(query)
+      .andWhere('sale.status = :completed', { completed: SaleStatus.COMPLETED })
+      .select('COALESCE(SUM(sale.total), 0)::numeric(14,2)::text', 'totalUsd')
+      .addSelect(
+        'COALESCE(SUM(sale.paidAmount), 0)::numeric(14,2)::text',
+        'paidUsd',
+      )
+      .addSelect(
+        'COALESCE(SUM(sale.creditAmount), 0)::numeric(14,2)::text',
+        'creditUsd',
+      )
+      .addSelect('COUNT(*)::int', 'count')
+      .getRawOne<SalesSummaryDto>();
+    return row!;
+  }
+
+  async list(query: SalesQueryDto) {
+    const qb = this.filtered(query)
+      .innerJoin('sale.cashier', 'cashier')
+      .addSelect('cashier.fullName');
+    const [sales, total] = await qb
+      .orderBy('sale.createdAt', 'DESC')
+      .addOrderBy('sale.id', 'DESC')
+      .take(query.limit)
+      .skip(query.skip)
+      .getManyAndCount();
+    return paginate([sales.map(withCashierName), total], query);
   }
 
   async detail(id: string, manager = this.db.manager) {
-    const sale = await manager.findOneBy(Sale, { id });
-    if (!sale) throw new NotFoundException(`Sale ${id} not found`);
-    sale.items = await manager.find(SaleItem, {
+    const found = await manager.findOne(Sale, {
+      where: { id },
+      relations: { cashier: true, member: true },
+    });
+    if (!found) throw new NotFoundException(`Sale ${id} not found`);
+    const { member, ...rest } = found;
+    const sale = {
+      ...withCashierName(rest as Sale),
+      memberName: member?.name ?? null,
+    };
+    const items = await manager.find(SaleItem, {
       where: { saleId: id },
+      relations: { product: true },
       order: { id: 'ASC' },
     });
+    // Only the code leaves the joined product (it also holds the buy price).
+    sale.items = items.map(({ product, ...item }) => ({
+      ...item,
+      productCode: product.code,
+    })) as unknown as SaleItem[];
     sale.payments = await manager.find(SalePayment, {
       where: { saleId: id },
       order: { id: 'ASC' },

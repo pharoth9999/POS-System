@@ -174,7 +174,7 @@ describe('Telegram outbox (e2e)', () => {
       worker.topicFor(OutboxKind.LOW_STOCK),
     ]);
     expect(send.mock.calls[0]![1]).toContain('🚚 បានផ្ញើស្តុក');
-    expect(send.mock.calls[1]![1]).toContain(`🧾 វិក្កយបត្រ #E2E-${run}`);
+    expect(send.mock.calls[1]![1]).toContain(`🧾 វិក្កយបត្រ E2E-${run}`);
     for (const id of [transfer, receipt, lowStock])
       expect(await row(id)).toMatchObject({
         status: 'SENT',
