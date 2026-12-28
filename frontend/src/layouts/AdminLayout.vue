@@ -19,6 +19,7 @@ const route = useRoute()
 type NavName =
   | 'reports'
   | 'dashboard'
+  | 'salesHistory'
   | 'products'
   | 'categories'
   | 'units'
@@ -36,6 +37,7 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
+  { kind: 'link', name: 'salesHistory', icon: 'history' },
   {
     kind: 'group',
     key: 'catalog',
