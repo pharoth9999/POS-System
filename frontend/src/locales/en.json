@@ -188,8 +188,8 @@
   },
   "users": {
     "description": "Create accounts and manage staff access.",
+    "count": "{count} user | {count} users",
     "addUser": "Add user",
-    "resultsCount": "{count} users",
     "searchLabel": "Search users",
     "searchPlaceholder": "Search by name or username…",
     "userColumn": "User",
@@ -259,8 +259,8 @@
   },
   "language": {
     "label": "Language",
-    "km": "ខ្មែរ",
-    "en": "English"
+    "km": "KH",
+    "en": "EN"
   },
   "suppliers": {
     "add": "Add supplier",
@@ -271,7 +271,9 @@
     "namePlaceholder": "e.g. Angkor Beverages Co.",
     "searchPlaceholder": "Search by code or name…",
     "duplicate": "Another supplier already uses that code or name.",
-    "invalid": "Enter a code (up to 50 characters) and a name (up to 200)."
+    "invalid": "Enter a code (up to 50 characters) and a name (up to 200).",
+    "deleteBlocked": "Used by {count} purchase. Deactivate it instead. | Used by {count} purchases. Deactivate it instead.",
+    "inUse": "{name} is named on purchases, so it can't be deleted. Deactivate it instead: purchase history keeps it, but it can't be chosen for new purchases."
   },
   "catalog": {
     "nameKm": "Khmer name",
@@ -404,6 +406,7 @@
     "noMatchingCategories": "No matching categories.",
     "search": "Search name, SKU or barcode",
     "cart": "Current sale",
+    "emptyCart": "Cart is empty",
     "clear": "Clear cart",
     "memberSearchPlaceholder": "Name, phone or member code…",
     "noMembers": "No members found.",
@@ -448,9 +451,10 @@
     "addItem": "Add item",
     "quantity": "Quantity",
     "decreaseQuantity": "Decrease quantity",
-    "available": "Available: {count}"
+    "stock": "Stock: {count}"
   },
   "common": {
+    "total": "Total",
     "loading": "Loading…",
     "noData": "No data",
     "save": "Save",
@@ -725,6 +729,8 @@
     }
   },
   "dashboard": {
+    "filterPeriod": "Filter period",
+    "printReport": "Print report",
     "title": "Business overview",
     "date": "Business date",
     "dateFilterHint": "Choose a date to review sales and customers.",
@@ -769,7 +775,7 @@
     "paid": "Paid",
     "onCredit": "Credit at sale",
     "currentBalance": "Current balance · all dates",
-    "collected": "Money collected",
+    "expenditure": "Total expenditure",
     "salesPayments": "Sales payments",
     "repayments": "Debt repayments",
     "newCredit": "New credit sales",
@@ -804,7 +810,6 @@
     "balanceNow": "Outstanding debt",
     "outOfStock": "Out of stock",
     "lowStockLabel": "Low stock",
-    "paymentDetails": "Payment details",
     "cashFromSales": "Cash received from sales",
     "debtTitle": "Customer debts",
     "openMetric": "View {metric}",

@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
+import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
@@ -10,6 +11,7 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import CatalogEntryForm, {
   type CatalogEntryValues,
 } from '@/components/catalog/CatalogEntryForm.vue'
@@ -51,7 +53,7 @@ let request = 0
 const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'nameKm', label: t('catalog.nameKm') },
   { key: 'nameEn', label: t('catalog.nameEn') },
-  { key: 'isActive', label: t('catalog.status') },
+  { key: 'isActive', label: t('catalog.status'), align: 'center' },
   { key: 'actions', label: t('catalog.actions'), align: 'right' },
 ])
 
@@ -146,16 +148,6 @@ async function save(values: CatalogEntryValues) {
   )
 }
 
-function actionItems(row: Row): ActionMenuItem[] {
-  return [
-    { key: 'edit', label: t('catalog.edit') },
-    row.isActive
-      ? { key: 'status', label: t('catalog.deactivate'), tone: 'danger' }
-      : { key: 'status', label: t('catalog.activate'), tone: 'success' },
-    deleteItem(row),
-  ]
-}
-
 /** Delete is offered only for an entry no product uses; otherwise it's disabled and says why. */
 function deleteItem(row: Row): ActionMenuItem {
   const count = row.productCount ?? 0
@@ -213,33 +205,33 @@ async function confirmStatus() {
 
 <template>
   <section class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-bold text-slate-900">{{ t(`nav.${kind}`) }}</h1>
-      <BaseButton :disabled="saving" @click="openForm()">
-        <BaseIcon name="add" class="size-4" />
-        {{ t(`catalog.${kind}.add`) }}
-      </BaseButton>
-    </div>
-
     <div v-if="listError" role="alert" class="flex flex-wrap items-center gap-3 text-red-700">
       {{ t(listError) }}
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
         <span
           class="text-sm text-slate-500"
         >
           {{ t(`nav.${kind}`) }} • {{ t('catalog.count', pager.total.value) }}
         </span>
-        <div class="hidden flex-1 sm:block" />
+        <div class="flex flex-wrap gap-2">
+      <BaseButton :disabled="saving" @click="openForm()">
+        <BaseIcon name="add" class="size-4" />
+        {{ t(`catalog.${kind}.add`) }}
+      </BaseButton>
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('catalog.search')"
           :placeholder="t('catalog.searchPlaceholder')"
           class="w-full min-w-0 sm:w-80"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect
           v-model="status"
           :label="t('catalog.status')"
@@ -250,8 +242,9 @@ async function confirmStatus() {
           <option value="active">{{ t('catalog.active') }}</option>
           <option value="inactive">{{ t('catalog.inactive') }}</option>
         </BaseSelect>
-      </div>
 
+      </div>
+      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -269,25 +262,29 @@ async function confirmStatus() {
           <span class="text-slate-600">{{ row.nameEn ?? '—' }}</span>
         </template>
         <template #cell-isActive="{ row }">
-          <span
-            class="inline-flex min-h-7 min-w-24 items-center justify-center rounded-full px-3 text-xs font-medium"
-            :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
-          >
-            {{ t(row.isActive ? 'catalog.active' : 'catalog.inactive') }}
-          </span>
+          <ActiveStatusButton
+            :active="row.isActive"
+            :name="row.nameKm"
+            :disabled="saving"
+            @toggle="onAction(row, 'status')"
+          />
         </template>
         <template #cell-actions="{ row }">
-          <BaseActionMenu
-            :label="t('catalog.actionsFor', { name: row.nameKm })"
-            :items="actionItems(row)"
+          <RowEditDeleteActions
+            :name="row.nameKm"
             :disabled="saving"
-            @select="(key) => onAction(row, key)"
+            deletable
+            :delete-disabled="deleteItem(row).disabled"
+            :delete-title="deleteItem(row).title"
+            @edit="onAction(row, 'edit')"
+            @delete="onAction(row, 'delete')"
           />
         </template>
       </BaseTable>
+      </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

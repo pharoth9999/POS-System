@@ -74,7 +74,7 @@ describe('CashierLayout sidebar', () => {
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)
     expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-50')
     expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-50')
-    expect(wrapper.get('header').text()).toContain('Cashier')
+    expect(wrapper.get('header h1').text()).toBe('Sell')
     expect(wrapper.get('header').text()).toContain('Sell')
   })
 
@@ -102,13 +102,19 @@ describe('CashierLayout sidebar', () => {
     expect(admin.text()).toContain('Back office')
   })
 
-  it('gives a cashier the account menu with Log out, like an admin', async () => {
+  it('gives a cashier the account menu, like an admin', async () => {
     const cashier = await mountAt('/pos')
     expect(cashier.find('header user-menu-stub').exists()).toBe(true)
     cashier.unmount()
 
     const admin = await mountAt('/pos', 'ADMIN')
     expect(admin.find('header user-menu-stub').exists()).toBe(true)
+  })
+
+  it('has Log out at the bottom of the sidebar', async () => {
+    const wrapper = await mountAt('/pos')
+    const buttons = wrapper.get('[data-testid="sidebar"]').findAll('button')
+    expect(buttons.some((b) => b.text() === 'Log out')).toBe(true)
   })
 
   it('closes to icons only and shares the choice with the back office', async () => {

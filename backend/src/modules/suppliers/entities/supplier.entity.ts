@@ -6,7 +6,7 @@ import {
   Unique,
 } from 'typeorm';
 
-/** Only a code and a name (no contact details). Deactivate, never delete. */
+/** Only a code and a name (no contact details). Deleted only while no purchase names it. */
 @Entity('suppliers')
 @Unique('UQ_suppliers_code', ['code'])
 @Unique('UQ_suppliers_name', ['name'])

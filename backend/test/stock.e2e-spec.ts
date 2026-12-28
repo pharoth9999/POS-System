@@ -34,6 +34,7 @@ describe('Stock (e2e)', () => {
     get: (url: string) => http().get(url).set('Cookie', adminCookie),
     post: (url: string) => http().post(url).set('Cookie', adminCookie),
     patch: (url: string) => http().patch(url).set('Cookie', adminCookie),
+    delete: (url: string) => http().delete(url).set('Cookie', adminCookie),
   };
 
   /** A fresh active product, so balances start at nothing. */
@@ -155,6 +156,10 @@ describe('Stock (e2e)', () => {
         .send({})
         .expect(403);
       await http().get('/api/suppliers').set('Cookie', cashier).expect(403);
+      await http()
+        .delete('/api/suppliers/1')
+        .set('Cookie', cashier)
+        .expect(403);
     });
   });
 
@@ -707,6 +712,52 @@ describe('Stock (e2e)', () => {
         .get(`/api/suppliers?search=${encodeURIComponent(name)}&isActive=true`)
         .expect(200);
       expect(active.body.items).toHaveLength(0);
+    });
+
+    it('deletes a supplier no purchase names, and refuses one that a purchase names', async () => {
+      const unused = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-DEL-${run}`, name: `E2E Delete ${run}` })
+        .expect(201);
+      const listed = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(`E2E-DEL-${run}`)}`)
+        .expect(200);
+      expect(listed.body.items).toEqual([
+        expect.objectContaining({ id: unused.body.id, purchaseCount: 0 }),
+      ]);
+      await asAdmin.delete(`/api/suppliers/${unused.body.id}`).expect(204);
+      await asAdmin.get(`/api/suppliers/${unused.body.id}`).expect(404);
+      await asAdmin.delete(`/api/suppliers/${unused.body.id}`).expect(404);
+
+      const used = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `E2E-USED-${run}`, name: `E2E Used ${run}` })
+        .expect(201);
+      await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId: used.body.id,
+          currency: 'USD',
+          lines: [
+            {
+              productId: await createProduct('supplier-delete'),
+              quantity: '1',
+              unitCost: '1.00',
+            },
+          ],
+        })
+        .expect(201);
+      const usedRow = await asAdmin
+        .get(`/api/suppliers?search=${encodeURIComponent(`E2E-USED-${run}`)}`)
+        .expect(200);
+      expect(usedRow.body.items[0]).toMatchObject({ purchaseCount: 1 });
+      const refused = await asAdmin
+        .delete(`/api/suppliers/${used.body.id}`)
+        .expect(409);
+      expect(refused.body.message).toContain('used by 1 purchase');
+      await asAdmin.get(`/api/suppliers/${used.body.id}`).expect(200);
     });
 
     it('rejects isActive sent as a string', async () => {

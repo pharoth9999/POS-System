@@ -62,6 +62,8 @@ export interface Dashboard {
   debtRepaymentsUsd: string
   collectedUsd: string
   newCreditUsd: string
+  /** What purchases from suppliers cost in the range (sum of purchases.total_usd). */
+  expenditureUsd: string
   outOfStockCount: number
   lowOnlyCount: number
   debtors: Array<{ id: string; name: string; balanceUsd: string }>

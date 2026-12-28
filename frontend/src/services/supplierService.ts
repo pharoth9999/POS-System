@@ -2,6 +2,7 @@ import type {
   CreateSupplierRequest,
   Paginated,
   Supplier,
+  SupplierListItem,
   SupplierQuery,
   UpdateSupplierRequest,
 } from '@/types'
@@ -10,8 +11,8 @@ import { api } from './api'
 
 /** backend: modules/suppliers/suppliers.controller.ts. The Suppliers page and the stock-in supplier list. */
 export const supplierService = {
-  async list(query: SupplierQuery = {}): Promise<Paginated<Supplier>> {
-    const { data } = await api.get<Paginated<Supplier>>('/suppliers', { params: query })
+  async list(query: SupplierQuery = {}): Promise<Paginated<SupplierListItem>> {
+    const { data } = await api.get<Paginated<SupplierListItem>>('/suppliers', { params: query })
     return data
   },
 
@@ -35,5 +36,10 @@ export const supplierService = {
   async update(id: string, body: UpdateSupplierRequest): Promise<Supplier> {
     const { data } = await api.patch<Supplier>(`/suppliers/${id}`, body)
     return data
+  },
+
+  /** 409 when a purchase names the supplier: deactivate it instead. */
+  async remove(id: string): Promise<void> {
+    await api.delete(`/suppliers/${id}`)
   },
 }

@@ -3,12 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import PerformanceChart from '@/components/dashboard/PerformanceChart.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import SaleDetailsModal from '@/components/dashboard/SaleDetailsModal.vue'
 import StockAlertsModal from '@/components/dashboard/StockAlertsModal.vue'
 import StockStatusBadge from '@/components/products/StockStatusBadge.vue'
@@ -22,12 +22,20 @@ import { reportService, type Dashboard } from '@/services/reportService'
 import { cambodiaToday, dashboardRange, type DashboardPeriod } from '@/utils/dashboard'
 import { formatMoney } from '@/utils/formatMoney'
 import { formatDate } from '@/utils/formatDate'
+import { printPage } from '@/utils/print'
 import { formatQuantity, unitLabel } from '@/utils/quantity'
 import type { TableColumn } from '@/types'
 
 const { t, locale } = useI18n()
 const router = useRouter()
 const saved = window.history.state?.dashboardSelection
+const PERIODS = [
+  'today',
+  'yesterday',
+  'week',
+  'month',
+  'custom',
+] as const satisfies readonly DashboardPeriod[]
 const period = ref<DashboardPeriod>(saved?.period ?? 'today')
 const range = ref<{ from: string; to: string }>(saved?.range ?? dashboardRange('today'))
 onBeforeRouteLeave(() => {
@@ -51,7 +59,6 @@ const limit = ref(20)
 const receiptId = ref<string | null>(null)
 const listMode = ref<'sales' | 'transactions'>('transactions')
 const alertStatus = ref<'OUT' | 'LOW' | null>(null)
-const paymentOpen = ref(false)
 const paymentAmounts = ref<Record<string, ReturnType<typeof paymentBreakdown>>>({})
 const debtorCount = ref<number | null>(null)
 const stockProduct = ref<StockReportRow | null>(null)
@@ -105,22 +112,36 @@ const invalidRange = computed(
 const metrics = computed(() =>
   data.value
     ? [
-        { key: 'sales', icon: 'cart' as const, value: amount(data.value.salesUsd) },
+        { key: 'sales', icon: 'banknote' as const, value: amount(data.value.salesUsd) },
         {
           key: 'profit',
           icon: 'dashboard' as const,
           value: amount(data.value.profitUsd),
           profit: true,
         },
+        { key: 'expenditure', icon: 'banknote' as const, value: amount(data.value.expenditureUsd) },
         {
           key: 'transactions',
-          icon: 'history' as const,
+          icon: 'cart' as const,
           value: new Intl.NumberFormat(regionalLocale.value).format(data.value.salesCount),
         },
-        { key: 'collected', icon: 'debt' as const, value: amount(data.value.collectedUsd) },
       ]
     : [],
 )
+/** Each summary card's colour: a tinted circle behind the icon, and the label and value in that colour. */
+const METRIC_TONES = {
+  blue: { circle: 'bg-blue-100 text-blue-600', text: 'text-blue-600' },
+  green: { circle: 'bg-green-100 text-green-600', text: 'text-green-600' },
+  red: { circle: 'bg-red-100 text-red-600', text: 'text-red-600' },
+  purple: { circle: 'bg-purple-100 text-purple-600', text: 'text-purple-600' },
+  cyan: { circle: 'bg-cyan-100 text-cyan-700', text: 'text-cyan-700' },
+} as const
+function metricTone(metric: { key: string; profit?: boolean }): keyof typeof METRIC_TONES {
+  if (metric.profit) return data.value?.profitUsd.startsWith('-') ? 'red' : 'green'
+  if (metric.key === 'transactions') return 'purple'
+  if (metric.key === 'expenditure') return 'red'
+  return 'blue'
+}
 const collections = computed(() =>
   data.value
     ? [
@@ -154,7 +175,6 @@ async function load() {
     loading.value = false
     return
   }
-  paymentOpen.value = false
   loading.value = true
   failed.value = false
   try {
@@ -204,8 +224,9 @@ function changeLimit(value: number) {
 function openMetric(key: string) {
   if (key === 'profit') {
     void router.push({ name: 'reports', query: { tab: 'profit', ...range.value } })
-  } else if (key === 'collected') {
-    paymentOpen.value = !paymentOpen.value
+  } else if (key === 'expenditure') {
+    // Purchases from suppliers are the stock ins on Stock → History.
+    void router.push({ name: 'stockHistory' })
   } else if (key === 'sales' || key === 'transactions') {
     openAll(key)
   }
@@ -234,7 +255,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="dashboard mx-auto max-w-[1600px] space-y-4" :lang="locale">
+  <section class="dashboard relative mx-auto h-page max-w-[1600px] space-y-4 overflow-y-auto" :lang="locale">
     <header class="dashboard-header flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="dashboard-title font-semibold tracking-tight">{{ t('dashboard.title') }}</h1>
@@ -245,50 +266,46 @@ onMounted(load)
           >
         </p>
       </div>
-      <div class="dashboard-date-filters flex flex-wrap items-center justify-end gap-2">
-        <div
-          class="hidden flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 md:flex"
-          role="group"
-          :aria-label="t('dashboard.date')"
+      <div
+        class="dashboard-date-filters flex flex-wrap items-center justify-end gap-2 print:hidden"
+      >
+        <BaseButton
+          variant="outline"
+          data-testid="dashboard-print"
+          :disabled="loading || failed || !data"
+          @click="printPage"
         >
-          <BaseButton
-            v-for="option in ['today', 'yesterday', 'week', 'month', 'custom'] as const"
-            :key="option"
-            variant="ghost"
-            size="sm"
-            class="dashboard-period"
-            :aria-pressed="period === option"
-            @click="period = option"
-            >{{ t(`dashboard.periods.${option}`) }}</BaseButton
-          >
-        </div>
-        <div class="md:hidden">
-          <BaseSelect v-model="period" :label="t('dashboard.date')" hide-label class="w-44">
-            <option
-              v-for="option in ['today', 'yesterday', 'week', 'month', 'custom'] as const"
-              :key="option"
-              :value="option"
-            >
-              {{ t(`dashboard.periods.${option}`) }}
-            </option>
-          </BaseSelect>
-        </div>
+          <BaseIcon name="print" class="size-4" />
+          {{ t('dashboard.printReport') }}
+        </BaseButton>
+        <BaseSelect
+          v-model="period"
+          :label="t('dashboard.filterPeriod')"
+          hide-label
+          icon="calendar"
+          class="w-56 font-semibold"
+          data-testid="period-filter"
+        >
+          <option v-for="option in PERIODS" :key="option" :value="option">
+            {{ t(`dashboard.periods.${option}`) }}
+          </option>
+        </BaseSelect>
         <template v-if="period === 'custom'">
-          <label class="text-sm text-slate-600"
+          <label class="flex items-center gap-2 text-sm text-slate-600"
             >{{ t('reports.from')
             }}<input
               v-model="range.from"
               type="date"
               :max="cambodiaToday()"
-              class="ml-2 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
           /></label>
-          <label class="text-sm text-slate-600"
+          <label class="flex items-center gap-2 text-sm text-slate-600"
             >{{ t('reports.to')
             }}<input
               v-model="range.to"
               type="date"
               :max="cambodiaToday()"
-              class="ml-2 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
           /></label>
         </template>
       </div>
@@ -315,59 +332,40 @@ onMounted(load)
             <BaseButton
               variant="ghost"
               class="dashboard-metric-trigger"
-              :aria-label="
-                metric.key === 'collected'
-                  ? t('dashboard.paymentDetails')
-                  : t('dashboard.openMetric', { metric: t(`dashboard.${metric.key}`) })
-              "
+              :aria-label="t('dashboard.openMetric', { metric: t(`dashboard.${metric.key}`) })"
               :aria-haspopup="
                 metric.key === 'sales' || metric.key === 'transactions' ? 'dialog' : undefined
               "
-              :aria-controls="metric.key === 'collected' ? 'dashboard-payment-details' : undefined"
-              :aria-expanded="metric.key === 'collected' ? paymentOpen : undefined"
               @click="openMetric(metric.key)"
             >
-              <span class="dashboard-metric-heading"
-                ><span class="dashboard-icon" :data-metric="metric.key"
-                  ><BaseIcon :name="metric.icon" class="size-4" /></span
-                ><span class="dashboard-metric-label block">{{
-                  t(`dashboard.${metric.key}`)
-                }}</span></span
-              >
-              <span
-                class="dashboard-metric-value block font-semibold tabular-nums"
-                :class="
-                  metric.profit
-                    ? data.profitUsd.startsWith('-')
-                      ? 'text-red-700'
-                      : 'text-emerald-700'
-                    : 'text-slate-900'
-                "
-                >{{ metric.value }}</span
-              >
-              <span
-                v-if="metric.profit && data.salesCount > 0"
-                class="block text-xs text-slate-500 mt-1"
-                >{{ t('dashboard.recordedProfit') }}</span
-              >
-              <BaseIcon name="chevron-right" class="dashboard-metric-arrow size-3" />
+              <span class="flex items-center gap-4">
+                <span
+                  class="grid size-16 shrink-0 place-items-center rounded-full"
+                  :class="METRIC_TONES[metricTone(metric)].circle"
+                  ><BaseIcon :name="metric.icon" class="size-6"
+                /></span>
+                <span class="min-w-0">
+                  <span
+                    class="dashboard-metric-label block"
+                    :class="METRIC_TONES[metricTone(metric)].text"
+                    >{{ t(`dashboard.${metric.key}`) }}</span
+                  >
+                  <span
+                    class="dashboard-metric-value block font-bold tabular-nums"
+                    :class="METRIC_TONES[metricTone(metric)].text"
+                    >{{ metric.value }}</span
+                  >
+                  <span
+                    v-if="metric.profit && data.salesCount > 0"
+                    class="mt-1 block text-xs text-slate-500"
+                    >{{ t('dashboard.recordedProfit') }}</span
+                  >
+                </span>
+              </span>
             </BaseButton>
           </article>
         </div>
       </div>
-      <section
-        v-if="paymentOpen"
-        id="dashboard-payment-details"
-        class="dashboard-panel dashboard-payment-details"
-        :aria-label="t('dashboard.paymentDetails')"
-      >
-        <div class="dashboard-collections">
-          <article v-for="item in collections" :key="item.key" class="dashboard-collection">
-            <h2 class="text-sm text-slate-500">{{ t(`dashboard.${item.key}`) }}</h2>
-            <p class="mt-2 text-xl font-semibold tabular-nums">{{ amount(item.value) }}</p>
-          </article>
-        </div>
-      </section>
       <div class="dashboard-grid grid gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
         <section class="dashboard-panel dashboard-chart min-w-0 p-4">
           <PerformanceChart :rows="data.performance" :end-date="range.to">
@@ -607,11 +605,23 @@ onMounted(load)
 </template>
 
 <style scoped>
+@media print {
+  .dashboard {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+  }
+  .dashboard-link {
+    display: none;
+  }
+}
 .dashboard {
   font-size: 14px;
   line-height: 1.65;
   color: var(--color-slate-900);
-  background: var(--color-slate-50);
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
 }
 .dashboard-title {
   font-size: 28px;
@@ -631,31 +641,15 @@ onMounted(load)
 }
 
 .dashboard-metric-label {
-  min-height: 1.5em;
   font-size: 14px;
   font-weight: 500;
-  color: var(--color-slate-600);
   line-height: 1.5;
 }
 .dashboard-metric-value {
-  margin-top: 8px;
-  font-size: clamp(28px, 1.8vw, 32px);
+  margin-top: 2px;
+  font-size: clamp(22px, 1.6vw, 26px);
   line-height: 1.3;
   overflow-wrap: anywhere;
-  letter-spacing: -0.025em;
-}
-.dashboard-collections {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-  padding: 16px 20px 20px;
-  border-top: 1px solid var(--color-slate-200);
-}
-.dashboard-collection {
-  min-width: 0;
-}
-.dashboard-collection:last-child {
-  border: 0;
 }
 .dashboard-panel {
   border: 1px solid var(--color-slate-200);
@@ -769,14 +763,6 @@ onMounted(load)
   .dashboard-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .dashboard-collections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 0;
-  }
-  .dashboard-collection:nth-child(2) {
-    border-right: 0;
-  }
 }
 
 .dashboard-disclosure {
@@ -817,11 +803,6 @@ details[open] > .dashboard-disclosure .dashboard-disclosure-icon {
 .dashboard :deep(.text-amber-700) {
   color: #b45309;
 }
-@media (max-width: 900px) {
-  .dashboard-collections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .dashboard-metric-trigger {
   display: block;
   position: relative;
@@ -839,18 +820,6 @@ button.dashboard-metric-trigger:focus-visible {
   outline: 2px solid var(--color-brand-600);
   outline-offset: 3px;
 }
-.dashboard-metric-arrow {
-  position: absolute;
-  right: 18px;
-  top: 24px;
-  color: var(--color-slate-400);
-}
-.dashboard-metric-trigger:hover .dashboard-metric-arrow {
-  color: var(--color-brand-600);
-}
-.dashboard-metric-label {
-  padding-right: 18px;
-}
 .dashboard-sales.is-empty {
   align-self: start;
 }
@@ -864,30 +833,18 @@ button.dashboard-metric-trigger:focus-visible {
   }
 }
 @media (max-width: 639px) {
+  .dashboard {
+    padding: 12px;
+  }
   .dashboard-date-filters {
     width: 100%;
     justify-content: flex-start;
   }
-  .dashboard-date-filters label {
-    display: flex;
-    flex: 1 1 130px;
-    min-width: 0;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .dashboard-date-filters input {
-    width: 100%;
-    min-width: 0;
-    margin-left: 0;
-  }
   .dashboard-metric-trigger {
     padding: 14px;
   }
-  .dashboard-metric-label {
-    min-height: 3em;
-  }
   .dashboard-metric-value {
-    font-size: 26px;
+    font-size: 20px;
   }
   .dashboard-panel-header {
     flex-wrap: wrap;
@@ -897,58 +854,8 @@ button.dashboard-metric-trigger:focus-visible {
     flex-wrap: wrap;
     gap: 8px 20px;
   }
-  .dashboard-collections {
-    gap: 20px 16px;
-  }
-  .dashboard-collection p {
-    overflow-wrap: anywhere;
-  }
-}
-.dashboard-metric-heading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.dashboard-icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--color-brand-50);
-  color: var(--color-brand-600);
-}
-.dashboard-icon[data-metric='profit'] {
-  background: #ecfdf5;
-  color: #15803d;
-}
-.dashboard-icon[data-metric='transactions'] {
-  background: #f5f3ff;
-  color: #6d28d9;
-}
-.dashboard-icon[data-metric='collected'] {
-  background: #ecfeff;
-  color: #0e7490;
-}
-.dashboard-period {
-  min-height: 44px;
-}
-.dashboard-period[aria-pressed='true'] {
-  background: var(--color-brand-600);
-  color: white;
-}
-.dashboard-metric-value {
-  margin-top: 12px;
 }
 .dashboard-debt-total strong {
   font-size: 30px;
-}
-@media (max-width: 639px) {
-  .dashboard-metric-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
-  }
 }
 </style>

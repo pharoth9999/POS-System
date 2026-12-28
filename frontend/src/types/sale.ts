@@ -75,6 +75,9 @@ export type SaleSummary = Omit<SaleReceipt, 'items' | 'payments'>
 export interface SalesQuery extends PaginationQuery {
   /** Calendar day in Cambodia, YYYY-MM-DD. */
   date?: string
+  /** First and last Cambodia calendar day to include, YYYY-MM-DD. */
+  from?: string
+  to?: string
   memberId?: string
   cashierId?: string
 }

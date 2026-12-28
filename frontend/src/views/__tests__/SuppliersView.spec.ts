@@ -12,6 +12,7 @@ vi.mock('@/services/supplierService', () => ({
     list: vi.fn<typeof supplierService.list>(),
     create: vi.fn<typeof supplierService.create>(),
     update: vi.fn<typeof supplierService.update>(),
+    remove: vi.fn<typeof supplierService.remove>(),
   },
 }))
 
@@ -21,6 +22,7 @@ const supplier = {
   name: 'Angkor Beverages',
   isActive: true,
   createdAt: '2026-12-10T00:00:00Z',
+  purchaseCount: 0,
 }
 const page = (...items: (typeof supplier)[]) => ({
   items,
@@ -44,12 +46,12 @@ describe('SuppliersView', () => {
     if (!match) throw new Error(`Missing button: ${label}`)
     return match
   }
+  /** Clicks a row button by its action: Edit (pencil) or Activate / Deactivate (status pill). */
   async function rowAction(label: string) {
-    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
     const item = wrapper
-      .findAll('[role="menuitem"]')
-      .find((candidate) => candidate.text() === label)
-    if (!item) throw new Error(`Missing menu item: ${label}`)
+      .findAll('tbody button')
+      .find((candidate) => candidate.attributes('aria-label')?.startsWith(`${label}: `))
+    if (!item) throw new Error(`Missing row button: ${label}`)
     await item.trigger('click')
   }
   async function fill(code: string, name: string) {
@@ -155,24 +157,60 @@ describe('SuppliersView', () => {
     })
   })
 
-  it('deactivates after confirming (suppliers are never deleted)', async () => {
+  it('deactivates after confirming', async () => {
     vi.mocked(supplierService.update).mockResolvedValue({ ...supplier, isActive: false })
     await open()
 
-    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
-    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-      'Edit',
-      'Deactivate',
+    expect(wrapper.findAll('tbody button').map((b) => b.attributes('aria-label'))).toEqual([
+      'Deactivate: Angkor Beverages',
+      'Edit: Angkor Beverages',
+      'Delete: Angkor Beverages',
     ])
-    await wrapper
-      .findAll('[role="menuitem"]')
-      .find((item) => item.text() === 'Deactivate')!
-      .trigger('click')
+    await rowAction('Deactivate')
     expect(wrapper.text()).toContain('Deactivate Angkor Beverages?')
     const buttons = wrapper.findAll('button').filter((b) => b.text() === 'Deactivate')
     await buttons[buttons.length - 1]!.trigger('click')
     await flushPromises()
 
     expect(supplierService.update).toHaveBeenCalledWith('7', { isActive: false })
+  })
+
+  it('deletes a supplier no purchase names, after confirming', async () => {
+    vi.mocked(supplierService.remove).mockResolvedValue()
+    await open()
+
+    await rowAction('Delete')
+    expect(wrapper.text()).toContain("Delete Angkor Beverages? This can't be undone.")
+    const buttons = wrapper.findAll('button').filter((b) => b.text() === 'Delete')
+    await buttons[buttons.length - 1]!.trigger('click')
+    await flushPromises()
+
+    expect(supplierService.remove).toHaveBeenCalledWith('7')
+    expect(toast.toasts.value.at(-1)).toMatchObject({ message: 'Deleted successfully.' })
+    expect(supplierService.list).toHaveBeenCalledTimes(2) // reloaded
+  })
+
+  it('disables Delete for a supplier on purchases and says why', async () => {
+    vi.mocked(supplierService.list).mockResolvedValue(page({ ...supplier, purchaseCount: 3 }))
+    await open()
+
+    const remove = wrapper.get('button[aria-label="Delete: Angkor Beverages"]')
+    expect(remove.attributes('disabled')).toBeDefined()
+    expect(wrapper.get(`[id="${remove.attributes('aria-describedby')}"]`).text()).toBe('Used by 3 purchases. Deactivate it instead.')
+  })
+
+  it('explains a delete refused because a purchase just named it, and offers to deactivate', async () => {
+    vi.mocked(supplierService.remove).mockRejectedValue(conflict)
+    await open()
+
+    await rowAction('Delete')
+    const buttons = wrapper.findAll('button').filter((b) => b.text() === 'Delete')
+    await buttons[buttons.length - 1]!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "Angkor Beverages is named on purchases, so it can't be deleted.",
+    )
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Deactivate instead')).toBe(true)
   })
 })

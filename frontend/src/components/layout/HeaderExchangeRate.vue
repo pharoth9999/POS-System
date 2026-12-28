@@ -35,7 +35,7 @@ onMounted(() => {
 
 <template>
   <div
-    class="flex items-center gap-x-3 rounded-lg bg-brand-50 pl-3"
+    class="flex items-center gap-x-3 rounded-lg bg-white pl-3"
     data-testid="header-exchange-rate"
   >
     <span class="hidden text-sm font-medium text-slate-600 md:inline">{{

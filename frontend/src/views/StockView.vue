@@ -119,7 +119,7 @@ const rows = computed<StockRow[]>(() => pageRows.value.map((item) => ({ ...item,
 /** The same columns and look as the products page table, plus when the stock last changed. */
 const columns = computed<TableColumn<StockRow>[]>(() => [
   { key: 'nameKm', label: t('products.product'), class: 'min-w-56' },
-  { key: 'code', label: t('products.sku') },
+  { key: 'category', label: t('products.category') },
   { key: 'unit', label: t('products.unit') },
   ...(showSupplier.value ? [{ key: 'lastSupplier' as const, label: t('stock.supplier') }] : []),
   ...(readonly.value ? [] : [{ key: 'buyPrice' as const, label: t('products.cost'), align: 'right' as const, class: 'whitespace-nowrap' }]),
@@ -310,17 +310,19 @@ async function saveStockOut() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 min-w-0 flex-col gap-3 sm:gap-5">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div><h1 class="text-2xl font-bold text-slate-900">{{ t('stock.title') }}</h1><p class="mt-1 text-sm text-slate-500">{{ t('stock.subtitle') }}</p></div>
+  <div class="relative flex h-full min-h-0 min-w-0 flex-col rounded-xl bg-white">
+    <!-- Like Products: the count on the left, the actions on the right, a line under them. -->
+    <!-- The POS view (read only) has no actions here, so it skips the row and its count. -->
+    <header v-if="!readonly" class="flex shrink-0 flex-wrap items-center justify-between gap-2 p-4">
+      <p class="text-sm text-slate-500" data-testid="stock-count">{{ currentLocation ? `${currentLocation.name} • ` : '' }}{{ t('products.count', filtered.length) }}</p>
       <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="!readonly" variant="secondary" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
+        <BaseButton v-if="!readonly" variant="outline" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
         <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-4" />{{ t('stock.stockIn') }}</BaseButton>
       </div>
     </header>
 
-    <div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 lg:pb-0">
-      <button v-for="location in locations" :key="location.id" type="button" :aria-pressed="locationId === location.id" class="relative min-h-28 min-w-[min(78vw,18rem)] shrink-0 snap-start overflow-hidden rounded-xl border bg-white p-4 text-left shadow-xs transition hover:shadow-md lg:min-w-0" :class="locationId === location.id ? 'border-brand-500 ring-2 ring-brand-100' : 'border-slate-200'" @click="locationId = location.id">
+    <div class="flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0" :class="readonly && 'pt-4'">
+      <button v-for="location in locations" :key="location.id" type="button" :aria-pressed="locationId === location.id" class="relative min-h-28 min-w-[min(78vw,18rem)] shrink-0 snap-start overflow-hidden rounded-xl border p-4 text-left shadow-xs transition hover:shadow-md lg:min-w-0" :class="locationId === location.id ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600' : 'border-slate-200 bg-white'" @click="locationId = location.id">
         <div class="absolute inset-y-0 right-0 w-2/5 overflow-hidden"><img :src="location.image" alt="" class="size-full object-contain" /></div>
         <div class="relative max-w-[60%]">
           <h2 class="text-xl font-semibold leading-normal">{{ location.name }}</h2>
@@ -332,16 +334,17 @@ async function saveStockOut() {
       </button>
     </div>
 
-    <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
-        <p class="text-sm text-slate-500" data-testid="stock-count">{{ currentLocation ? `${currentLocation.name} • ` : '' }}{{ t('products.count', filtered.length) }}</p>
-        <div class="hidden flex-1 sm:block" />
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <!-- Search on the left, filters on the right. -->
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full min-w-0 sm:w-72" />
+        <div class="hidden flex-1 sm:block" />
         <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
         <BaseSelect v-if="showSupplier" v-model="supplierFilter" :label="t('stock.allSuppliers')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
         <BaseSelect v-model="stockStatus" :label="t('catalog.status')" hide-label class="w-full sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
       </div>
 
+      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <BaseTable :columns="columns" :rows="rows" :loading="loading" row-key="id" flush fill nowrap min-width="68rem" :empty-text="search || category || stockStatus || supplierFilter ? t('catalog.emptyFiltered') : t('products.empty')">
         <template #cell-nameKm="{ row }">
           <div class="flex items-center gap-3">
@@ -353,12 +356,12 @@ async function saveStockOut() {
             </div>
             <div class="min-w-0">
               <p class="font-semibold text-slate-900">{{ productName(row) }}</p>
-              <p class="text-xs text-slate-500">{{ productCategory(row) }}</p>
+              <p class="text-xs text-slate-500">{{ row.code }}</p>
             </div>
             <span v-if="!row.isActive" class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ t('catalog.inactive') }}</span>
           </div>
         </template>
-        <template #cell-code="{ row }"><span class="text-slate-500">{{ row.code }}</span></template>
+        <template #cell-category="{ row }">{{ productCategory(row) }}</template>
         <template #cell-unit="{ row }">{{ locale === 'en' ? row.unit.nameEn || row.unit.nameKm : row.unit.nameKm }}</template>
         <template #cell-lastSupplier="{ row }">
           <template v-if="row.lastSupplier">
@@ -370,7 +373,7 @@ async function saveStockOut() {
         <template #cell-buyPrice="{ row }">{{ formatMoney(row.buyPrice, { locale: settings.intlLocale }) }}</template>
         <template #cell-sellPrice="{ row }">{{ formatMoney(row.sellPrice, { locale: settings.intlLocale }) }}</template>
         <template #cell-quantity="{ row }">
-          <span class="font-bold" :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ formatUnits(row.quantity) }}</span>
+          <span :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ formatUnits(row.quantity) }}</span>
           <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">{{ t('products.availableQty', { qty: formatUnits(row.available) }) }}</span>
         </template>
         <template #cell-stockUpdatedAt="{ row }"><span class="text-slate-500">{{ formatDate(row.stockUpdatedAt, 'date', settings.intlLocale) }}</span></template>
@@ -379,8 +382,9 @@ async function saveStockOut() {
           <BaseActionMenu :label="t('catalog.actionsFor', { name: productName(row) })" :items="[{ key: 'stockOut', label: t('stock.stockOut') }]" :disabled="saving" @select="beginStockOut(row)" />
         </template>
       </BaseTable>
+      </div>
 
-      <BasePagination class="shrink-0 border-t border-slate-100" :page="page" :total-pages="totalPages" :total="filtered.length" :limit="limit" :disabled="loading" @update:page="page = $event" @update:limit="limit = $event" />
+      <BasePagination class="shrink-0" :page="page" :total-pages="totalPages" :total="filtered.length" :limit="limit" :disabled="loading" @update:page="page = $event" @update:limit="limit = $event" />
     </section>
 
     <BaseImageViewer v-model:open="viewerOpen" :src="viewing?.imageUrl ?? viewing?.thumbnailUrl ?? null" :alt="viewing ? productName(viewing) : undefined" />

@@ -257,10 +257,20 @@ describe('Sales (e2e)', () => {
     expect(
       (await cashier.get('/api/sales').query(filter).expect(200)).body,
     ).toMatchObject({ items: [{ id: sale.id }], meta: { total: 1 } });
+    expect(
+      (
+        await cashier
+          .get('/api/sales')
+          .query({ memberId, cashierId, from: date, to: date })
+          .expect(200)
+      ).body.meta.total,
+    ).toBe(1);
     for (const miss of [
       { memberId: '9000000000000000000' },
       { cashierId: '9000000000000000000' },
       { date: '2000-01-01' },
+      { from: '2000-01-01', to: '2000-01-31' },
+      { to: '2000-01-01' },
     ]) {
       expect(
         (

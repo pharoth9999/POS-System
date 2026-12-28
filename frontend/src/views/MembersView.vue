@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 
-import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -13,6 +12,7 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import { useMoney } from '@/composables/useMoney'
@@ -33,7 +33,6 @@ type FormMode = 'create' | 'edit'
 
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
 const { format } = useMoney()
 const toast = useToast()
@@ -128,13 +127,18 @@ const columns = computed<TableColumn<Row>[]>(() => [
     headerAlign: 'center',
     class: 'w-[16%] whitespace-nowrap',
   },
-  {
-    key: 'actions',
-    label: t('members.actions'),
-    align: 'center',
-    headerAlign: 'center',
-    class: 'w-[6%]',
-  },
+  // Edit and delete are admin-only; a cashier opens details from the name.
+  ...(auth.isAdmin
+    ? [
+        {
+          key: 'actions' as const,
+          label: t('members.actions'),
+          align: 'center' as const,
+          headerAlign: 'center' as const,
+          class: 'w-[6%]',
+        },
+      ]
+    : []),
 ])
 
 function errorKey(error: unknown) {
@@ -357,10 +361,6 @@ function confirmClearForm() {
   clearConfirmOpen.value = false
 }
 
-function openDetails(row: Row) {
-  void router.push({ name: detailRouteName.value, params: { id: row.id } })
-}
-
 async function save() {
   const name = form.value.name.trim()
   const phone = form.value.phone.trim()
@@ -397,29 +397,13 @@ async function save() {
   }
 }
 
-function actionItems(row: Row): ActionMenuItem[] {
-  const items: ActionMenuItem[] = [{ key: 'view', label: t('members.viewDetails') }]
-  if (auth.isAdmin) {
-    const hasDebt = money(row.debtBalance).gt(0)
-    items.push(
-      { key: 'edit', label: t('members.edit') },
-      hasDebt
-        ? {
-            key: 'delete',
-            label: t('members.delete'),
-            disabled: true,
-            hint: t('members.hasDebtCannotDelete'),
-            title: t('members.hasDebtCannotDelete'),
-          }
-        : { key: 'delete', label: t('members.delete'), tone: 'danger' },
-    )
-  }
-  return items
+/** Delete is refused while the member owes money: the debt history must stay. */
+function hasDebt(row: Row) {
+  return money(row.debtBalance).gt(0)
 }
 
 function onAction(row: Row, key: string) {
-  if (key === 'view') openDetails(row)
-  else if (key === 'edit') openForm(row)
+  if (key === 'edit') openForm(row)
   else if (key === 'delete') deleteTarget.value = row
 }
 
@@ -449,32 +433,27 @@ async function confirmDelete() {
 
 <template>
   <section class="flex min-h-[36rem] min-w-0 flex-col gap-3 h-page">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.members') }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ t('members.description') }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <BaseButton variant="secondary" @click="openPaymentDialog">{{ t('debts.pay') }}</BaseButton>
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
+        <p class="text-sm text-slate-500">
+          {{ t('common.total') }} • {{ t('members.count', pager.total.value) }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+        <BaseButton variant="outline" @click="openPaymentDialog">{{ t('debts.pay') }}</BaseButton>
         <BaseButton :disabled="saving" @click="openForm()">
           <BaseIcon name="add" class="size-4" />
           {{ t('members.add') }}
         </BaseButton>
+        </div>
       </div>
-    </div>
-
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
-        <p class="text-sm text-slate-500">
-          {{ t('members.count', pager.total.value) }}
-        </p>
-        <div class="hidden flex-1 sm:block" />
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('members.search')"
           :placeholder="t('members.searchPlaceholder')"
           class="w-full sm:w-80"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect
           v-model="sortBy"
           :label="t('members.sortLabel')"
@@ -487,8 +466,8 @@ async function confirmDelete() {
           <option value="debtDesc">{{ t('members.sortDebtDesc') }}</option>
           <option value="visitsDesc">{{ t('members.sortVisitsDesc') }}</option>
         </BaseSelect>
-      </div>
 
+      </div>
       <p v-if="listError" role="alert" class="m-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
         {{ t(listError) }}
         <button type="button" class="ml-2 font-semibold underline" @click="load">
@@ -508,25 +487,32 @@ async function confirmDelete() {
             class="rounded-xl border border-slate-200 bg-white p-4"
           >
             <div class="flex items-center gap-3">
-              <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
-                <BaseIcon name="profile" class="size-5 text-ink" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <RouterLink
-                  :to="{ name: detailRouteName, params: { id: row.id } }"
-                  class="inline-flex min-h-11 max-w-full items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
-                >
-                  {{ row.name }}
-                </RouterLink>
-                <p class="truncate text-sm text-slate-500">
-                  <span class="font-mono">{{ row.code }}</span><span v-if="row.phone"> · {{ row.phone }}</span>
-                </p>
-              </div>
-              <BaseActionMenu
-                :label="t('members.actionsFor', { name: row.name })"
-                :items="actionItems(row)"
+              <RouterLink
+                :to="{ name: detailRouteName, params: { id: row.id } }"
+                class="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg"
+              >
+                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
+                  <BaseIcon name="profile" class="size-5 text-ink" />
+                </span>
+                <span class="min-w-0">
+                  <span
+                    class="block truncate font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline"
+                    >{{ row.name }}</span
+                  >
+                  <span class="block truncate text-sm text-slate-500">
+                    <span class="font-mono">{{ row.code }}</span><span v-if="row.phone"> · {{ row.phone }}</span>
+                  </span>
+                </span>
+              </RouterLink>
+              <RowEditDeleteActions
+                v-if="auth.isAdmin"
+                :name="row.name"
                 :disabled="saving"
-                @select="(key) => onAction(row, key)"
+                deletable
+                :delete-disabled="hasDebt(row)"
+                :delete-title="hasDebt(row) ? t('members.hasDebtCannotDelete') : undefined"
+                @edit="onAction(row, 'edit')"
+                @delete="onAction(row, 'delete')"
               />
             </div>
             <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
@@ -549,7 +535,7 @@ async function confirmDelete() {
         </ul>
       </div>
 
-      <div class="hidden min-h-0 min-w-0 flex-1 md:flex">
+      <div class="mx-4 mb-4 hidden min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-slate-300 md:flex">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -560,23 +546,25 @@ async function confirmDelete() {
         :empty-text="search ? t('members.emptyFiltered') : t('members.empty')"
       >
         <template #cell-name="{ row }">
-          <div class="flex min-w-56 items-center justify-start gap-3 text-left">
+          <!-- The whole block opens the member's details. -->
+          <RouterLink
+            :to="{ name: detailRouteName, params: { id: row.id } }"
+            class="group flex min-w-56 items-center justify-start gap-3 rounded-lg text-left"
+          >
             <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50">
               <BaseIcon name="profile" class="size-5 text-ink" />
             </span>
-            <div class="min-w-0">
-              <RouterLink
-                :to="{ name: detailRouteName, params: { id: row.id } }"
-                class="inline-flex min-h-11 items-center truncate font-semibold text-slate-900 hover:text-brand-700 hover:underline"
+            <span class="min-w-0">
+              <span
+                class="block truncate font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline"
+                >{{ row.name }}</span
               >
-                {{ row.name }}
-              </RouterLink>
-              <p class="truncate text-sm text-slate-500">
-                <span class="font-mono">{{ row.code }}</span>
+              <span class="block truncate text-sm text-slate-500">
+                <span>{{ row.code }}</span>
                 <span v-if="row.phone"> · {{ row.phone }}</span>
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </RouterLink>
         </template>
         <template #cell-level="{ row }">
           <div class="flex w-full justify-center">
@@ -599,11 +587,14 @@ async function confirmDelete() {
         </template>
         <template #cell-actions="{ row }">
           <div class="flex justify-center">
-            <BaseActionMenu
-              :label="t('members.actionsFor', { name: row.name })"
-              :items="actionItems(row)"
+            <RowEditDeleteActions
+              :name="row.name"
               :disabled="saving"
-              @select="(key) => onAction(row, key)"
+              deletable
+              :delete-disabled="hasDebt(row)"
+              :delete-title="hasDebt(row) ? t('members.hasDebtCannotDelete') : undefined"
+              @edit="onAction(row, 'edit')"
+              @delete="onAction(row, 'delete')"
             />
           </div>
         </template>
@@ -611,7 +602,7 @@ async function confirmDelete() {
       </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

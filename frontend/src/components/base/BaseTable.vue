@@ -26,7 +26,19 @@ withDefaults(
     /** Rows for which the `#expanded` slot shows a full-width row underneath (e.g. a short line's reason). */
     isExpanded?: (row: T) => boolean
   }>(),
-  { loading: false, emptyText: '', maxHeight: undefined, minWidth: undefined, flush: false, fill: false, fixedLayout: false, nowrap: false, rowClass: undefined, isExpanded: undefined },
+  {
+    loading: false,
+    emptyText: '',
+    maxHeight: undefined,
+    minWidth: undefined,
+    flush: false,
+    grid: false,
+    fill: false,
+    fixedLayout: false,
+    nowrap: false,
+    rowClass: undefined,
+    isExpanded: undefined,
+  },
 )
 
 defineSlots<
@@ -49,25 +61,31 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
   <div
     class="min-w-0 bg-white"
     :class="[
-      flush ? '' : 'rounded-xl border border-slate-200',
+      flush ? '' : 'rounded-xl border border-slate-300',
       fill ? 'min-h-0 flex-1' : '',
       maxHeight || fill ? 'overflow-auto overscroll-contain' : 'overflow-x-auto',
     ]"
     :style="maxHeight ? { maxHeight } : undefined"
   >
-    <table class="w-full text-sm" :class="{ 'table-fixed': fixedLayout, 'whitespace-nowrap': nowrap }" :style="minWidth ? { minWidth } : undefined" :aria-busy="loading">
+    <table
+      class="w-full text-sm"
+      :class="{ 'table-fixed': fixedLayout, 'whitespace-nowrap': nowrap }"
+      :style="minWidth ? { minWidth } : undefined"
+      :aria-busy="loading"
+    >
       <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
       <thead
-        class="sticky top-0 z-10 bg-slate-50 text-slate-600 shadow-[0_1px_0_var(--color-slate-200)]"
+        class="sticky top-0 z-10 bg-white text-slate-900 shadow-[0_1px_0_var(--color-slate-300)]"
       >
         <tr>
           <th
             v-for="column in columns"
             :key="column.key"
             scope="col"
-            class="px-4 py-3 font-medium"
+            class="px-4 py-3"
             :style="column.width ? { width: column.width } : undefined"
             :class="[
+              'font-bold',
               ALIGN[column.headerAlign ?? column.align ?? 'left'],
               column.headerClass,
               column.class,
@@ -77,7 +95,7 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100">
+      <tbody class="divide-y divide-slate-300">
         <tr v-if="loading">
           <td :colspan="columns.length" class="px-4 py-8 text-center text-slate-500">
             {{ t('common.loading') }}

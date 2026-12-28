@@ -147,10 +147,12 @@ describe('MembersView', () => {
 
   it('hides admin-only edit/delete actions from cashiers and blocks delete when member has debt', async () => {
     await mountView(Role.CASHIER, '/pos/members')
-    await wrapper.get('[aria-label="Actions for Sok Dara"]').trigger('click')
-    expect(wrapper.text()).toContain('View details')
-    expect(wrapper.text()).not.toContain('Edit member')
-    expect(wrapper.text()).not.toContain('Delete member')
+    // A cashier has no row actions: the name opens the details.
+    const row = wrapper.get('tbody tr')
+    expect(row.findAll('button')).toHaveLength(0)
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
+    expect(row.get('a').attributes('href')).toBe('/pos/members/1')
+    expect(row.get('a').text()).toContain('Sok Dara')
 
     wrapper.unmount()
 
@@ -165,18 +167,16 @@ describe('MembersView', () => {
 
     await mountView(Role.ADMIN, '/members')
     const tableRows = wrapper.findAll('tbody tr')
+    expect(tableRows[0]!.findAll('button').map((b) => b.attributes('aria-label'))).toEqual([
+      'Edit: Has Debt',
+      'Delete: Has Debt',
+    ])
 
-    await tableRows[0]!.get('[aria-label="Actions for Has Debt"]').trigger('click')
-    const disabledDelete = tableRows[0]!
-      .findAll('[role="menuitem"]')
-      .find((item) => item.text().includes('Delete member'))!
+    const disabledDelete = tableRows[0]!.get('button[aria-label="Delete: Has Debt"]')
     expect(disabledDelete.attributes('disabled')).toBeDefined()
-    expect(disabledDelete.text()).toContain('Cannot delete a member with unpaid debt.')
+    expect(wrapper.get(`[id="${disabledDelete.attributes('aria-describedby')}"]`).text()).toBe('Cannot delete a member with unpaid debt.')
 
-    await tableRows[1]!.get('[aria-label="Actions for No Debt"]').trigger('click')
-    const enabledDelete = tableRows[1]!
-      .findAll('[role="menuitem"]')
-      .find((item) => item.text().includes('Delete member'))!
+    const enabledDelete = tableRows[1]!.get('button[aria-label="Delete: No Debt"]')
     expect(enabledDelete.attributes('disabled')).toBeUndefined()
     await enabledDelete.trigger('click')
 

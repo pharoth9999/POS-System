@@ -100,6 +100,24 @@ export class SalesQueryDto extends PaginationQueryDto {
   @IsISO8601({ strict: true })
   date?: string;
 
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'First Cambodia calendar day to include',
+  })
+  @Optional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  from?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-21',
+    description: 'Last Cambodia calendar day to include',
+  })
+  @Optional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  to?: string;
+
   @ApiPropertyOptional()
   @Optional()
   @IsId()

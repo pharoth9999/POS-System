@@ -55,11 +55,7 @@ async function saveThreshold() {
 </script>
 
 <template>
-  <div class="w-full space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.settings') }}</h1>
-      <p class="mt-1 text-sm text-slate-500">{{ t('settings.accountDescription') }}</p>
-    </div>
+  <div class="relative h-page w-full space-y-6 overflow-y-auto rounded-xl bg-white p-4 sm:p-5">
 
     <div class="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
       <ExchangeRateCard />

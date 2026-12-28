@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
+import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
@@ -11,8 +12,8 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import ProductEditorModal from '@/components/products/ProductEditorModal.vue'
-import StockStatusBadge from '@/components/products/StockStatusBadge.vue'
 import { useMoney } from '@/composables/useMoney'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
@@ -85,12 +86,12 @@ let listRequest = 0
 
 const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'nameKm', label: t('products.product'), class: 'min-w-56' },
-  { key: 'code', label: t('products.sku') },
+  { key: 'category', label: t('products.category') },
   { key: 'unit', label: t('products.unit') },
   { key: 'buyPrice', label: t('products.cost'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'sellPrice', label: t('products.sellPrice'), align: 'right', class: 'whitespace-nowrap' },
   { key: 'quantity', label: t('products.stock'), align: 'right' },
-  { key: 'stockStatus', label: t('catalog.status'), align: 'center' },
+  { key: 'isActive', label: t('catalog.status'), align: 'center' },
   { key: 'actions', label: t('catalog.actions'), align: 'right' },
 ])
 
@@ -199,16 +200,6 @@ onMounted(() => {
   void loadCatalog()
 })
 
-function actionItems(row: Row): ActionMenuItem[] {
-  return [
-    { key: 'edit', label: t('catalog.edit'), disabled: !catalogReady.value },
-    row.isActive
-      ? { key: 'deactivate', label: t('catalog.deactivate'), tone: 'danger' }
-      : { key: 'activate', label: t('catalog.activate'), tone: 'success' },
-    deleteItem(row),
-  ]
-}
-
 /** "37 sales and stock history", translated; '' when nothing uses the product. */
 function usageSummary(usage: ProductUsage): string {
   const parts = [
@@ -303,6 +294,14 @@ async function changeStatus() {
   }
 }
 
+/** The Export dropdown only picks a format: choosing one downloads the file and the box resets. */
+const exportFormat = computed({
+  get: () => '',
+  set: (format: string) => {
+    if (format) void exportProducts(format)
+  },
+})
+
 async function exportProducts(format: string) {
   if (exporting.value) return
   exporting.value = true
@@ -322,33 +321,7 @@ async function exportProducts(format: string) {
 
 <template>
   <!-- Fills the screen like TransfersView: the card reaches the bottom and only the rows scroll. -->
-  <section
-    class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page"
-  >
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.products') }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ t('products.description') }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <BaseActionMenu
-          :label="t('products.export')"
-          :text="t('products.export')"
-          icon="arrow-down-tray"
-          :disabled="exporting"
-          :items="[
-            { key: 'xlsx', label: t('products.exportXlsx') },
-            { key: 'csv', label: t('products.exportCsv') },
-          ]"
-          @select="exportProducts"
-        />
-        <BaseButton :disabled="!canAdd || saving" @click="openEditor()">
-          <BaseIcon name="add" class="size-4" />
-          {{ t('products.add') }}
-        </BaseButton>
-      </div>
-    </div>
-
+  <section class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page">
     <div
       v-if="catalogError"
       role="alert"
@@ -369,20 +342,40 @@ async function exportProducts(format: string) {
       </button>
     </p>
 
-    <div
-      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-    >
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4"
+      >
         <p class="text-sm text-slate-500">
           {{ location ? `${location.name} • ` : '' }}{{ t('products.count', pager.total.value) }}
         </p>
-        <div class="hidden flex-1 sm:block" />
+        <div class="flex flex-wrap gap-2">
+          <BaseSelect
+            v-model="exportFormat"
+            :label="t('products.export')"
+            hide-label
+            plain-placeholder
+            :disabled="exporting"
+            class="w-full sm:!w-40"
+          >
+            <option value="" disabled>{{ t('products.export') }}</option>
+            <option value="xlsx">{{ t('products.exportXlsx') }}</option>
+            <option value="csv">{{ t('products.exportCsv') }}</option>
+          </BaseSelect>
+          <BaseButton :disabled="!canAdd || saving" @click="openEditor()">
+            <BaseIcon name="add" class="size-4" />
+            {{ t('products.add') }}
+          </BaseButton>
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('products.search')"
           :placeholder="t('products.searchPlaceholder')"
           class="w-full min-w-0 sm:w-72"
         />
+        <div class="hidden flex-1 sm:block" />
         <BaseSelect
           v-model="categoryId"
           :label="t('products.categoryFilter')"
@@ -395,7 +388,12 @@ async function exportProducts(format: string) {
             {{ displayName(category) }}
           </option>
         </BaseSelect>
-        <BaseSelect v-model="status" :label="t('catalog.status')" hide-label class="w-full sm:!w-40">
+        <BaseSelect
+          v-model="status"
+          :label="t('catalog.status')"
+          hide-label
+          class="w-full sm:!w-40"
+        >
           <option value="">{{ t('catalog.statusAll') }}</option>
           <option v-for="value in STATUS_FILTERS" :key="value" :value="value">
             {{ t(`products.stockStatus.${value}`) }}
@@ -404,81 +402,85 @@ async function exportProducts(format: string) {
         </BaseSelect>
       </div>
 
-      <BaseTable
-        :columns="columns"
-        :rows="rows"
-        :loading="loading"
-        row-key="id"
-        flush
-        fill
-        min-width="64rem"
-        :empty-text="filtered ? t('catalog.emptyFiltered') : t('products.empty')"
+      <div
+        class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300"
       >
-        <template #cell-nameKm="{ row }">
-          <div class="flex items-center gap-3">
-            <div
-              class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
-            >
-              <button
-                v-if="row.thumbnailUrl"
-                type="button"
-                class="absolute inset-0"
-                :aria-label="t('products.image.view', { name: displayName(row) })"
-                @click="viewing = row"
+        <BaseTable
+          :columns="columns"
+          :rows="rows"
+          :loading="loading"
+          row-key="id"
+          flush
+          fill
+          min-width="64rem"
+          :empty-text="filtered ? t('catalog.emptyFiltered') : t('products.empty')"
+        >
+          <template #cell-nameKm="{ row }">
+            <div class="flex items-center gap-3">
+              <div
+                class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
               >
-                <img
-                  :src="row.thumbnailUrl"
-                  alt=""
-                  loading="lazy"
-                  class="size-full object-contain"
-                />
-              </button>
-              <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
+                <button
+                  v-if="row.thumbnailUrl"
+                  type="button"
+                  class="absolute inset-0"
+                  :aria-label="t('products.image.view', { name: displayName(row) })"
+                  @click="viewing = row"
+                >
+                  <img
+                    :src="row.thumbnailUrl"
+                    alt=""
+                    loading="lazy"
+                    class="size-full object-cover"
+                  />
+                </button>
+                <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
+              </div>
+              <div class="min-w-0">
+                <p class="font-medium text-slate-900">{{ displayName(row) }}</p>
+                <p class="text-xs text-slate-500">{{ row.code }}</p>
+              </div>
             </div>
-            <div class="min-w-0">
-              <p class="font-semibold text-slate-900">{{ displayName(row) }}</p>
-              <p class="text-xs text-slate-500">{{ displayName(row.category) }}</p>
-            </div>
+          </template>
+          <template #cell-category="{ row }">{{ displayName(row.category) }}</template>
+          <template #cell-unit="{ row }">{{ displayName(row.unit) }}</template>
+          <template #cell-buyPrice="{ row }">{{ format(row.buyPrice) }}</template>
+          <template #cell-sellPrice="{ row }">{{ format(row.sellPrice) }}</template>
+          <template #cell-quantity="{ row }">
             <span
-              v-if="!row.isActive"
-              class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+              :class="row.stockStatus === StockStatus.IN_STOCK ? 'text-slate-900' : 'text-red-600'"
             >
-              {{ t('catalog.inactive') }}
+              {{ formatQuantity(row.quantity) }}
             </span>
-          </div>
-        </template>
-        <template #cell-code="{ row }">
-          <span class="text-slate-500">{{ row.code }}</span>
-        </template>
-        <template #cell-unit="{ row }">{{ displayName(row.unit) }}</template>
-        <template #cell-buyPrice="{ row }">{{ format(row.buyPrice) }}</template>
-        <template #cell-sellPrice="{ row }">{{ format(row.sellPrice) }}</template>
-        <template #cell-quantity="{ row }">
-          <span
-            class="font-bold"
-            :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'"
-          >
-            {{ formatQuantity(row.quantity) }}
-          </span>
-          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">
-            {{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}
-          </span>
-        </template>
-        <template #cell-stockStatus="{ row }">
-          <StockStatusBadge :status="row.stockStatus" />
-        </template>
-        <template #cell-actions="{ row }">
-          <BaseActionMenu
-            :label="t('catalog.actionsFor', { name: displayName(row) })"
-            :items="actionItems(row)"
-            :disabled="saving"
-            @select="(key) => onAction(row, key)"
-          />
-        </template>
-      </BaseTable>
+            <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">
+              {{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}
+            </span>
+          </template>
+          <template #cell-isActive="{ row }">
+            <ActiveStatusButton
+              :active="row.isActive"
+              :name="displayName(row)"
+              :disabled="saving"
+              @toggle="onAction(row, row.isActive ? 'deactivate' : 'activate')"
+            />
+          </template>
+          <template #cell-actions="{ row }">
+            <RowEditDeleteActions
+              :name="displayName(row)"
+              :disabled="saving"
+              :edit-disabled="!catalogReady"
+              deletable
+              :delete-disabled="deleteItem(row).disabled"
+              :delete-title="deleteItem(row).title"
+              @edit="onAction(row, 'edit')"
+              @delete="onAction(row, 'delete')"
+            />
+          </template>
+        </BaseTable>
+      </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

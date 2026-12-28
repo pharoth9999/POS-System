@@ -1,6 +1,6 @@
 import type { PaginationQuery } from './api'
 
-/** backend: modules/suppliers/entities/supplier.entity.ts. Only a code and a name. */
+/** backend: modules/suppliers/entities/supplier.entity.ts. Only a code and a name. Deleted only while no purchase names it. */
 export interface Supplier {
   id: string
   /** Typed by the admin, e.g. "ABV". Unique, ignoring case. */
@@ -9,6 +9,12 @@ export interface Supplier {
   name: string
   isActive: boolean
   createdAt: string
+}
+
+/** backend: modules/suppliers/dto/supplier-list-item.dto.ts. A row of GET /suppliers. */
+export interface SupplierListItem extends Supplier {
+  /** Purchases that name this supplier. Delete is only allowed at 0. */
+  purchaseCount: number
 }
 
 /** backend: common/dto/catalog-query.dto.ts. `search` matches code or name. */
@@ -22,7 +28,7 @@ export interface CreateSupplierRequest {
   name: string
 }
 
-/** backend: modules/suppliers/dto/update-supplier.dto.ts. `isActive: false` deactivates (never deleted). */
+/** backend: modules/suppliers/dto/update-supplier.dto.ts. `isActive: false` deactivates. */
 export interface UpdateSupplierRequest {
   code?: string
   name?: string

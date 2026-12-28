@@ -17,24 +17,24 @@ withDefaults(defineProps<{ tone?: 'dark' | 'light' }>(), { tone: 'dark' })
 <template>
   <div
     v-if="open"
-    class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+    class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden print:hidden"
     aria-hidden="true"
     @click="open = false"
   />
   <aside
-    class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col transition-[translate,width] lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col transition-[translate,width] lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 print:hidden"
     :class="[
       open ? 'translate-x-0' : '-translate-x-full',
       collapsed && 'lg:w-18',
       tone === 'light'
-        ? 'border-r border-slate-200 bg-white text-slate-700'
+        ? 'bg-white text-slate-700'
         : 'bg-slate-900 text-slate-100',
     ]"
     data-testid="sidebar"
     :data-collapsed="collapsed"
   >
     <div
-      class="flex items-center gap-2 py-3 pr-3 pl-5"
+      class="flex items-center gap-2 py-3 pr-3 pl-5 border-b border-slate-200 lg:gap-3 lg:pl-4 mb-5"
       :class="collapsed && 'lg:justify-center lg:px-3'"
     >
       <span class="flex-1 truncate text-lg font-semibold" :class="collapsed && 'lg:hidden'">

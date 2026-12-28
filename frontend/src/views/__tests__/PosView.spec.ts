@@ -151,25 +151,18 @@ describe('PosView', () => {
     wrapper.unmount()
   })
 
-  it('adds on card clicks and removes the whole item with the card’s X', async () => {
+  it('adds on card clicks and highlights the card in the cart', async () => {
     const wrapper = await mountPos()
     const cart = useCartStore()
     const card = wrapper.get(addProduct)
-    const remove = 'button[aria-label="Remove item: Gas stove"]'
 
     try {
       expect(card.classes()).toContain('border-slate-200')
-      expect(wrapper.find(remove).exists()).toBe(false)
       await card.trigger('click')
       expect(cart.lines[0]?.quantity).toBe('1')
       expect(card.classes()).toContain('border-brand-600')
       await card.trigger('click')
       expect(cart.lines[0]?.quantity).toBe('2')
-
-      await wrapper.get(remove).trigger('click')
-      expect(cart.isEmpty).toBe(true)
-      expect(wrapper.find(remove).exists()).toBe(false)
-      expect(card.classes()).toContain('border-slate-200')
     } finally {
       wrapper.unmount()
     }

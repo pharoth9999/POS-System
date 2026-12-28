@@ -192,6 +192,16 @@ export class SalesService {
         end,
       });
     }
+    if (query.from)
+      qb.andWhere('sale.createdAt >= :fromStart', {
+        fromStart: new Date(`${query.from}T00:00:00+07:00`),
+      });
+    if (query.to)
+      qb.andWhere('sale.createdAt < :toEnd', {
+        toEnd: new Date(
+          new Date(`${query.to}T00:00:00+07:00`).getTime() + 86_400_000,
+        ),
+      });
     if (query.search)
       qb.andWhere('sale.receiptNo = :receiptNo', {
         receiptNo: query.search.trim(),

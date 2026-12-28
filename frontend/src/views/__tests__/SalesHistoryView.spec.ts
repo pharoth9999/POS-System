@@ -65,7 +65,7 @@ describe('SalesHistoryView', () => {
     const wrapper = await mountPage()
 
     expect(saleService.list).toHaveBeenCalledWith({ page: 1, limit: 20 })
-    expect(wrapper.get('[data-testid="sales-count"]').text()).toBe('3 sales')
+    expect(wrapper.get('[data-testid="sales-count"]').text()).toBe('Total • 3 sales')
     const [paid, credit, voided] = wrapper.findAll('tbody tr').map((row) => row.text())
     expect(paid).toContain('RC-000005')
     expect(paid).toContain('General')
@@ -76,13 +76,47 @@ describe('SalesHistoryView', () => {
     expect(voided).toContain('Voided')
   })
 
-  it('filters by day on the backend', async () => {
+  it('filters by period on the backend, like the Dashboard', async () => {
     const wrapper = await mountPage()
+    const choose = async (value: string) => {
+      await wrapper.get('[data-testid="sales-period"]').trigger('click')
+      await wrapper.get(`[role="option"][data-value="${value}"]`).trigger('click')
+      await flushPromises()
+    }
+    expect(saleService.list).toHaveBeenLastCalledWith({ page: 1, limit: 20 })
 
-    await wrapper.get('[data-testid="sales-date"]').setValue('2026-12-20')
+    await choose('today')
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Phnom_Penh' }).format(
+      new Date(),
+    )
+    expect(saleService.list).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 20,
+      from: today,
+      to: today,
+    })
+
+    await choose('custom')
+    await wrapper.get('[data-testid="sales-from"]').setValue('2026-12-01')
+    await wrapper.get('[data-testid="sales-to"]').setValue('2026-12-20')
     await flushPromises()
+    expect(saleService.list).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 20,
+      from: '2026-12-01',
+      to: '2026-12-20',
+    })
 
-    expect(saleService.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, date: '2026-12-20' })
+    vi.mocked(saleService.list).mockClear()
+    await wrapper.get('[data-testid="sales-from"]').setValue('2026-12-25')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'The start date must be on or before the end date.',
+    )
+    expect(saleService.list).not.toHaveBeenCalled()
+
+    await choose('all')
+    expect(saleService.list).toHaveBeenLastCalledWith({ page: 1, limit: 20 })
   })
 
   it('opens the receipt of a sale', async () => {

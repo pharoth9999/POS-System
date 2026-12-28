@@ -5,6 +5,7 @@ import { i18n } from '@/locales'
 import { locationService } from '@/services/locationService'
 import { reportService } from '@/services/reportService'
 import { saveFile } from '@/utils/download'
+import { printPage } from '@/utils/print'
 import DashboardView from '@/views/DashboardView.vue'
 import ReportsView from '@/views/ReportsView.vue'
 
@@ -26,6 +27,7 @@ vi.mock('@/services/saleService', () => ({
   saleService: { get: vi.fn<() => Promise<never>>().mockRejectedValue(new Error('unavailable')) },
 }))
 vi.mock('@/utils/download', () => ({ saveFile: vi.fn<typeof saveFile>() }))
+vi.mock('@/utils/print', () => ({ printPage: vi.fn<typeof printPage>() }))
 
 const salesResult = {
   from: '2026-02-01',
@@ -110,7 +112,7 @@ describe('ReportsView', () => {
     expect(wrapper.text()).toContain('នាំចេញ CSV')
   })
 
-  it('shows four primary figures and preserves payment details behind a collapsed disclosure', async () => {
+  it('shows four primary figures, with Total expenditure in place of money collected', async () => {
     vi.mocked(reportService.dashboard).mockResolvedValue({
       date: '2026-02-10',
       from: '2026-02-10',
@@ -119,6 +121,7 @@ describe('ReportsView', () => {
       debtRepaymentsUsd: '5.00',
       collectedUsd: '125.00',
       newCreditUsd: '10.00',
+      expenditureUsd: '64.25',
       outOfStockCount: 1,
       lowOnlyCount: 0,
       debtors: [],
@@ -164,20 +167,10 @@ describe('ReportsView', () => {
     })
     await flushPromises()
     expect(dashboard.findAll('.dashboard-metric')).toHaveLength(4)
-    expect(dashboard.get('.dashboard-financial').text()).toContain('$125.00')
-    const toggle = dashboard.get(
-      '.dashboard-metric button[aria-controls="dashboard-payment-details"]',
-    )
-    expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(dashboard.find('.dashboard-payment-details').exists()).toBe(false)
-    await toggle.trigger('click')
-    const payments = dashboard.get('.dashboard-payment-details')
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(payments.findAll('.dashboard-collection')).toHaveLength(5)
-    expect(payments.text()).toContain('$80.00')
-    expect(payments.text()).toContain('$40.00')
-    expect(payments.text()).toContain('$5.00')
-    await toggle.trigger('click')
+    const financial = dashboard.get('.dashboard-financial').text()
+    expect(financial).toContain('Total expenditure')
+    expect(financial).toContain('$64.25')
+    expect(financial).not.toContain('Money collected')
     expect(dashboard.find('.dashboard-payment-details').exists()).toBe(false)
     expect(dashboard.find('.dashboard-top-products').exists()).toBe(false)
     expect(dashboard.findAll('.dashboard-metric button[aria-haspopup="dialog"]')).toHaveLength(2)
@@ -209,6 +202,7 @@ describe('ReportsView', () => {
       salesPaymentsUsd: '0.00',
       debtRepaymentsUsd: '0.00',
       collectedUsd: '0.00',
+      expenditureUsd: '0.00',
       newCreditUsd: '0.00',
       salesCount: 0,
       salesUsd: '0.00',
@@ -236,6 +230,18 @@ describe('ReportsView', () => {
     expect(dashboard.get('.dashboard-debt-total strong').classes()).not.toContain('text-amber-700')
     expect(dashboard.find('[role="alert"]').exists()).toBe(false)
     expect(dashboard.find('[role="status"]').exists()).toBe(false)
+
+    // The period filter is a BaseSelect; Custom dates adds the from / to fields.
+    const filter = dashboard.get('[data-testid="period-filter"]')
+    expect(filter.text()).toBe('Today')
+    expect(dashboard.findAll('input[type="date"]')).toHaveLength(0)
+    await filter.trigger('click')
+    await dashboard.get('[role="option"][data-value="custom"]').trigger('click')
+    expect(dashboard.findAll('input[type="date"]')).toHaveLength(2)
+
+    // Print report prints the dashboard as it is on screen.
+    await dashboard.get('[data-testid="dashboard-print"]').trigger('click')
+    expect(printPage).toHaveBeenCalledOnce()
     dashboard.unmount()
   })
 

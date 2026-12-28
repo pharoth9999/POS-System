@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ghost-danger'
+type Variant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'ghost-danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const props = withDefaults(
@@ -20,6 +20,9 @@ const VARIANTS: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 focus-visible:outline-brand-600',
   secondary:
     'bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400',
+  /** White with a brand border and text, e.g. History, Print report, Send without request. */
+  outline:
+    'bg-white text-brand-600 ring-1 ring-inset ring-brand-600 hover:bg-brand-50 focus-visible:outline-brand-600',
   danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
   ghost: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400',
   /** A quiet red text button, e.g. "Remove" on a form line. */

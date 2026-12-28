@@ -13,6 +13,7 @@ import {
 } from 'vue'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import type { IconName } from '@/components/base/icons'
 
 /**
  * A select with a styled dropdown (a native <select> can't style its open list).
@@ -38,6 +39,10 @@ const props = defineProps<{
   /** Adds a "+ {addLabel}" row at the top of the list that emits `add` instead of choosing a value,
    * e.g. "Add category" to create one without leaving the form. Already translated. */
   addLabel?: string
+  /** Show the placeholder in the normal text colour, not grey: for an action menu like "Export". */
+  plainPlaceholder?: boolean
+  /** An icon before the chosen text in the box, e.g. the calendar of the Dashboard's period filter. */
+  icon?: IconName
 }>()
 const emit = defineEmits<{ add: [] }>()
 const slots = useSlots()
@@ -251,14 +256,17 @@ function onKeydown(event: KeyboardEvent) {
         error
           ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
           : open
-            ? 'border-brand-500 ring-2 ring-brand-100'
-            : 'border-slate-300 focus:border-brand-500 focus:ring-brand-100',
-        isPlaceholder ? 'text-slate-400' : 'text-slate-900',
+            ? 'border-brand-600 ring-2 ring-brand-50'
+            : 'border-slate-300 hover:border-brand-600 focus:border-brand-600 focus:ring-brand-50',
+        isPlaceholder && !plainPlaceholder ? 'text-slate-400' : 'text-slate-900',
       ]"
       @click="open ? close() : show()"
       @keydown="onKeydown"
     >
-      <span class="truncate">{{ selected?.label ?? '' }}</span>
+      <span class="flex min-w-0 items-center gap-2">
+        <BaseIcon v-if="icon" :name="icon" class="size-5 shrink-0 text-slate-700" />
+        <span class="truncate">{{ selected?.label ?? '' }}</span>
+      </span>
       <BaseIcon
         name="chevron-down"
         class="size-5 shrink-0 text-slate-400 transition-transform"
@@ -295,12 +303,12 @@ function onKeydown(event: KeyboardEvent) {
               ? 'cursor-pointer border-b border-slate-100 font-medium text-brand-700 hover:bg-brand-50'
               : option.disabled
                 ? 'cursor-default text-slate-400'
-                : 'cursor-pointer text-slate-600 hover:bg-slate-50',
-            index === active && !option.disabled && (option.add ? 'bg-brand-50' : 'bg-slate-100'),
-            !option.add &&
-              option.value === model &&
-              !option.disabled &&
-              'font-semibold text-brand-700',
+                : // One text colour per row: two (slate + brand) would let the CSS order pick.
+                  option.value === model || index === active
+                  ? 'cursor-pointer bg-brand-50 text-brand-600'
+                  : 'cursor-pointer text-slate-600 hover:bg-brand-50 hover:text-brand-600',
+            option.add && index === active && 'bg-brand-50',
+            !option.add && option.value === model && !option.disabled && 'font-semibold',
           ]"
           @mouseenter="!option.disabled && (active = index)"
           @click="choose(option)"

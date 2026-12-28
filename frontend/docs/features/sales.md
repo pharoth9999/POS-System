@@ -42,7 +42,11 @@ Cashier sidebar → **Sales history** (`/pos/sales`, `views/SalesHistoryView.vue
 Columns: receipt #, date, customer ("General" for a walk-in), total, paid, credit and a Paid / Credit / Voided pill
 (same rule as the member page: voided first, then credit if `creditAmount > 0`). Clicking the receipt # or the arrow opens
 the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dashboard).
-- Data: `saleService.list(query)` → `GET /sales` (`SalesQuery`: `page`, `limit`, `date`, `search`). The date is a Cambodia calendar day.
+- Data: `saleService.list(query)` → `GET /sales` (`SalesQuery`: `page`, `limit`, `from`, `to`, `search`; `date` = one day still works).
+  `from` / `to` are Cambodia calendar days, both included.
+- Period filter (2026-12-28): the Dashboard's calendar `BaseSelect` (All dates, Today, Yesterday, This week, This month, Custom dates),
+  ranges from `dashboardRange()` in `utils/dashboard.ts`. Custom dates shows From / To inputs; a start after the end shows
+  `reports.invalidRange` and loads nothing. Default: All dates.
 - The search box matches a receipt number **exactly** (the backend does an equality check), not a partial one.
 - Not filtered by cashier or shop: the backend list has no location filter, so it shows all sales.
 - Read only: voiding stays admin-only on the API and isn't on this page.

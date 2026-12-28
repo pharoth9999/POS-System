@@ -163,15 +163,17 @@ onMounted(async () => {
     </header>
 
     <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
         <p class="text-sm text-slate-500" data-testid="history-count">{{ t('stockHistory.count', pager.total.value) }}</p>
-        <div class="hidden flex-1 sm:block" />
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('stockHistory.search')"
           :placeholder="t('stockHistory.searchPlaceholder')"
           class="w-full min-w-0 sm:w-72"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect v-model="type" :label="t('stockHistory.type')" hide-label class="w-full sm:!w-44">
           <option value="">{{ t('stockHistory.allTypes') }}</option>
           <option value="PURCHASE">{{ t('stock.purchase') }}</option>
@@ -183,8 +185,9 @@ onMounted(async () => {
             {{ supplier.code }} · {{ supplier.name }}
           </option>
         </BaseSelect>
-      </div>
 
+      </div>
+      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -246,9 +249,10 @@ onMounted(async () => {
           </BaseButton>
         </template>
       </BaseTable>
+      </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

@@ -10,6 +10,7 @@ import AppHeader from '@/components/layout/AppHeader.vue'
 import HeaderExchangeRate from '@/components/layout/HeaderExchangeRate.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import SidebarLink from '@/components/layout/SidebarLink.vue'
+import SidebarLogoutButton from '@/components/layout/SidebarLogoutButton.vue'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -60,8 +61,8 @@ const { collapsed } = useSidebarCollapse()
           icon="dashboard"
           :label="t('nav.backOffice')"
           :collapsed="collapsed"
-          cta
         />
+        <SidebarLogoutButton v-if="auth.user" :collapsed="collapsed" />
         <p class="px-2 text-xs text-slate-400" :class="collapsed && 'lg:hidden'">
           {{ t('pos.shopCashier') }}
         </p>
@@ -72,12 +73,14 @@ const { collapsed } = useSidebarCollapse()
         v-model:menu-open="sidebarOpen"
         :role="t('roles.CASHIER')"
         :page="currentLink ? t(currentLink.label) : ''"
+        :gutter="route.meta.padded ? 'px-3 sm:px-4 lg:px-6' : undefined"
       >
         <template #center><HeaderExchangeRate /></template>
         <LanguageSwitcher />
+        <span v-if="auth.user" class="mx-1 h-8 w-px shrink-0 bg-slate-300" aria-hidden="true" />
         <UserMenu v-if="auth.user" />
       </AppHeader>
-      <div class="min-h-0 flex-1" :class="route.meta.padded && 'p-3 sm:p-4 lg:p-6'">
+      <div class="min-h-0 flex-1" :class="route.meta.padded && 'p-3 pt-0 [--page-pad:0.75rem] sm:p-4 sm:pt-0 sm:[--page-pad:1rem] lg:p-6 lg:pt-0 lg:[--page-pad:1.5rem]'">
         <RouterView />
       </div>
     </main>
