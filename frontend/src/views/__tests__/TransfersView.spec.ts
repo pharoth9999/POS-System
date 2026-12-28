@@ -146,7 +146,7 @@ describe('TransfersView', () => {
   it('shows each transfer as a row: code, route, totals, received and status', async () => {
     const wrapper = await mountPage()
     expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10 })
-    expect(wrapper.text()).toContain('2 transfers')
+    expect(wrapper.text()).toContain('Total • 2 transfers')
 
     const [first, second] = wrapper.findAll('tbody tr')
     const cells = (row: typeof first) => row!.findAll('td').map((td) => td.text())

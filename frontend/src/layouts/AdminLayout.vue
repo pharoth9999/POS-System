@@ -8,9 +8,9 @@ import UserMenu from '@/components/auth/UserMenu.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
 import AppHeader from '@/components/layout/AppHeader.vue'
-import HeaderExchangeRate from '@/components/layout/HeaderExchangeRate.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import SidebarLink from '@/components/layout/SidebarLink.vue'
+import SidebarLogoutButton from '@/components/layout/SidebarLogoutButton.vue'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 
 const { t } = useI18n()
@@ -36,7 +36,6 @@ type NavEntry =
 
 const NAV: NavEntry[] = [
   { kind: 'link', name: 'dashboard', icon: 'dashboard' },
-  { kind: 'link', name: 'reports', icon: 'dashboard' },
   {
     kind: 'group',
     key: 'catalog',
@@ -113,11 +112,11 @@ function onGroupClick(key: string) {
         <div v-else>
           <button
             type="button"
-            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-blue-700"
+            class="flex min-h-11 w-full items-center rounded-lg px-3 font-semibold hover:bg-slate-50 hover:text-brand-700"
             :class="[
-              groupActive(entry.children) ? 'text-blue-700' : 'text-slate-600',
+              groupActive(entry.children) ? 'text-brand-700' : 'text-slate-600',
               collapsed && 'lg:justify-center',
-              collapsed && groupActive(entry.children) && 'lg:bg-blue-50',
+              collapsed && groupActive(entry.children) && 'lg:bg-brand-50',
             ]"
             :aria-expanded="openGroups.has(entry.key)"
             :aria-controls="`nav-group-${entry.key}`"
@@ -148,8 +147,8 @@ function onGroupClick(key: string) {
               v-for="child in entry.children"
               :key="child"
               :to="{ name: child }"
-              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"
-              :class="navName === child && '!bg-blue-50 !text-blue-700'"
+              class="flex min-h-11 items-center rounded-lg pr-3 pl-11 font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700"
+              :class="navName === child && '!bg-brand-50 !text-brand-700'"
             >
               {{ t(`nav.${child}`) }}
             </RouterLink>
@@ -163,8 +162,8 @@ function onGroupClick(key: string) {
           icon="cart"
           :label="t('nav.openPos')"
           :collapsed="collapsed"
-          cta
         />
+        <SidebarLogoutButton :collapsed="collapsed" />
       </template>
     </AppSidebar>
 
@@ -172,14 +171,19 @@ function onGroupClick(key: string) {
       class="flex min-w-0 flex-1 flex-col"
       :class="stickyPage && 'h-full min-h-0 overflow-hidden'"
     >
-      <AppHeader v-model:menu-open="sidebarOpen" :role="t('roles.ADMIN')" :page="currentView">
-        <template #center><HeaderExchangeRate /></template>
+      <AppHeader
+        v-model:menu-open="sidebarOpen"
+        :role="t('roles.ADMIN')"
+        :page="currentView"
+        gutter="px-4 sm:px-6 lg:px-8"
+      >
         <LanguageSwitcher />
+        <span class="mx-1 h-8 w-px shrink-0 bg-slate-300" aria-hidden="true" />
         <UserMenu profile-to-settings />
       </AppHeader>
 
       <main
-        class="flex-1 p-4 sm:p-6 lg:p-8"
+        class="flex-1 p-4 pt-0 [--page-pad:1rem] sm:p-6 sm:pt-0 sm:[--page-pad:1.5rem] lg:p-8 lg:pt-0 lg:[--page-pad:2rem]"
         :class="stickyPage && 'flex min-h-0 flex-col overflow-hidden'"
       >
         <RouterView />

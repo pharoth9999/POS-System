@@ -69,6 +69,13 @@ describe('AdminLayout sidebar', () => {
     ).toEqual(['Products', 'Categories', 'Units', 'Suppliers'])
   })
 
+  it('has no Reports item: reports open from the Dashboard', async () => {
+    const { wrapper } = await mountAt('/dashboard')
+    const labels = wrapper.get('[data-testid="sidebar"]').findAll('a').map((a) => a.text())
+    expect(labels).toContain('Dashboard')
+    expect(labels).not.toContain('Reports')
+  })
+
   it('opens and closes the group on click', async () => {
     const { wrapper } = await mountAt('/dashboard')
 
@@ -87,7 +94,7 @@ describe('AdminLayout sidebar', () => {
     const units = groupList(wrapper)
       .findAll('a')
       .find((a) => a.text() === 'Units')
-    expect(units?.classes()).toContain('!bg-blue-50')
+    expect(units?.classes()).toContain('!bg-brand-50')
     expect(wrapper.text()).toContain('Units')
   })
 
@@ -154,6 +161,6 @@ describe('AdminLayout collapsed sidebar', () => {
     localStorage.setItem('pos.sidebarCollapsed', 'true')
     const { wrapper } = await mountAt('/products')
 
-    expect(groupButton(wrapper).classes()).toContain('lg:bg-blue-50')
+    expect(groupButton(wrapper).classes()).toContain('lg:bg-brand-50')
   })
 })

@@ -240,4 +240,19 @@ html[data-print='A4'] .receipt-footer { margin-top: 8mm; padding-top: 4mm; }
     -webkit-print-color-adjust: economy;
     print-color-adjust: economy;
   }
+
+  /* printPage() (the Dashboard's Print report): print the app itself, not a receipt.
+     The sidebar, top bar and controls carry `print:hidden`; fixed heights and
+     scroll boxes open up so long tables continue on the next page. */
+  html[data-print='page'] body > #app { display: block !important; }
+  html[data-print='page'] #app :is(.h-dvh, .min-h-dvh, .h-full, .h-page, .overflow-hidden, .overflow-auto, .overflow-y-auto) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  html[data-print='page'] #app main { padding: 0 !important; }
+  html[data-print='page'] * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

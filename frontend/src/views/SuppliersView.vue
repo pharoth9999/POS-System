@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
+import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -11,18 +11,20 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { supplierService } from '@/services/supplierService'
-import type { Supplier, TableColumn } from '@/types'
+import type { Supplier, SupplierListItem, TableColumn } from '@/types'
 
 /**
  * Suppliers (Catalog → Suppliers): only a code and a name. Same layout as the Categories and
- * Units pages (CatalogManagement), but suppliers are never deleted, only deactivated.
+ * Units pages (CatalogManagement). Delete works only for a supplier no purchase names;
+ * one that a purchase names can only be deactivated.
  */
-type Row = Supplier & { actions?: never }
-type Dialog = { mode: 'create' } | { mode: 'edit' | 'status'; target: Row }
+type Row = SupplierListItem & { actions?: never }
+type Dialog = { mode: 'create' } | { mode: 'edit' | 'status' | 'delete'; target: Row }
 
 const CODE_MAX = 50
 const NAME_MAX = 200
@@ -50,13 +52,16 @@ let request = 0
 const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'code', label: t('suppliers.code') },
   { key: 'name', label: t('suppliers.name') },
-  { key: 'isActive', label: t('catalog.status') },
+  { key: 'isActive', label: t('catalog.status'), align: 'center' },
   { key: 'actions', label: t('catalog.actions'), align: 'right' },
 ])
 
 const formOpen = computed(() => dialog.value?.mode === 'create' || dialog.value?.mode === 'edit')
 const editTarget = computed(() => (dialog.value?.mode === 'edit' ? dialog.value.target : null))
 const statusTarget = computed(() => (dialog.value?.mode === 'status' ? dialog.value.target : null))
+const deleteTarget = computed(() => (dialog.value?.mode === 'delete' ? dialog.value.target : null))
+/** Set when the API refused the delete because a purchase names the supplier (409). */
+const deleteBlocked = ref(false)
 
 function errorKey(error: unknown) {
   const { status, isNetworkError } = toApiError(error)
@@ -142,18 +147,39 @@ async function save() {
   }
 }
 
-function actionItems(row: Row): ActionMenuItem[] {
-  return [
-    { key: 'edit', label: t('catalog.edit') },
-    row.isActive
-      ? { key: 'status', label: t('catalog.deactivate'), tone: 'danger' }
-      : { key: 'status', label: t('catalog.activate'), tone: 'success' },
-  ]
-}
-
 function onAction(row: Row, key: string) {
   if (key === 'edit') openForm(row)
   else if (key === 'status') dialog.value = { mode: 'status', target: row }
+  else if (key === 'delete') {
+    deleteBlocked.value = false
+    dialog.value = { mode: 'delete', target: row }
+  }
+}
+
+/** "Used by 3 purchases. Deactivate it instead." for a supplier in use; undefined when free. */
+function deleteTitle(row: Row): string | undefined {
+  const count = row.purchaseCount ?? 0
+  return count > 0 ? t('suppliers.deleteBlocked', { count }, count) : undefined
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target || saving.value) return
+  saving.value = true
+  try {
+    await supplierService.remove(target.id)
+    dialog.value = null
+    toast.success(t('catalog.deleted'))
+    await load()
+  } catch (error: unknown) {
+    // A purchase named it since the list loaded: explain, offer to deactivate, reload the count.
+    if (toApiError(error).status === 409) {
+      deleteBlocked.value = true
+      void load()
+    } else toast.error(t(errorKey(error)))
+  } finally {
+    saving.value = false
+  }
 }
 
 async function confirmStatus() {
@@ -168,31 +194,31 @@ async function confirmStatus() {
 
 <template>
   <section class="flex min-h-[36rem] flex-col gap-4 h-page">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-bold text-slate-900">{{ t('nav.suppliers') }}</h1>
-      <BaseButton :disabled="saving" @click="openForm()">
-        <BaseIcon name="add" class="size-4" />
-        {{ t('suppliers.add') }}
-      </BaseButton>
-    </div>
-
     <div v-if="listError" role="alert" class="flex flex-wrap items-center gap-3 text-red-700">
       {{ t(listError) }}
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
         <span class="text-sm text-slate-500" data-testid="supplier-count">
           {{ t('nav.suppliers') }} • {{ t('catalog.count', pager.total.value) }}
         </span>
-        <div class="hidden flex-1 sm:block" />
+        <div class="flex flex-wrap gap-2">
+      <BaseButton :disabled="saving" @click="openForm()">
+        <BaseIcon name="add" class="size-4" />
+        {{ t('suppliers.add') }}
+      </BaseButton>
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('suppliers.searchPlaceholder')"
           :placeholder="t('suppliers.searchPlaceholder')"
           class="w-full sm:w-80"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect
           v-model="status"
           :label="t('catalog.status')"
@@ -203,8 +229,9 @@ async function confirmStatus() {
           <option value="active">{{ t('catalog.active') }}</option>
           <option value="inactive">{{ t('catalog.inactive') }}</option>
         </BaseSelect>
-      </div>
 
+      </div>
+      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -215,31 +242,35 @@ async function confirmStatus() {
         :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
         <template #cell-code="{ row }">
-          <span class="font-mono text-sm text-slate-700">{{ row.code }}</span>
+          <span class="text-sm text-slate-700">{{ row.code }}</span>
         </template>
         <template #cell-name="{ row }">
           <span class="font-semibold text-slate-900">{{ row.name }}</span>
         </template>
         <template #cell-isActive="{ row }">
-          <span
-            class="inline-flex min-h-7 min-w-24 items-center justify-center rounded-full px-3 text-xs font-medium"
-            :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
-          >
-            {{ t(row.isActive ? 'catalog.active' : 'catalog.inactive') }}
-          </span>
+          <ActiveStatusButton
+            :active="row.isActive"
+            :name="row.name"
+            :disabled="saving"
+            @toggle="onAction(row, 'status')"
+          />
         </template>
         <template #cell-actions="{ row }">
-          <BaseActionMenu
-            :label="t('catalog.actionsFor', { name: row.name })"
-            :items="actionItems(row)"
+          <RowEditDeleteActions
+            :name="row.name"
             :disabled="saving"
-            @select="(key) => onAction(row, key)"
+            deletable
+            :delete-disabled="(row.purchaseCount ?? 0) > 0"
+            :delete-title="deleteTitle(row)"
+            @edit="onAction(row, 'edit')"
+            @delete="onAction(row, 'delete')"
           />
         </template>
       </BaseTable>
+      </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"
@@ -307,6 +338,42 @@ async function confirmStatus() {
           @click="confirmStatus"
         >
           {{ t(statusTarget?.isActive ? 'catalog.deactivate' : 'catalog.activate') }}
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <BaseModal
+      :open="!!deleteTarget"
+      :title="t('catalog.delete')"
+      :close-on-backdrop="false"
+      size="sm"
+      @update:open="closeDialog"
+    >
+      <p v-if="deleteBlocked" role="alert" class="leading-relaxed text-slate-700">
+        {{ t('suppliers.inUse', { name: deleteTarget?.name }) }}
+      </p>
+      <p v-else class="leading-relaxed">
+        {{ t('catalog.confirmDelete', { name: deleteTarget?.name }) }}
+      </p>
+      <template #footer>
+        <BaseButton variant="secondary" :disabled="saving" @click="closeDialog()">{{
+          t('common.cancel')
+        }}</BaseButton>
+        <BaseButton
+          v-if="deleteBlocked && deleteTarget?.isActive"
+          variant="danger"
+          :disabled="saving"
+          @click="dialog = { mode: 'status', target: deleteTarget }"
+        >
+          {{ t('catalog.deactivateInstead') }}
+        </BaseButton>
+        <BaseButton
+          v-else-if="!deleteBlocked"
+          variant="danger"
+          :loading="saving"
+          @click="confirmDelete"
+        >
+          {{ t('catalog.delete') }}
         </BaseButton>
       </template>
     </BaseModal>

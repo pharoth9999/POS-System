@@ -134,6 +134,7 @@ describe('StockView in the POS (view only)', () => {
     expect(stockService.allProducts).toHaveBeenCalledWith('3')
     expect(wrapper.text()).not.toContain('Stock in')
     expect(wrapper.find('[data-testid="stock-history"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="stock-count"]').exists()).toBe(false)
     const headers = wrapper.findAll('thead th').map((th) => th.text())
     expect(headers).not.toContain('Cost')
     expect(headers).not.toContain('Supplier')
@@ -258,12 +259,12 @@ describe('StockView stock in', () => {
 describe('StockView table', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('looks like the products table: photo, name, SKU, unit, prices, stock, status, ⋮', async () => {
+  it('looks like the products table: photo, name and SKU, category, unit, prices, stock, ⋮', async () => {
     const wrapper = await mountPage()
 
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
       'Product',
-      'SKU',
+      'Category',
       'Unit',
       'Supplier',
       'Cost',
@@ -275,7 +276,9 @@ describe('StockView table', () => {
     ])
     const [first, second] = wrapper.findAll('tbody tr')
     expect(first!.text()).toContain('Blender 1')
-    expect(first!.text()).toContain('Electronics')
+    // The SKU sits under the name, in the same cell.
+    expect(first!.findAll('td')[0]!.text()).toContain('LB-1')
+    expect(first!.findAll('td')[1]!.text()).toBe('Electronics')
     expect(first!.get('img').attributes('src')).toBe('http://img/1-thumb.webp')
     expect(second!.text()).toContain('Out of stock')
   })

@@ -30,10 +30,10 @@ const props = defineProps<{
           ? 'justify-center bg-brand-600 font-medium text-white hover:bg-brand-700'
           : 'justify-center bg-emerald-600 font-medium text-white hover:bg-emerald-700'
         : props.tone === 'light'
-          ? 'font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700'
+          ? 'font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700'
           : 'font-semibold text-slate-300 hover:bg-slate-800 hover:text-white',
       props.active &&
-        (props.tone === 'light' ? '!bg-blue-50 !text-blue-700' : '!bg-brand-600 !text-white'),
+        (props.tone === 'light' ? '!bg-brand-50 !text-brand-700' : '!bg-brand-600 !text-white'),
       props.collapsed && 'lg:justify-center',
     ]"
     :title="props.collapsed ? props.label : undefined"

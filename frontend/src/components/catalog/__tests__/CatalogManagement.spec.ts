@@ -68,13 +68,12 @@ describe('CatalogManagement', () => {
     return match
   }
 
-  /** Opens the row's ⋮ menu and clicks an item in it. */
+  /** Clicks a row button by its action: Edit / Delete (icons) or Activate / Deactivate (status pill). */
   async function rowAction(label: string) {
-    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
     const item = wrapper
-      .findAll('[role="menuitem"]')
-      .find((candidate) => candidate.text() === label)
-    if (!item) throw new Error(`Missing menu item: ${label}`)
+      .findAll('tbody button')
+      .find((candidate) => candidate.attributes('aria-label')?.startsWith(`${label}: `))
+    if (!item) throw new Error(`Missing row button: ${label}`)
     await item.trigger('click')
   }
 
@@ -259,26 +258,19 @@ describe('CatalogManagement', () => {
     expect(categoryService.setActive).toHaveBeenCalledWith('1', { isActive: false })
   })
 
-  it('puts the row actions in a ⋮ menu', async () => {
+  it('shows the status pill and the edit and delete buttons on each row', async () => {
     await open('categories')
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
-    const trigger = wrapper.get('button[aria-label="Actions for ភេសជ្ជៈ"]')
-    await trigger.trigger('click')
-    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-      'Edit',
-      'Deactivate',
-      'Delete',
-    ])
+    const labels = wrapper.findAll('tbody button').map((b) => b.attributes('aria-label'))
+    expect(labels).toEqual(['Deactivate: ភេសជ្ជៈ', 'Edit: ភេសជ្ជៈ', 'Delete: ភេសជ្ជៈ'])
+    expect(wrapper.get('tbody').text()).toContain('Active')
   })
 
   it('disables Delete for an entry in use and says why', async () => {
     vi.mocked(unitService.list).mockResolvedValue(page({ ...unit, productCount: 12 }))
     await open('units')
-    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
-    const item = wrapper.findAll('[role="menuitem"]').find((b) => b.text().startsWith('Delete'))!
+    const item = wrapper.get('button[aria-label^="Delete: "]')
     expect(item.attributes('disabled')).toBeDefined()
-    expect(item.text()).toContain('Used by 12 products')
-    expect(item.attributes('title')).toBe('Used by 12 products. Deactivate it instead.')
+    expect(wrapper.get(`[id="${item.attributes('aria-describedby')}"]`).text()).toBe('Used by 12 products. Deactivate it instead.')
 
     await item.trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
@@ -288,9 +280,9 @@ describe('CatalogManagement', () => {
   it('says "1 product" in the singular', async () => {
     vi.mocked(categoryService.list).mockResolvedValue(page({ ...category, productCount: 1 }))
     await open('categories')
-    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
-    expect(wrapper.text()).toContain('Used by 1 product')
-    expect(wrapper.text()).not.toContain('Used by 1 products')
+    const title = wrapper.get(`[id="${wrapper.get('button[aria-label^="Delete: "]').attributes('aria-describedby')}"]`).text()
+    expect(title).toContain('Used by 1 product.')
+    expect(title).not.toContain('Used by 1 products')
   })
 
   it('scrolls the rows inside the card, keeping the header, toolbar and pager in view', async () => {

@@ -59,7 +59,7 @@ watch(() => props.status, load)
       {{ t('reports.loadFailed') }}
       <BaseButton variant="ghost" @click="load">{{ t('dashboard.retry') }}</BaseButton>
     </div>
-    <BaseTable v-else :columns="columns" :rows="rows" :loading="loading" row-key="id" flush>
+    <BaseTable v-else :columns="columns" :rows="rows" :loading="loading" row-key="id">
       <template #cell-nameKm="{ row }">{{
         locale === 'km' ? row.nameKm : row.nameEn || row.nameKm
       }}</template>

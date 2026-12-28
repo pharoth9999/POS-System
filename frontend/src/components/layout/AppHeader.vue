@@ -1,20 +1,38 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 /**
  * The white top bar shared by AdminLayout and CashierLayout: the ☰ button that opens the
- * mobile sidebar (`v-model:menu-open`), the "Role / Page" breadcrumb, a `center` slot
+ * mobile sidebar (`v-model:menu-open`), the page title, a `center` slot
  * (the exchange rate) and a default slot
  * for the right side (language switcher, user menu).
  */
-const props = defineProps<{ role: string; page: string }>()
+const props = defineProps<{ role: string; page: string; gutter?: string }>()
 const menuOpen = defineModel<boolean>('menuOpen', { default: false })
 const { t } = useI18n()
+
+/**
+ * Publishes the bar's real height as `--app-header-h`, so `h-page` (main.css) fills exactly the
+ * rest of the screen whatever the bar holds.
+ */
+const bar = useTemplateRef<HTMLElement>('bar')
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (!bar.value || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--app-header-h', `${bar.value?.offsetHeight ?? 0}px`)
+  })
+  observer.observe(bar.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
   <header
-    class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white/90 px-2 py-2 backdrop-blur sm:gap-3 sm:px-4 sm:py-3"
+    ref="bar"
+    class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-2 py-2 sm:gap-3 sm:py-3 print:hidden"
+    :class="props.gutter ?? 'px-2 sm:px-4'"
   >
     <button
       type="button"
@@ -25,17 +43,8 @@ const { t } = useI18n()
     >
       ☰
     </button>
-    <div
-      class="flex min-w-0 flex-1 items-center gap-2 truncate text-xs text-slate-500 sm:text-sm"
-      :aria-label="`${props.role} / ${props.page}`"
-    >
-      <span
-        class="hidden shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 sm:inline-flex"
-      >
-        {{ props.role }}
-      </span>
-      <span class="hidden sm:inline" aria-hidden="true">/</span>
-      <span class="truncate font-bold text-slate-800">{{ props.page }}</span>
+    <div class="min-w-0 flex-1" :aria-label="`${props.role} / ${props.page}`">
+      <h1 class="truncate text-xl font-bold leading-7 text-slate-900 sm:text-2xl py-2">{{ props.page }}</h1>
     </div>
     <div v-if="$slots.center" class="flex shrink-0 justify-center">
       <slot name="center" />

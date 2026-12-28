@@ -1,14 +1,22 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
   ApiCookieSession,
@@ -21,6 +29,7 @@ import { Role } from '../../common/enums/role.enum.js';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { CreateSupplierDto } from './dto/create-supplier.dto.js';
+import { SupplierListItemDto } from './dto/supplier-list-item.dto.js';
 import { UpdateSupplierDto } from './dto/update-supplier.dto.js';
 import { Supplier } from './entities/supplier.entity.js';
 import { SuppliersService } from './suppliers.service.js';
@@ -34,7 +43,7 @@ export class SuppliersController {
 
   /** Suppliers, active and inactive unless `isActive` is given. `search` matches name or code. */
   @Get()
-  @ApiPaginatedResponse(Supplier, 'Sorted by name')
+  @ApiPaginatedResponse(SupplierListItemDto, 'Sorted by name')
   @ApiErrorResponses({ 400: 'Invalid page, limit, search or isActive' })
   findAll(@Query() query: CatalogQueryDto) {
     return this.suppliersService.findAll(query);
@@ -60,7 +69,7 @@ export class SuppliersController {
     return this.suppliersService.create(dto, request.user.id);
   }
 
-  /** Change any field. Send `isActive: false` to deactivate (suppliers are never deleted). */
+  /** Change any field. Send `isActive: false` to deactivate. */
   @Patch(':id')
   @ApiOkResponse({ type: Supplier })
   @ApiErrorResponses({
@@ -74,5 +83,21 @@ export class SuppliersController {
     @Body() dto: UpdateSupplierDto,
   ) {
     return this.suppliersService.update(id, dto, request.user.id);
+  }
+
+  /** Delete a supplier no purchase names. One that a purchase names (409) can only be deactivated. */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiErrorResponses({
+    400: 'Invalid id',
+    404: 'Unknown supplier',
+    409: 'Used by purchases (the message gives the count): deactivate it instead',
+  })
+  remove(
+    @Req() request: Request & { user: AuthUser },
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.suppliersService.remove(id, request.user.id);
   }
 }

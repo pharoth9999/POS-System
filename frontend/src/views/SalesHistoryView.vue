@@ -6,6 +6,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import SaleDetailsModal from '@/components/dashboard/SaleDetailsModal.vue'
 import { usePagination } from '@/composables/usePagination'
@@ -14,6 +15,7 @@ import { toApiError } from '@/services/api'
 import { saleService } from '@/services/saleService'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { SaleSummary, SalesQuery, TableColumn } from '@/types'
+import { cambodiaToday, dashboardRange, type DashboardPeriod } from '@/utils/dashboard'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
 import { money as decimal } from '@/utils/money'
@@ -32,16 +34,26 @@ const settings = useSettingsStore()
 const pager = usePagination({ limit: 20 })
 const rows = ref<Row[]>([])
 const search = ref('')
-const date = ref('')
+const PERIODS = ['all', 'today', 'yesterday', 'week', 'month', 'custom'] as const
+type Period = (typeof PERIODS)[number]
+const period = ref<Period>('all')
+const range = ref(dashboardRange('today'))
+const invalidRange = computed(
+  () =>
+    period.value === 'custom' &&
+    (!range.value.from || !range.value.to || range.value.from > range.value.to),
+)
 const loading = ref(false)
 const receiptId = ref<string | null>(null)
 let request = 0
 
 const query = computed<SalesQuery>(() => ({
   ...pager.query.value,
-  ...(date.value ? { date: date.value } : {}),
+  ...(period.value === 'all' ? {} : { from: range.value.from, to: range.value.to }),
 }))
-const filtered = computed(() => Boolean(search.value.trim() || date.value))
+const filtered = computed(() => Boolean(search.value.trim() || period.value !== 'all'))
+const periodLabel = (option: Period) =>
+  option === 'all' ? t('salesHistory.clearDate') : t(`dashboard.periods.${option}`)
 
 const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'receiptNo', label: t('members.receiptNo'), class: 'whitespace-nowrap' },
@@ -100,103 +112,143 @@ watch(search, (value, _, onCleanup) => {
   }, 250)
   onCleanup(() => clearTimeout(timer))
 })
-watch(date, pager.resetToFirstPage, { flush: 'sync' })
-watch(query, () => void load(), { immediate: true })
+watch(period, (value) => {
+  if (value !== 'all' && value !== 'custom') range.value = dashboardRange(value as DashboardPeriod)
+})
+watch([period, range], pager.resetToFirstPage, { flush: 'sync', deep: true })
+watch(
+  query,
+  () => {
+    if (invalidRange.value) {
+      rows.value = []
+      return
+    }
+    void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="flex h-page min-h-[36rem] flex-col gap-4">
-    <header>
-      <h1 class="text-2xl font-bold text-slate-900">{{ t('salesHistory.title') }}</h1>
-      <p class="mt-1 text-sm text-slate-500">{{ t('salesHistory.subtitle') }}</p>
-    </header>
-
     <section
-      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
     >
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+      <div
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4"
+      >
         <p class="text-sm text-slate-500" data-testid="sales-count">
-          {{ t('salesHistory.count', pager.total.value) }}
+          {{ t('common.total') }} • {{ t('salesHistory.count', pager.total.value) }}
         </p>
-        <div class="hidden flex-1 sm:block" />
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('salesHistory.search')"
           :placeholder="t('salesHistory.searchPlaceholder')"
           class="w-full min-w-0 sm:w-72"
         />
-        <input
-          v-model="date"
-          type="date"
-          class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm sm:w-44"
-          :aria-label="t('salesHistory.date')"
-          data-testid="sales-date"
-        />
-        <BaseButton v-if="date" variant="ghost" @click="date = ''">
-          {{ t('salesHistory.clearDate') }}
-        </BaseButton>
+        <div class="hidden flex-1 sm:block"></div>
+        <template v-if="period === 'custom'">
+          <label class="flex items-center gap-2 text-sm text-slate-600"
+            >{{ t('reports.from')
+            }}<input
+              v-model="range.from"
+              type="date"
+              :max="cambodiaToday()"
+              data-testid="sales-from"
+              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
+          /></label>
+          <label class="flex items-center gap-2 text-sm text-slate-600"
+            >{{ t('reports.to')
+            }}<input
+              v-model="range.to"
+              type="date"
+              :max="cambodiaToday()"
+              data-testid="sales-to"
+              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
+          /></label>
+        </template>
+        <BaseSelect
+          v-model="period"
+          :label="t('dashboard.filterPeriod')"
+          hide-label
+          icon="calendar"
+          class="w-56 font-semibold"
+          data-testid="sales-period"
+        >
+          <option v-for="option in PERIODS" :key="option" :value="option">
+            {{ periodLabel(option) }}
+          </option>
+        </BaseSelect>
+        <p v-if="invalidRange" role="alert" class="w-full text-right text-sm text-red-700">
+          {{ t('reports.invalidRange') }}
+        </p>
+      </div>
+      <div
+        class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300"
+      >
+        <BaseTable
+          :columns="columns"
+          :rows="rows"
+          :loading="loading"
+          row-key="id"
+          flush
+          fill
+          nowrap
+          min-width="52rem"
+          :empty-text="filtered ? t('salesHistory.emptyFiltered') : t('salesHistory.empty')"
+        >
+          <template #cell-receiptNo="{ row }">
+            <button
+              type="button"
+              class="min-h-11 rounded-lg px-2 font-semibold text-brand-700 hover:bg-slate-100"
+              data-testid="sales-receipt"
+              @click="receiptId = row.id"
+            >
+              {{ row.receiptNo }}
+            </button>
+          </template>
+          <template #cell-createdAt="{ row }">
+            <span class="text-slate-600">{{ dateTime(row.createdAt) }}</span>
+          </template>
+          <template #cell-customer="{ row }">
+            <span class="text-slate-700">{{ row.customerName || t('salesHistory.walkIn') }}</span>
+          </template>
+          <template #cell-total="{ row }">
+            <span class="font-semibold tabular-nums">{{ amount(row.total) }}</span>
+          </template>
+          <template #cell-paidAmount="{ row }">
+            <span class="tabular-nums">{{ amount(row.paidAmount) }}</span>
+          </template>
+          <template #cell-creditAmount="{ row }">
+            <span class="tabular-nums">{{ amount(row.creditAmount) }}</span>
+          </template>
+          <template #cell-status="{ row }">
+            <span
+              class="inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium"
+              :class="STATUS_STYLES[statusOf(row)]"
+            >
+              {{ t(`members.saleStatuses.${statusOf(row)}`) }}
+            </span>
+          </template>
+          <template #cell-open="{ row }">
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              class="!px-2"
+              :aria-label="t('salesHistory.viewFor', { receipt: row.receiptNo })"
+              :title="t('salesHistory.view')"
+              @click="receiptId = row.id"
+            >
+              <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
+            </BaseButton>
+          </template>
+        </BaseTable>
       </div>
 
-      <BaseTable
-        :columns="columns"
-        :rows="rows"
-        :loading="loading"
-        row-key="id"
-        flush
-        fill
-        nowrap
-        min-width="52rem"
-        :empty-text="filtered ? t('salesHistory.emptyFiltered') : t('salesHistory.empty')"
-      >
-        <template #cell-receiptNo="{ row }">
-          <button
-            type="button"
-            class="min-h-11 rounded-lg px-2 font-semibold text-brand-700 hover:bg-slate-100"
-            data-testid="sales-receipt"
-            @click="receiptId = row.id"
-          >
-            {{ row.receiptNo }}
-          </button>
-        </template>
-        <template #cell-createdAt="{ row }">
-          <span class="text-slate-600">{{ dateTime(row.createdAt) }}</span>
-        </template>
-        <template #cell-customer="{ row }">
-          <span class="text-slate-700">{{ row.customerName || t('salesHistory.walkIn') }}</span>
-        </template>
-        <template #cell-total="{ row }">
-          <span class="font-semibold tabular-nums">{{ amount(row.total) }}</span>
-        </template>
-        <template #cell-paidAmount="{ row }">
-          <span class="tabular-nums">{{ amount(row.paidAmount) }}</span>
-        </template>
-        <template #cell-creditAmount="{ row }">
-          <span class="tabular-nums">{{ amount(row.creditAmount) }}</span>
-        </template>
-        <template #cell-status="{ row }">
-          <span
-            class="inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium"
-            :class="STATUS_STYLES[statusOf(row)]"
-          >
-            {{ t(`members.saleStatuses.${statusOf(row)}`) }}
-          </span>
-        </template>
-        <template #cell-open="{ row }">
-          <BaseButton
-            variant="ghost"
-            size="sm"
-            class="!px-2"
-            :aria-label="t('salesHistory.viewFor', { receipt: row.receiptNo })"
-            :title="t('salesHistory.view')"
-            @click="receiptId = row.id"
-          >
-            <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
-          </BaseButton>
-        </template>
-      </BaseTable>
-
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

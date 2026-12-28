@@ -96,6 +96,30 @@ describe('UsersView', () => {
     expect(scroller.className).toContain('overflow-auto')
   })
 
+  it('uses icon buttons for edit, reset password and delete, and the status pill to (de)activate', async () => {
+    vi.mocked(userService.setActive).mockResolvedValue({ ...sampleUsers[0]!, isActive: true })
+    await mountView()
+    const button = (label: string) => wrapper.get(`tbody button[aria-label="${label}"]`)
+
+    // Your own active account: no deactivate, and no delete while it's active.
+    expect(button('Edit: Alex Active').attributes('disabled')).toBeUndefined()
+    expect(button('Reset password: Alex Active').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('tbody button[aria-label^="Deactivate account"]').exists()).toBe(false)
+    expect(button('Deactivate: Alex Active').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('tbody button[aria-label="Delete: Alex Active"]').exists()).toBe(false)
+
+    // An inactive user deactivated over 10 days ago: Activate and Delete are open.
+    expect(button('Delete: Zoe Inactive').attributes('disabled')).toBeUndefined()
+    await button('Activate: Zoe Inactive').trigger('click')
+    await flushPromises()
+    expect(userService.setActive).toHaveBeenCalledWith('1', { isActive: true })
+  })
+
+  it('shows the count as "Total • N users"', async () => {
+    await mountView()
+    expect(wrapper.text()).toContain('Total • 12 users')
+  })
+
   it('renders roles as status-style pills', async () => {
     await mountView()
 

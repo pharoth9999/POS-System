@@ -191,6 +191,15 @@ describe('Reports (e2e)', () => {
       VALUES ($1, 'CASH', 'USD', '7.00', $2, $3, '7.00', (SELECT min(id) FROM users), $4::date::timestamp AT TIME ZONE 'Asia/Phnom_Penh')`,
       [memberId, rateRow!.id, rateRow!.rate, reportDate],
     );
+    // Two purchases on the report date: the dashboard's Total expenditure adds their USD totals.
+    for (const totalUsd of ['30.00', '12.50']) {
+      await db.query(
+        `INSERT INTO purchases(location_id, currency, total, exchange_rate_id, rate, total_usd, created_by, created_at)
+         VALUES ((SELECT id FROM locations WHERE code = 'WH_A'), 'USD', $1, $2, $3, $1, (SELECT min(id) FROM users),
+                 $4::date::timestamp AT TIME ZONE 'Asia/Phnom_Penh')`,
+        [totalUsd, rateRow!.id, rateRow!.rate, reportDate],
+      );
+    }
     const dashboard = await admin
       .get('/api/reports/dashboard')
       .query({ ...filter, limit: 2 })
@@ -205,6 +214,7 @@ describe('Reports (e2e)', () => {
       debtRepaymentsUsd: '7.00',
       collectedUsd: '23.00',
       newCreditUsd: '4.00',
+      expenditureUsd: '42.50',
     });
     expect(dashboard.body.customers).toHaveLength(2);
     expect(dashboard.body.performance).toHaveLength(7);
@@ -230,6 +240,7 @@ describe('Reports (e2e)', () => {
       salesCount: 0,
       salesUsd: '0.00',
       collectedUsd: '0.00',
+      expenditureUsd: '0.00',
       debtUsd: dashboard.body.debtUsd,
     });
 

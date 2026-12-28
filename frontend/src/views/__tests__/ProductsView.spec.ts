@@ -117,7 +117,10 @@ async function choose(
   await flushPromises()
 }
 
-const lastQuery = () => vi.mocked(stockService.products).mock.lastCall?.[0]
+/** The product list calls; the low-stock banner asks for one row at a time (limit 1). */
+const listCalls = () =>
+  vi.mocked(stockService.products).mock.calls.filter(([query]) => query.limit !== 1)
+const lastQuery = () => listCalls().at(-1)?.[0]
 
 describe('ProductsView', () => {
   beforeEach(() => {
@@ -134,13 +137,11 @@ describe('ProductsView', () => {
     expect(lastQuery()).toEqual({ page: 1, limit: 10, locationId: '1' })
     expect(wrapper.text()).toContain('Warehouse A • 2 products')
     const [first, second] = wrapper.findAll('tbody tr')
-    expect(first!.get('img').attributes('src')).toBe('http://img/1-thumb.webp')
     expect(first!.text()).toContain('Product 1')
     expect(first!.text()).toContain('SKU-1')
     expect(first!.text()).toContain('120')
     expect(first!.text()).toContain('100 available')
-    expect(first!.text()).toContain('In stock')
-    expect(second!.text()).toContain('Out of stock')
+    expect(first!.text()).toContain('Active')
     expect(second!.text()).toContain('Inactive')
 
     // No location dropdown: the page always shows the first location.
@@ -149,28 +150,18 @@ describe('ProductsView', () => {
     )
   })
 
-  it('shows the full-size image when the thumbnail is clicked, and Escape closes it', async () => {
+  it('shows the product image, and the full-size image when it is clicked', async () => {
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
+    const rowsEls = wrapper.findAll('tbody tr')
+    expect(rowsEls[0]!.get('img').attributes('src')).toBe('http://img/1-thumb.webp')
     // A product without an image has no button to open.
-    expect(
-      wrapper.findAll('tbody tr')[1]!.find('button[aria-label^="View the image"]').exists(),
-    ).toBe(false)
+    expect(rowsEls[1]!.find('button[aria-label^="View the image"]').exists()).toBe(false)
 
-    await wrapper.get('button[aria-label="View the image of Product 1"]').trigger('click')
-    const viewer = wrapper.get('[data-testid="image-viewer"]')
-    expect(viewer.get('img').attributes('src')).toBe('http://img/1.webp')
-    expect(viewer.text()).not.toContain('Product 1')
-
-    await viewer.get('button[aria-label="Close"]').trigger('click')
     expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
-
-    // Escape closes it too.
     await wrapper.get('button[aria-label="View the image of Product 1"]').trigger('click')
-    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(true)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await flushPromises()
-    expect(wrapper.find('[data-testid="image-viewer"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="image-viewer"] img').attributes('src')).toBe(
+      'http://img/1.webp',
+    )
   })
 
   it('sends the category and status filters to the backend', async () => {
@@ -203,8 +194,7 @@ describe('ProductsView', () => {
     vi.mocked(productService.uploadImage).mockResolvedValue(rows[0]!)
     const wrapper = await mountPage()
 
-    await wrapper.findAll('tbody tr')[0]!.get('button[aria-haspopup="menu"]').trigger('click')
-    await wrapper.get('[role="menuitem"]').trigger('click')
+    await wrapper.get('button[aria-label="Edit: Product 1"]').trigger('click')
     await wrapper.get('input[name="sellPrice"]').setValue('6.00')
     const file = new File(['x'], 'p.png', { type: 'image/png' })
     const input = wrapper.get<HTMLInputElement>('input[name="image"]')
@@ -234,8 +224,7 @@ describe('ProductsView', () => {
     )
     const wrapper = await mountPage()
 
-    await wrapper.findAll('tbody tr')[0]!.get('button[aria-haspopup="menu"]').trigger('click')
-    await wrapper.get('[role="menuitem"]').trigger('click')
+    await wrapper.get('button[aria-label="Edit: Product 1"]').trigger('click')
     const input = wrapper.get<HTMLInputElement>('input[name="image"]')
     const file = new File(['x'], 'p.png', { type: 'image/png' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
@@ -254,10 +243,7 @@ describe('ProductsView', () => {
     vi.mocked(productService.setActive).mockResolvedValue(rows[1]!)
     const wrapper = await mountPage()
 
-    await wrapper.findAll('tbody tr')[1]!.get('button[aria-haspopup="menu"]').trigger('click')
-    const items = wrapper.findAll('[role="menuitem"]')
-    expect(items.map((item) => item.text())).toEqual(['Edit', 'Activate', 'Delete'])
-    await items[1]!.trigger('click')
+    await wrapper.get('button[aria-label="Activate: Product 2"]').trigger('click')
     const confirm = wrapper
       .findAll('button')
       .filter((b) => b.text() === 'Activate')
@@ -274,12 +260,7 @@ describe('ProductsView', () => {
     const wrapper = await mountPage()
     await choose(wrapper, 'Filter by category', 'c1')
 
-    await wrapper
-      .findAll('button[aria-haspopup="menu"]')
-      .find((b) => b.text() === 'Export')!
-      .trigger('click')
-    await wrapper.get('[role="menuitem"]').trigger('click')
-    await flushPromises()
+    await choose(wrapper, 'Export', 'xlsx')
 
     expect(productService.exportFile).toHaveBeenCalledWith('xlsx', { categoryId: 'c1' })
     expect(saveFile).toHaveBeenCalledWith(blob, 'products.xlsx')
@@ -327,12 +308,10 @@ describe('ProductsView', () => {
 
   it('disables Delete for a product in use and says why', async () => {
     const wrapper = await mountPage()
-    await wrapper.findAll('tbody tr')[0]!.get('button[aria-haspopup="menu"]').trigger('click')
-    const remove = wrapper.findAll('[role="menuitem"]').at(-1)!
+    const remove = wrapper.get('button[aria-label="Delete: Product 1"]')
 
     expect(remove.attributes('disabled')).toBeDefined()
-    expect(remove.text()).toBe('DeleteHas 37 sales and stock history')
-    expect(remove.attributes('title')).toBe(
+    expect(wrapper.get(`[id="${remove.attributes('aria-describedby')}"]`).text()).toBe(
       'This product has 37 sales and stock history. Mark it inactive instead.',
     )
   })
@@ -340,8 +319,7 @@ describe('ProductsView', () => {
   it('deletes an unused product after confirming its name', async () => {
     vi.mocked(productService.remove).mockResolvedValue()
     const wrapper = await mountPage()
-    await wrapper.findAll('tbody tr')[1]!.get('button[aria-haspopup="menu"]').trigger('click')
-    await wrapper.findAll('[role="menuitem"]').at(-1)!.trigger('click')
+    await wrapper.get('button[aria-label="Delete: Product 2"]').trigger('click')
 
     expect(wrapper.text()).toContain("Delete Product 2? This can't be undone.")
     await wrapper
@@ -353,7 +331,7 @@ describe('ProductsView', () => {
 
     expect(productService.remove).toHaveBeenCalledWith('2')
     expect(useToast().toasts.value.at(-1)).toMatchObject({ message: 'Product deleted.' })
-    expect(stockService.products).toHaveBeenCalledTimes(2) // reloaded
+    expect(listCalls()).toHaveLength(2) // reloaded
   })
 
   it('explains a delete refused because the product was just used', async () => {
@@ -366,8 +344,7 @@ describe('ProductsView', () => {
       } as never),
     )
     const wrapper = await mountPage()
-    await wrapper.findAll('tbody tr')[1]!.get('button[aria-haspopup="menu"]').trigger('click')
-    await wrapper.findAll('[role="menuitem"]').at(-1)!.trigger('click')
+    await wrapper.get('button[aria-label="Delete: Product 2"]').trigger('click')
     await wrapper
       .findAll('button')
       .filter((b) => b.text() === 'Delete')

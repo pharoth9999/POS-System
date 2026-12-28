@@ -221,6 +221,7 @@ export class ReportsService {
           debtRepaymentsUsd: string;
           collectedUsd: string;
           newCreditUsd: string;
+          expenditureUsd: string;
         }>
       >(
         `WITH daily_sales AS (
@@ -248,7 +249,9 @@ export class ReportsService {
                 coalesce(sum(credit_amount), 0.00)::text AS "newCreditUsd",
                 (SELECT "cashUsd" FROM payments) AS "cashUsd",
                 (SELECT "khqrUsd" FROM payments) AS "khqrUsd",
-                (SELECT coalesce(sum(debt_balance), 0.00)::text FROM members) AS "debtUsd"
+                (SELECT coalesce(sum(debt_balance), 0.00)::text FROM members) AS "debtUsd",
+                -- Total expenditure: what purchases from suppliers cost in the range (in USD).
+                (SELECT coalesce(sum(s.total_usd), 0.00)::text FROM purchases s WHERE ${IN_RANGE}) AS "expenditureUsd"
          FROM daily_sales`,
         [range.from, range.to],
       );

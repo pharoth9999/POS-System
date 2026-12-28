@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseActionMenu, { type ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -11,6 +10,9 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -291,29 +293,19 @@ function closeDelete(open = false) {
   if (!open && !saving.value) deleteTarget.value = null
 }
 
-function actionItems(row: User): ActionMenuItem[] {
-  const isSelfActive = row.id === auth.user?.id && row.isActive
-  const items: ActionMenuItem[] = [
-    { key: 'edit', label: t('users.editUser') },
-    { key: 'reset', label: t('users.resetPassword') },
-    {
-      key: 'status',
-      label: t(row.isActive ? 'users.deactivateUser' : 'users.activateUser'),
-      tone: row.isActive ? 'danger' : 'success',
-      disabled: isSelfActive,
-    },
-  ]
-  if (!row.isActive) {
-    items.push(
-      deleteActionItem(
-        row.deactivatedAt,
-        t('users.deleteUser'),
-        (days) => t('common.deleteDaysLeft', { count: days }, days),
-        t('users.deleteAfterTenDays'),
-      ),
-    )
-  }
-  return items
+/** You can't deactivate your own account while you're signed in with it. */
+function isSelfActive(row: User) {
+  return row.id === auth.user?.id && row.isActive
+}
+
+/** Delete is offered for inactive users, and unlocks 10 days after they were deactivated. */
+function deleteItem(row: User) {
+  return deleteActionItem(
+    row.deactivatedAt,
+    t('users.deleteUser'),
+    (days) => t('common.deleteDaysLeft', { count: days }, days),
+    t('users.deleteAfterTenDays'),
+  )
 }
 
 function onAction(row: User, key: string) {
@@ -346,29 +338,26 @@ function displayLastLogin(value: User['lastLoginAt']): string {
 
 <template>
   <section class="flex min-h-[36rem] min-w-0 flex-col gap-3 h-page">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.users') }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ t('users.description') }}</p>
-      </div>
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
+        <p class="text-sm text-slate-500">
+          {{ t('common.total') }} • {{ t('users.count', pager.total.value) }}
+        </p>
+        <div class="flex flex-wrap gap-2">
       <BaseButton @click="openCreateDialog">
         <BaseIcon name="add" class="size-4" />
         {{ t('users.addUser') }}
       </BaseButton>
-    </div>
-
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
-        <p class="text-sm text-slate-500">
-          {{ t('users.resultsCount', { count: pager.total.value }) }}
-        </p>
-        <div class="hidden flex-1 sm:block" />
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="pager.search.value"
           :label="t('users.searchLabel')"
           :placeholder="t('users.searchPlaceholder')"
           class="w-full sm:w-80"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect
           v-model="sortBy"
           :label="t('users.sortLabel')"
@@ -381,8 +370,8 @@ function displayLastLogin(value: User['lastLoginAt']): string {
           <option value="lastLoginDesc">{{ t('users.sortLastLoginDesc') }}</option>
           <option value="activeFirst">{{ t('users.sortActiveFirst') }}</option>
         </BaseSelect>
-      </div>
 
+      </div>
       <p v-if="pageError" role="alert" class="m-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
         {{ pageError }}
         <button type="button" class="ml-2 font-semibold underline" @click="loadUsers">
@@ -410,24 +399,36 @@ function displayLastLogin(value: User['lastLoginAt']): string {
                 <p class="truncate font-semibold text-slate-900">{{ row.fullName }}</p>
                 <p class="truncate text-sm text-slate-500">{{ row.username }}</p>
               </div>
-              <BaseActionMenu
-                :label="t('users.actionsFor', { name: row.fullName })"
-                :items="actionItems(row)"
+              <RowEditDeleteActions
+                :name="row.fullName"
                 :disabled="saving"
-                @select="(key) => onAction(row, key)"
-              />
+                :deletable="!row.isActive"
+                :delete-disabled="deleteItem(row).disabled"
+                :delete-title="deleteItem(row).title"
+                @edit="onAction(row, 'edit')"
+                @delete="onAction(row, 'delete')"
+              >
+                <BaseIconButton
+                  icon="key"
+                  :label="t('users.resetPassword')"
+                  :name="row.fullName"
+                  :disabled="saving"
+                  @click="onAction(row, 'reset')"
+                />
+              </RowEditDeleteActions>
             </div>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
               <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
                 {{ t(`roles.${row.role}`) }}
               </span>
-              <span
-                class="inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium"
-                :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
-              >
-                <span class="size-1.5 rounded-full" :class="row.isActive ? 'bg-emerald-500' : 'bg-slate-400'" />
-                {{ t(row.isActive ? 'users.active' : 'users.inactive') }}
-              </span>
+              <!-- Click the status to activate or deactivate; your own active account can't be. -->
+              <ActiveStatusButton
+                :active="row.isActive"
+                :name="row.fullName"
+                :disabled="saving || isSelfActive(row)"
+                :title="isSelfActive(row) ? t('users.selfDeactivateBlocked') : undefined"
+                @toggle="onAction(row, 'status')"
+              />
             </div>
             <p class="mt-2 text-xs text-slate-500">
               {{ t('users.lastLoginColumn') }}: {{ displayLastLogin(row.lastLoginAt) }}
@@ -437,7 +438,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       </div>
 
       <!-- Rows scroll inside the card so the search bar and pagination stay on screen. -->
-      <div class="hidden min-h-0 min-w-0 flex-1 md:flex">
+      <div class="mx-4 mb-4 hidden min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-slate-300 md:flex">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -470,22 +471,34 @@ function displayLastLogin(value: User['lastLoginAt']): string {
           <span class="whitespace-nowrap text-slate-600">{{ displayLastLogin(row.lastLoginAt) }}</span>
         </template>
         <template #cell-isActive="{ row }">
-          <span
-            class="inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium"
-            :class="row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
-          >
-            <span class="size-1.5 rounded-full" :class="row.isActive ? 'bg-emerald-500' : 'bg-slate-400'" />
-            {{ t(row.isActive ? 'users.active' : 'users.inactive') }}
-          </span>
+          <!-- Click the status to activate or deactivate; your own active account can't be. -->
+          <ActiveStatusButton
+            :active="row.isActive"
+            :name="row.fullName"
+            :disabled="saving || isSelfActive(row)"
+            :title="isSelfActive(row) ? t('users.selfDeactivateBlocked') : undefined"
+            @toggle="onAction(row, 'status')"
+          />
         </template>
         <template #cell-actions="{ row }">
           <div class="flex justify-center">
-            <BaseActionMenu
-              :label="t('users.actionsFor', { name: row.fullName })"
-              :items="actionItems(row)"
+            <RowEditDeleteActions
+              :name="row.fullName"
               :disabled="saving"
-              @select="(key) => onAction(row, key)"
-            />
+              :deletable="!row.isActive"
+              :delete-disabled="deleteItem(row).disabled"
+              :delete-title="deleteItem(row).title"
+              @edit="onAction(row, 'edit')"
+              @delete="onAction(row, 'delete')"
+            >
+              <BaseIconButton
+                icon="key"
+                :label="t('users.resetPassword')"
+                :name="row.fullName"
+                :disabled="saving"
+                @click="onAction(row, 'reset')"
+              />
+            </RowEditDeleteActions>
           </div>
         </template>
         <template #empty>
@@ -495,7 +508,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

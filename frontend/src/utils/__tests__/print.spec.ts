@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { printReceipt } from '@/utils/print'
+import { printPage, printReceipt } from '@/utils/print'
 
 describe('printReceipt', () => {
   beforeEach(() => {
@@ -41,5 +41,25 @@ describe('printReceipt', () => {
     document.body.innerHTML = ''
 
     await expect(printReceipt()).rejects.toThrow('Cannot print: receipt content is not mounted.')
+  })
+})
+
+describe('printPage', () => {
+  afterEach(() => {
+    document.head.innerHTML = ''
+    delete document.documentElement.dataset.print
+    vi.restoreAllMocks()
+  })
+
+  it('prints the screen on A4 in page mode', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+
+    await printPage()
+
+    expect(document.documentElement.dataset.print).toBe('page')
+    expect(document.getElementById('print-page-size')?.textContent).toContain(
+      '@page { size: A4 portrait; margin: 10mm;',
+    )
+    expect(window.print).toHaveBeenCalledOnce()
   })
 })

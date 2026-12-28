@@ -93,12 +93,24 @@ describe('BaseSelect', () => {
     const rows = wrapper.findAll('[role="option"]')
     expect(rows.map((row) => row.text())).toEqual(['Add category', 'Food'])
     // The list opens on the first real option, not on the add row.
-    expect(rows[1]!.classes()).toContain('bg-slate-100')
+    expect(rows[1]!.classes()).toContain('bg-brand-50')
 
     await wrapper.get('[role="option"][data-add]').trigger('click')
     expect(onAdd).toHaveBeenCalledOnce()
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows an icon before the chosen text when given one', () => {
+    const wrapper = mount(BaseSelect, {
+      props: { label: 'Period', modelValue: 'today', icon: 'calendar' },
+      slots: { default: '<option value="today">Today</option>' },
+    })
+    const trigger = wrapper.get('button[role="combobox"]')
+    // The calendar, then the chevron.
+    expect(trigger.findAll('svg')).toHaveLength(2)
+    expect(trigger.text()).toBe('Today')
     wrapper.unmount()
   })
 })

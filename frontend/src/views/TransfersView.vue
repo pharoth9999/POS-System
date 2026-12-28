@@ -299,22 +299,6 @@ async function runConfirm() {
     screen it keeps 36rem and the page scrolls instead.
   -->
   <section class="flex min-h-[36rem] flex-col gap-4 h-page">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('nav.transfers') }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ t('transfers.description') }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="isAdmin" variant="secondary" @click="openForm('sendDirect')">
-          {{ t('transfers.sendDirect') }}
-        </BaseButton>
-        <BaseButton @click="openForm('request')">
-          <BaseIcon name="add" class="size-4" />
-          {{ t('transfers.requestStock') }}
-        </BaseButton>
-      </div>
-    </div>
-
     <p v-if="pageError" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ pageError }}
       <button type="button" class="ml-2 font-semibold underline" @click="load">
@@ -323,19 +307,30 @@ async function runConfirm() {
     </p>
 
     <div
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
     >
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
         <p class="text-sm text-slate-500">
-          {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
+          {{ t('common.total') }} • {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
         </p>
-        <div class="hidden flex-1 sm:block" />
+        <div class="flex flex-wrap gap-2">
+        <BaseButton v-if="isAdmin" variant="outline" @click="openForm('sendDirect')">
+          {{ t('transfers.sendDirect') }}
+        </BaseButton>
+        <BaseButton @click="openForm('request')">
+          <BaseIcon name="add" class="size-4" />
+          {{ t('transfers.requestStock') }}
+        </BaseButton>
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('transfers.list.search')"
           :placeholder="t('transfers.list.searchPlaceholder')"
           class="w-full sm:w-80"
         />
+        <div class="hidden flex-1 sm:block"></div>
         <BaseSelect
           v-model="routeFilter"
           :label="t('transfers.columns.route')"
@@ -358,8 +353,9 @@ async function runConfirm() {
             {{ t(`transfers.status.${value}`) }}
           </option>
         </BaseSelect>
-      </div>
 
+      </div>
+      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <p
         v-if="!loading && !transferRows.length"
         class="flex min-h-40 flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500"
@@ -440,9 +436,10 @@ async function runConfirm() {
           </BaseButton>
         </template>
       </BaseTable>
+      </div>
 
       <BasePagination
-        class="shrink-0 border-t border-slate-100"
+        class="shrink-0"
         :page="pager.page.value"
         :total-pages="pager.totalPages.value"
         :total="pager.total.value"

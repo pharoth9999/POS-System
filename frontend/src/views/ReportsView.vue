@@ -187,11 +187,7 @@ onMounted(async () => {
 </script>
 <template>
   <section class="space-y-5 p-6">
-    <header class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-slate-900">{{ t('reports.title') }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ t('reports.subtitle') }}</p>
-      </div>
+    <header class="flex flex-wrap items-end justify-end gap-4">
       <BaseButton variant="secondary" @click="exportCsv">{{ t('reports.exportCsv') }}</BaseButton>
     </header>
     <nav class="flex flex-wrap gap-2" :aria-label="t('reports.title')">
@@ -261,7 +257,7 @@ onMounted(async () => {
           <span class="truncate text-slate-600">{{ displayPeriod(bar.period) }}</span>
           <span class="h-3 overflow-hidden rounded-full bg-slate-100">
             <span
-              class="block h-full rounded-full bg-blue-600"
+              class="block h-full rounded-full bg-brand-600"
               :style="{ width: `${bar.width}%` }"
             />
           </span>
@@ -276,12 +272,11 @@ onMounted(async () => {
         :rows="displayLevelRows"
         :loading="loading"
         row-key="id"
-        flush
       />
     </article>
     <h2 v-if="active === 'members'" class="font-semibold text-slate-800">
       {{ t('reports.topSpenders') }}
     </h2>
-    <BaseTable :columns="columns" :rows="displayRows" :loading="loading" row-key="id" flush />
+    <BaseTable :columns="columns" :rows="displayRows" :loading="loading" row-key="id" />
   </section>
 </template>
