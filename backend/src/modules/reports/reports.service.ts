@@ -58,7 +58,8 @@ export class ReportsService {
         creditUsd: string;
       }>
     >(
-      `SELECT to_char(date_trunc($3, s.created_at AT TIME ZONE 'Asia/Phnom_Penh'), 'YYYY-MM-DD') AS period,
+      `SELECT to_char(date_trunc($3, s.created_at AT TIME ZONE 'Asia/Phnom_Penh'),
+                      CASE WHEN $3 = 'hour' THEN 'YYYY-MM-DD"T"HH24:00' ELSE 'YYYY-MM-DD' END) AS period,
               count(*)::int AS "salesCount", sum(s.total)::text AS "salesUsd",
               sum(s.paid_amount)::text AS "paidUsd", sum(s.credit_amount)::text AS "creditUsd"
        FROM sales s WHERE s.status = 'COMPLETED' AND ${IN_RANGE}

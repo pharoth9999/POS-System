@@ -6,7 +6,7 @@ export interface DateRange {
   to?: string
 }
 export interface SalesReportQuery extends DateRange {
-  groupBy?: 'day' | 'month'
+  groupBy?: 'hour' | 'day' | 'month'
 }
 export interface SalesReportRow {
   period: string

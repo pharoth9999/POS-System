@@ -112,3 +112,69 @@ The five recent transactions load the persisted tender details through the exist
 - **Reports in the sidebar:** removed from the admin `NAV`. The Reports page and route stay; the Dashboard's View reports, debt View all and Gross profit card open it. The `reports` route has `meta.nav: 'dashboard'`, so Dashboard stays highlighted there.
 - **Tests:** `ReportsView.spec.ts` checks the Print report button calls `printPage()`; `utils/__tests__/print.spec.ts` checks page mode and the A4 rule; `AdminLayout.spec.ts` checks the sidebar has no Reports item.
 - **Limits:** the printout is the screen layout, not a separate report design. Chrome's print preview is the place to check page breaks; I haven't checked them in the browser.
+
+## Sales overview line chart
+**Date:** 2026-12-28
+
+Replaces the "Sales and gross profit" bar chart (`PerformanceChart.vue`, removed). `components/dashboard/SalesOverviewChart.vue`
+draws revenue (completed sales, `reportService.sales`) as a line with a light fill, counted back from Cambodia's today,
+not from the Dashboard period filter:
+- **Today**: by hour (`groupBy=hour`), 00:00 up to the current hour; later hours aren't plotted.
+- **Last 7 days** (default) / **Last 30 days**: by day, empty days at $0.
+- No total or comparison above the line (removed 2026-12-28): one request per span. Hover, tap or keyboard focus shows a
+  tooltip (date or hour, revenue, sales); Escape closes it. Smooth monotone curve (`smoothPath()`), hollow dots, dashed grid.
+- Axis: `revenueGeometry(values)` in `utils/dashboard.ts` rounds the top up to 1, 2 or 5 × 10ⁿ in 4 steps (decimal until the SVG coordinates).
+- The Dashboard API still returns its seven `performance` rows; the page no longer uses them.
+
+Tests: `components/dashboard/__tests__/SalesOverviewChart.spec.ts`, `utils/__tests__/dashboard.spec.ts`.
+
+**2026-12-28:** the "Customer debts" panel (outstanding total, debtor count, top 3 debtors) was removed; Sales overview
+now takes the full width of that row. The Dashboard API still returns `debtUsd` and `debtors`; debts stay on Reports → Debts
+and on each member's page.
+
+**2026-12-28 (later):** Sales overview has no date buttons of its own any more: it follows the Dashboard's period filter
+(`<SalesOverviewChart :from :to>`). One day (Today, Yesterday, a one-day custom range) is drawn by hour, up to the current
+hour for today; longer periods by day: weekday labels up to 7 days, "29 Dec" labels (about 7) beyond that. The y axis has
+8 round steps without cents; the tooltip is dark navy with the full date ("16 December 2026").
+
+**Period filter (2026-12-28):** `DASHBOARD_PERIODS` in `utils/dashboard.ts`: Today, Yesterday, Last week (the whole Monday → Sunday week before this one),
+Last month (whole previous calendar month), Custom date range.
+A saved choice the list no longer has (e.g. the old Last 7 / Last 30 days, This week or This month, removed 2026-12-28) falls back to Today. Sales history uses the same list.
+
+## Sales by payment method (donut)
+**Date:** 2026-12-28
+
+`components/dashboard/PaymentMethodDonut.vue`, on its own row under Sales overview (Sales overview takes the whole row). Slices: Cash (`cashUsd`,
+net of change), KHQR (`khqrUsd`) and Credit (`newCreditUsd`, left on a member's debt); together they make total sales,
+shown in the middle. Legend: amount and share (decimal, 1 place). A method with $0 has no slice; no sales shows a grey ring
+and "No sales for this period." Follows the Dashboard period filter. Pure SVG (stroke-dasharray), no chart library.
+Tests: `components/dashboard/__tests__/PaymentMethodDonut.spec.ts`.
+
+**2026-12-28:** Recent sales and Stock alerts were removed with their logic: the per-receipt `saleService.get` payment
+breakdown (`paymentBreakdown()` deleted from `utils/dashboard.ts`), the stock-by-location popup and
+`StockAlertsModal.vue` (deleted). The Dashboard now shows the four cards, then Sales overview + Sales by payment method.
+The Total sales / Transactions cards still open the paged sales list. The API still returns `customers`, `lowStock`,
+`outOfStockCount` and `lowOnlyCount`; the page no longer shows them. Stock levels and alerts live on the Stock page.
+
+## Top-selling products (horizontal bars)
+**Date:** 2026-12-28
+
+`components/dashboard/TopProductsChart.vue`, in the row under Sales overview next to Sales by payment method (2 equal
+columns from `lg`, stacked below). Data: the dashboard API's `topProducts` (top 5 by sales amount in the period, highest
+first). Each row: rank, name (Khmer in Khmer, else English or Khmer), amount and "N sold"; the bar's length is its share
+of the top seller (at least 2 % so a small seller still shows), the top one in solid brand blue. Empty period: "No
+products sold for this period." Tests: `components/dashboard/__tests__/TopProductsChart.spec.ts`.
+
+**2026-12-28:** the four summary cards are plain figures, not buttons. Removed with them: the paged sales/transactions
+popup (`loadAll`, `BaseTable` + `BasePagination`), its receipt drawer (`SaleDetailsModal` stays, used by Sales history),
+and the jumps to Reports → Profit (Gross profit) and Stock → History (Total expenditure). The Reports page now has no
+link in the app; it opens at `/reports`.
+
+
+## 2026-12-28: custom dates use a wheel picker
+- With **Custom date range**, From and To are no longer the browser's date boxes. Each shows the date as "28 Dec 2026";
+  a click opens a window in the middle of the screen with three iPhone-style wheels (day, month, year).
+- Scroll a wheel, click a row or use the arrow keys; the row in the light blue band is the choice. **Done** saves it, **Cancel** or ✕ keeps the old date.
+- The day wheel follows the month (28–31 days). Dates after today become today.
+- The day and month wheels have no end: after 31 comes 1, after Dec comes Jan, like the iPhone. The year wheel stops at its first and last year.
+- Component: `components/base/WheelDatePicker.vue` (+ `WheelColumn.vue`).

@@ -44,7 +44,7 @@ Columns: receipt #, date, customer ("General" for a walk-in), total, paid, credi
 the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dashboard).
 - Data: `saleService.list(query)` → `GET /sales` (`SalesQuery`: `page`, `limit`, `from`, `to`, `search`; `date` = one day still works).
   `from` / `to` are Cambodia calendar days, both included.
-- Period filter (2026-12-28): the Dashboard's calendar `BaseSelect` (All dates, Today, Yesterday, This week, This month, Custom dates),
+- Period filter (2026-12-28): the Dashboard's calendar `BaseSelect` (All dates + `DASHBOARD_PERIODS`: Today, Yesterday, Last week, Last month, Custom date range),
   ranges from `dashboardRange()` in `utils/dashboard.ts`. Custom dates shows From / To inputs; a start after the end shows
   `reports.invalidRange` and loads nothing. Default: All dates.
 - The search box matches a receipt number **exactly** (the backend does an equality check), not a partial one.
@@ -52,3 +52,12 @@ the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dash
 - Read only: voiding stays admin-only on the API and isn't on this page.
 
 Tests: `views/__tests__/SalesHistoryView.spec.ts`.
+
+
+## 2026-12-28: Sales history custom dates use a wheel picker
+- With **Custom date range**, From and To are no longer the browser's date boxes. Each shows the date as "28 Dec 2026";
+  a click opens a window in the middle of the screen with three iPhone-style wheels (day, month, year).
+- Scroll a wheel, click a row or use the arrow keys; the row in the light blue band is the choice. **Done** saves it, **Cancel** or ✕ keeps the old date.
+- The day wheel follows the month (28–31 days). Dates after today become today.
+- The day and month wheels have no end: after 31 comes 1, after Dec comes Jan, like the iPhone. The year wheel stops at its first and last year.
+- Component: `components/base/WheelDatePicker.vue` (+ `WheelColumn.vue`).
