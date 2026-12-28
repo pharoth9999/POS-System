@@ -136,6 +136,19 @@ export const ICONS = {
     '0 0 640 640',
     'M216 64C229.3 64 240 74.7 240 88L240 128L400 128L400 88C400 74.7 410.7 64 424 64C437.3 64 448 74.7 448 88L448 128L480 128C515.3 128 544 156.7 544 192L544 480C544 515.3 515.3 544 480 544L160 544C124.7 544 96 515.3 96 480L96 192C96 156.7 124.7 128 160 128L192 128L192 88C192 74.7 202.7 64 216 64zM216 176L160 176C151.2 176 144 183.2 144 192L144 240L496 240L496 192C496 183.2 488.8 176 480 176L216 176zM144 288L144 480C144 488.8 151.2 496 160 496L480 496C488.8 496 496 488.8 496 480L496 288L144 288z',
   ],
+  // Outlined cube (Stock → low-stock banner).
+  cube: [
+    '0 0 24 24',
+    'M12 2 21 7v10l-9 5-9-5V7ZM12 4.3 6 7.6l6 3.3 6-3.3ZM5 9.3V16l6 3.4v-6.7ZM19 9.3l-6 3.4v6.7l6-3.4Z',
+    'evenodd',
+  ],
+  // The `cube` path with a minus badge at its top right (Stock → stock out). The wider viewBox
+  // at size-6 draws the cube the same size as `cube` at size-5.
+  stockOut: [
+    '1.35 -5.65 28.8 28.8',
+    'M12 2 21 7v10l-9 5-9-5V7ZM12 4.3 6 7.6l6 3.3 6-3.3ZM5 9.3V16l6 3.4v-6.7ZM19 9.3l-6 3.4v6.7l6-3.4ZM23-4.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11ZM20 0v2h6V0Z',
+    'evenodd',
+  ],
   // Printer (Dashboard → Print report).
   print: [
     '0 0 24 24',

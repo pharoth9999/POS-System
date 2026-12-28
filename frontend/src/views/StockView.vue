@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import BaseActionMenu from '@/components/base/BaseActionMenu.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
@@ -30,13 +30,9 @@ import { formatMoney } from '@/utils/formatMoney'
 import { moneyAtLeast } from '@/utils/money'
 import { fetchAllPages } from '@/utils/pagination'
 import { formatQuantityGrouped, isQuantity } from '@/utils/quantity'
-import uncleCheaImage from '@/assets/images/uncle_chea.png'
-import homeMarketImage from '@/assets/images/home_market.png'
-import shopImage from '@/assets/images/shop.png'
 
 type StockRow = ProductStock & { stockUpdatedAt: string; actions: string }
 type Dialog = 'stockIn' | 'stockOut' | null
-type StockLocationCard = Location & { image: string }
 
 const { t } = useI18n()
 const router = useRouter()
@@ -79,21 +75,17 @@ const updateProductCost = ref(true)
 const stockInReason = ref('')
 const lines = ref<StockInLineRequest[]>([])
 const outProductId = ref('')
-const outQuantity = ref('1')
-const outReason = ref<StockOutReason>('OTHER')
+const outQuantity = ref('')
+const outReason = ref<StockOutReason | ''>('')
 const outNote = ref('')
 let loadVersion = 0
 
 const locale = computed(() => settings.locale)
 /** Card order. The POS starts from its own shop: Shop C, then the warehouses that supply it. */
 const CARD_ORDER = computed(() => (readonly.value ? ['SHOP_C', 'WH_B', 'WH_A'] : ['WH_A', 'WH_B', 'SHOP_C']))
-const locations = computed<StockLocationCard[]>(() => backendLocations.value
+const locations = computed<Location[]>(() => backendLocations.value
   .filter((location) => location.isActive && CARD_ORDER.value.includes(location.code))
-  .sort((a, b) => CARD_ORDER.value.indexOf(a.code) - CARD_ORDER.value.indexOf(b.code))
-  .map((location) => ({
-    ...location,
-    image: location.code === 'WH_A' ? uncleCheaImage : location.code === 'WH_B' ? homeMarketImage : shopImage,
-  })))
+  .sort((a, b) => CARD_ORDER.value.indexOf(a.code) - CARD_ORDER.value.indexOf(b.code)))
 const currentLocation = computed(() => locations.value.find((location) => location.id === locationId.value))
 const canEditStock = computed(() => !readonly.value && currentLocation.value?.code === 'WH_A')
 /** Only Warehouse A buys from suppliers, so elsewhere the column would only show "—". Never in the POS. */
@@ -111,7 +103,7 @@ const filtered = computed(() => items.value.filter((item) => {
   const name = locale.value === 'km' ? item.nameKm : item.nameEn || item.nameKm
   const categoryName = locale.value === 'km' ? item.category.nameKm : item.category.nameEn || item.category.nameKm
   const term = search.value.trim().toLocaleLowerCase()
-  return (!term || `${name} ${item.nameKm} ${item.nameEn ?? ''} ${item.code}`.toLocaleLowerCase().includes(term)) && (!category.value || category.value === categoryName) && (!stockStatus.value || item.stockStatus === stockStatus.value) && (!supplierFilter.value || item.lastSupplier?.id === supplierFilter.value)
+  return (!term || `${name} ${item.nameKm} ${item.nameEn ?? ''} ${item.code}`.toLocaleLowerCase().includes(term)) && (!category.value || category.value === categoryName) && (!stockStatus.value || item.stockStatus === stockStatus.value) && (!lowOnly.value || item.stockStatus !== StockStatus.IN_STOCK) && (!supplierFilter.value || item.lastSupplier?.id === supplierFilter.value)
 }))
 const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / limit.value)))
 const pageRows = computed(() => filtered.value.slice((page.value - 1) * limit.value, page.value * limit.value))
@@ -144,13 +136,27 @@ async function loadSummaries() {
 function formatUnits(units: string) {
   return formatQuantityGrouped(units, settings.intlLocale)
 }
-function summaryText(summary: LocationStockSummary) {
-  return t('stock.locationProducts', { count: summary.products })
-}
 function productName(item: ProductStock) { return locale.value === 'km' ? item.nameKm : item.nameEn || item.nameKm }
 function productCategory(item: ProductStock) { return locale.value === 'km' ? item.category.nameKm : item.category.nameEn || item.category.nameKm }
 function locationLoadError(error: unknown) { toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'stock.loadError')) }
 
+/** Products at this location that the backend marks low or out, whatever the table filters show. */
+const lowCount = computed(
+  () => items.value.filter((item) => item.stockStatus !== StockStatus.IN_STOCK).length,
+)
+/** The banner's filter: low and out together, which the status dropdown can't pick. */
+const lowOnly = ref(false)
+function toggleLowOnly() {
+  lowOnly.value = !lowOnly.value
+  if (!lowOnly.value) return
+  // Clear the other filters, so the table lists everything the banner counted.
+  search.value = ''
+  category.value = ''
+  stockStatus.value = ''
+  supplierFilter.value = ''
+}
+watch(stockStatus, (value) => { if (value) lowOnly.value = false })
+watch(lowCount, (count) => { if (!count) lowOnly.value = false })
 async function load() {
   if (!locationId.value) return
   const version = ++loadVersion
@@ -183,10 +189,10 @@ onMounted(async () => {
     locationLoadError(error)
   }
 })
-watch(locationId, () => void load())
+watch(locationId, () => { lowOnly.value = false; void load() })
 // A hidden supplier filter must not keep filtering the table.
 watch(showSupplier, (shown) => { if (!shown) supplierFilter.value = '' })
-watch([search, category, stockStatus, supplierFilter, limit], () => { page.value = 1 })
+watch([search, category, stockStatus, supplierFilter, lowOnly, limit], () => { page.value = 1 })
 watch(totalPages, (count) => { if (page.value > count) page.value = count })
 
 async function beginStockIn() {
@@ -284,13 +290,15 @@ async function saveStockIn() {
 function beginStockOut(item?: ProductStock) {
   if (!canEditStock.value) return
   outProductId.value = item?.id ?? items.value[0]?.id ?? ''
-  outQuantity.value = '1'
-  outReason.value = 'OTHER'
+  outQuantity.value = ''
+  outReason.value = ''
   outNote.value = ''
   dialog.value = 'stockOut'
 }
+/** "Other" says nothing by itself, so it needs a note (the backend requires it too). */
+const missingNote = computed(() => outReason.value === 'OTHER' && !outNote.value.trim())
 async function saveStockOut() {
-  if (!canEditStock.value || !locationId.value || !outProductId.value || !isQuantity(outQuantity.value)) return
+  if (!canEditStock.value || !locationId.value || !outProductId.value || !isQuantity(outQuantity.value) || !outReason.value || missingNote.value) return
   saving.value = true
   try {
     await stockService.stockOut({
@@ -311,28 +319,51 @@ async function saveStockOut() {
 
 <template>
   <div class="relative flex h-full min-h-0 min-w-0 flex-col rounded-xl bg-white">
-    <!-- Like Products: the count on the left, the actions on the right, a line under them. -->
-    <!-- The POS view (read only) has no actions here, so it skips the row and its count. -->
-    <header v-if="!readonly" class="flex shrink-0 flex-wrap items-center justify-between gap-2 p-4">
-      <p class="text-sm text-slate-500" data-testid="stock-count">{{ currentLocation ? `${currentLocation.name} • ` : '' }}{{ t('products.count', filtered.length) }}</p>
-      <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="!readonly" variant="outline" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
+    <!-- One row: a button per location with its units on hand, then the actions on the right. -->
+    <header class="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-4">
+      <button
+        v-for="location in locations"
+        :key="location.id"
+        type="button"
+        :aria-pressed="locationId === location.id"
+        class="flex min-h-11 items-center gap-3 rounded-lg border px-4 text-sm font-semibold transition-colors"
+        :class="
+          locationId === location.id
+            ? 'border-brand-600 bg-brand-600 text-white'
+            : 'border-slate-200 bg-white text-slate-900 hover:border-brand-600 hover:bg-brand-50'
+        "
+        @click="locationId = location.id"
+      >
+        <span data-testid="location-name">{{ location.name }}</span>
+        <span
+          v-if="summaries.get(location.id)"
+          class="text-base font-bold tabular-nums"
+          data-testid="location-units"
+        >
+          {{ formatUnits(summaries.get(location.id)!.quantity) }}
+          <span class="sr-only">{{ t('stock.locationUnits') }}</span>
+        </span>
+      </button>
+      <div v-if="!readonly" class="ml-auto flex flex-wrap gap-2">
+        <BaseButton variant="outline" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
         <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-4" />{{ t('stock.stockIn') }}</BaseButton>
       </div>
     </header>
 
-    <div class="flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0" :class="readonly && 'pt-4'">
-      <button v-for="location in locations" :key="location.id" type="button" :aria-pressed="locationId === location.id" class="relative min-h-28 min-w-[min(78vw,18rem)] shrink-0 snap-start overflow-hidden rounded-xl border p-4 text-left shadow-xs transition hover:shadow-md lg:min-w-0" :class="locationId === location.id ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600' : 'border-slate-200 bg-white'" @click="locationId = location.id">
-        <div class="absolute inset-y-0 right-0 w-2/5 overflow-hidden"><img :src="location.image" alt="" class="size-full object-contain" /></div>
-        <div class="relative max-w-[60%]">
-          <h2 class="text-xl font-semibold leading-normal">{{ location.name }}</h2>
-          <template v-if="summaries.get(location.id)">
-          <p class="mt-1 text-3xl font-bold leading-tight text-brand-600 tabular-nums sm:text-4xl" data-testid="location-units">{{ formatUnits(summaries.get(location.id)!.quantity) }} <span class="sr-only">{{ t('stock.locationUnits') }}</span></p>
-            <p class="mt-1 text-sm text-slate-500" data-testid="location-summary">{{ summaryText(summaries.get(location.id)!) }}</p>
-          </template>
-        </div>
-      </button>
-    </div>
+    <!-- Click to list only those products; click again for all of them. -->
+    <button
+      v-if="!loading && lowCount > 0"
+      type="button"
+      :aria-pressed="lowOnly"
+      class="mx-4 mt-4 flex min-h-11 shrink-0 items-center gap-3 rounded-lg border bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+      :class="lowOnly ? 'border-amber-500 ring-1 ring-amber-500' : 'border-amber-200'"
+      data-testid="low-stock-banner"
+      @click="toggleLowOnly"
+    >
+      <BaseIcon name="cube" class="size-5" />
+      <span class="flex-1">{{ t('stock.lowStockBanner', { count: lowCount }, lowCount) }}</span>
+      <span class="underline">{{ t(lowOnly ? 'stock.showAll' : 'stock.showLow') }}</span>
+    </button>
 
     <section class="flex min-h-0 min-w-0 flex-1 flex-col">
       <!-- Search on the left, filters on the right. -->
@@ -366,7 +397,6 @@ async function saveStockOut() {
         <template #cell-lastSupplier="{ row }">
           <template v-if="row.lastSupplier">
             <p class="text-slate-900">{{ row.lastSupplier.name }}</p>
-            <p class="text-xs text-slate-500">{{ row.lastSupplier.code }}</p>
           </template>
           <span v-else class="text-slate-400" :title="t('stock.noSupplier')">—</span>
         </template>
@@ -379,7 +409,15 @@ async function saveStockOut() {
         <template #cell-stockUpdatedAt="{ row }"><span class="text-slate-500">{{ formatDate(row.stockUpdatedAt, 'date', settings.intlLocale) }}</span></template>
         <template #cell-stockStatus="{ row }"><StockStatusBadge :status="row.stockStatus" /></template>
         <template #cell-actions="{ row }">
-          <BaseActionMenu :label="t('catalog.actionsFor', { name: productName(row) })" :items="[{ key: 'stockOut', label: t('stock.stockOut') }]" :disabled="saving" @select="beginStockOut(row)" />
+          <BaseIconButton
+            icon="stockOut"
+            icon-class="size-6"
+            :label="t('stock.stockOut')"
+            :name="productName(row)"
+            :disabled="saving"
+            data-testid="stock-out"
+            @click="beginStockOut(row)"
+          />
         </template>
       </BaseTable>
       </div>
@@ -389,7 +427,7 @@ async function saveStockOut() {
 
     <BaseImageViewer v-model:open="viewerOpen" :src="viewing?.imageUrl ?? viewing?.thumbnailUrl ?? null" :alt="viewing ? productName(viewing) : undefined" />
 
-    <BaseModal v-model:open="dialogOpen" :title="t(dialog === 'stockIn' ? 'stock.stockInTitle' : 'stock.stockOutTitle')" size="lg" :placement="dialog === 'stockIn' ? 'right' : 'center'">
+    <BaseModal v-model:open="dialogOpen" :title="t(dialog === 'stockIn' ? 'stock.stockInTitle' : 'stock.stockOutTitle')" size="md" :placement="dialog === 'stockIn' ? 'right' : 'center'">
       <!-- Stock in is a drawer from the right, like Add user, with Cancel / Save stuck to the bottom. -->
       <form v-if="dialog === 'stockIn'" class="flex min-h-full flex-col" @submit.prevent="saveStockIn">
         <div class="space-y-4 pb-6">
@@ -399,8 +437,8 @@ async function saveStockOut() {
         <div class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold">{{ t('stock.productLines') }}</h3><BaseButton type="button" size="sm" variant="secondary" @click="addLine"><BaseIcon name="add" class="size-4" />{{ t('stock.addLine') }}</BaseButton></div>
           <div v-for="(line, index) in lines" :key="index" class="grid items-end gap-3 rounded-lg border border-slate-200 p-3" :class="stockType === 'PURCHASE' ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'">
             <BaseSelect v-model="line.productId" :label="t('stock.product')" required :add-label="t('stock.createProduct')" @add="createProductFor(line)" @update:model-value="updateCost(line)"><option disabled value="">{{ t('stock.selectProduct') }}</option><option v-for="product in stockInProducts" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }}</option></BaseSelect>
+            <BaseInput v-model="line.unitCost" type="text" inputmode="decimal" grouped v-if="stockType === 'PURCHASE'" :label="t('stock.unitCost')" :placeholder="t('stock.unitCostPlaceholder')" required />
             <BaseInput v-model="line.quantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
-            <BaseInput v-if="stockType === 'PURCHASE'" v-model="line.unitCost" type="text" inputmode="decimal" grouped :label="t('stock.unitCost')" required />
             <p v-if="costWarning(line)" class="text-sm text-amber-700 sm:col-span-full" data-testid="cost-warning">{{ costWarning(line) }}</p>
             <div v-if="lines.length > 1" class="flex justify-end sm:col-span-full"><BaseButton type="button" variant="ghost-danger" @click="lines.splice(index, 1)">{{ t('stock.removeLine') }}</BaseButton></div>
           </div>
@@ -420,11 +458,11 @@ async function saveStockOut() {
       </form>
       <form v-else class="space-y-4" @submit.prevent="saveStockOut">
         <BaseSelect v-model="outProductId" :label="t('stock.product')" required><option v-for="product in items" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }} · {{ formatUnits(product.quantity) }}</option></BaseSelect>
-        <BaseInput v-model="outQuantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
-        <BaseSelect v-model="outReason" :label="t('stock.reason')"><option value="DAMAGED">{{ t('stock.reasonDamaged') }}</option><option value="LOST">{{ t('stock.reasonLost') }}</option><option value="OTHER">{{ t('stock.reasonOther') }}</option></BaseSelect>
-        <BaseInput v-model="outNote" :label="t('stock.note')" :placeholder="t('stock.notePlaceholder')" />
+        <BaseInput v-model="outQuantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" :placeholder="t('stock.quantityPlaceholder')" required />
+        <BaseSelect v-model="outReason" :label="t('stock.reason')" required><option value="" disabled>{{ t('stock.selectReason') }}</option><option value="DAMAGED">{{ t('stock.reasonDamaged') }}</option><option value="LOST">{{ t('stock.reasonLost') }}</option><option value="OTHER">{{ t('stock.reasonOther') }}</option></BaseSelect>
+        <BaseInput v-model="outNote" :label="t('stock.note')" :required="outReason === 'OTHER'" :optional="outReason !== 'OTHER'" :placeholder="t('stock.notePlaceholder')" />
       </form>
-      <template v-if="dialog === 'stockOut'" #footer="{ close }"><BaseButton type="button" variant="secondary" @click="close">{{ t('common.cancel') }}</BaseButton><BaseButton type="button" :disabled="!outProductId || !isQuantity(outQuantity)" :loading="saving" @click="saveStockOut">{{ t('stock.confirmStockOut') }}</BaseButton></template>
+      <template v-if="dialog === 'stockOut'" #footer="{ close }"><BaseButton type="button" variant="secondary" @click="close">{{ t('common.cancel') }}</BaseButton><BaseButton type="button" :disabled="!outReason || missingNote || !outProductId || !isQuantity(outQuantity)" :loading="saving" @click="saveStockOut">{{ t('stock.confirmStockOut') }}</BaseButton></template>
     </BaseModal>
 
     <ProductEditorModal

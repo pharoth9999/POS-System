@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -576,7 +577,7 @@ onMounted(() => void load())
           />
           <BaseInput
             v-model="editForm.phone"
-            :label="t('members.phone')"
+            :label="t('members.phone')" optional
             :placeholder="t('members.phonePlaceholder')"
             :hint="t('members.phoneOptionalHint')"
             :maxlength="30"
@@ -619,7 +620,7 @@ onMounted(() => void load())
         </label>
         <div class="relative">
           <label for="member-debt-payment-amount" class="block text-sm font-medium text-slate-700">
-            {{ t('debts.amountToPay') }}
+            {{ t('debts.amountToPay') }} <RequiredMark />
           </label>
           <input
             id="member-debt-payment-amount"
@@ -643,7 +644,7 @@ onMounted(() => void load())
             <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
           </BaseButton>
         </div>
-        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" :maxlength="500" />
+        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" optional :maxlength="500" />
         <p v-if="paymentError" role="alert" class="text-sm text-red-600">
           {{ t(paymentError, { status: paymentErrorStatus ?? '' }) }}
         </p>

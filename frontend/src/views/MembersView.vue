@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -689,7 +690,7 @@ async function confirmDelete() {
       <form class="space-y-4" @submit.prevent="submitDebtPayment">
         <div class="space-y-1">
           <label for="debt-member-search" class="block text-sm font-medium text-slate-700">
-            {{ t('debts.selectMember') }}
+            {{ t('debts.selectMember') }} <RequiredMark />
           </label>
           <div class="relative">
             <BaseIcon
@@ -788,7 +789,7 @@ async function confirmDelete() {
         </label>
         <div class="relative">
           <label for="members-debt-payment-amount" class="block text-sm font-medium text-slate-700">
-            {{ t('debts.amountToPay') }}
+            {{ t('debts.amountToPay') }} <RequiredMark />
           </label>
           <input
             id="members-debt-payment-amount"
@@ -812,7 +813,7 @@ async function confirmDelete() {
             <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
           </BaseButton>
         </div>
-        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" :maxlength="500" />
+        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" optional :maxlength="500" />
         <p v-if="paymentError" role="alert" class="text-sm text-red-600">
           {{ t(paymentError, { status: paymentErrorStatus ?? '' }) }}
         </p>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import OptionalMark from '@/components/base/OptionalMark.vue'
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import { computed, useId } from 'vue'
 import { groupDigits, ungroupDigits } from '@/utils/numberInput'
 
@@ -14,6 +16,8 @@ const props = withDefaults(
     error?: string | null
     hint?: string
     required?: boolean
+    /** Shows "(optional)" after the label. */
+    optional?: boolean
     disabled?: boolean
     /**
      * Show thousands commas while typing ("1,213,432"). The model stays without commas ("1213432"),
@@ -27,6 +31,7 @@ const props = withDefaults(
     error: null,
     hint: '',
     required: false,
+    optional: false,
     disabled: false,
     grouped: false,
   },
@@ -56,7 +61,8 @@ function onGroupedInput(event: Event) {
 <template>
   <div class="flex flex-col gap-1.5">
     <label v-if="label" :for="id" class="text-sm font-medium text-slate-700">
-      {{ label }}
+      {{ label }} <RequiredMark v-if="required" />
+      <OptionalMark v-else-if="optional" />
     </label>
     <input
       v-if="grouped"

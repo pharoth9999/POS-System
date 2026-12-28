@@ -62,7 +62,6 @@
     "location1": "Warehouse A",
     "location2": "Warehouse B",
     "location3": "Shop C",
-    "locationProducts": "Products: {count}",
     "locationUnits": "units in stock",
     "search": "Search stock",
     "searchPlaceholder": "Search product name or SKU...",
@@ -113,7 +112,7 @@
     "reasonDamaged": "Damaged",
     "reasonLost": "Lost",
     "reasonOther": "Other",
-    "note": "Note (optional)",
+    "note": "Note",
     "notePlaceholder": "Add details",
     "loadError": "Could not load stock data.",
     "invalid": "Check the stock-in details and try again.",
@@ -124,7 +123,13 @@
     "units": {
       "piece": "pcs",
       "bottle": "btl"
-    }
+    },
+    "lowStockBanner": "{count} product is at or below minimum stock | {count} products are at or below minimum stock",
+    "showLow": "Show them",
+    "showAll": "Show all",
+    "quantityPlaceholder": "Enter quantity of stock out",
+    "selectReason": "Select a reason…",
+    "unitCostPlaceholder": "Enter unit cost"
   },
   "stockHistory": {
     "title": "Stock-in history",
@@ -334,7 +339,7 @@
     "sellPrice": "Sell price",
     "costUsd": "Cost (USD)",
     "sellPriceUsd": "Sell price (USD)",
-    "note": "Note (optional)",
+    "note": "Note",
     "notePlaceholder": "Add product details…",
     "search": "Search by SKU or name",
     "categoryFilter": "Filter by category",
@@ -471,7 +476,8 @@
     "perPage": "Per page",
     "pagination": "Pagination",
     "goToPage": "Page {page}",
-    "deleteDaysLeft": "{count} day left before delete | {count} days left before delete"
+    "deleteDaysLeft": "{count} day left before delete | {count} days left before delete",
+    "optional": "(optional)"
   },
   "validation": {
     "required": "This field is required.",
@@ -664,7 +670,7 @@
     "namePlaceholder": "e.g. Sok Dara",
     "phone": "Phone",
     "phonePlaceholder": "e.g. 012 345 678",
-    "phoneOptionalHint": "Optional. Must be unique if provided.",
+    "phoneOptionalHint": "Must be unique if provided.",
     "level": "Level",
     "levels": {
       "Silver": "Silver",
@@ -911,7 +917,7 @@
     "currency": "Payment currency",
     "amount": "Amount received",
     "amountToPay": "Amount to pay",
-    "note": "Note (optional)",
+    "note": "Note",
     "confirmPayment": "Record payment",
     "paymentConflict": "The balance changed or the payment exceeds the amount owed. Refresh and try again.",
     "paymentInvalid": "Enter a valid payment amount.",

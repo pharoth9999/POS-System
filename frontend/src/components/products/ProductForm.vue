@@ -163,7 +163,7 @@ function submit() {
           v-model="form.nameEn"
           name="nameEn"
           :placeholder="t('products.placeholder.nameEn')"
-          :label="t('catalog.nameEn')"
+          :label="t('catalog.nameEn')" optional
           :hint="product?.nameEn ? t('catalog.keepEnglishName') : undefined"
           :error="fieldError('nameEn')"
           :disabled="saving"
@@ -227,7 +227,7 @@ function submit() {
       <BaseInput
         v-model="form.note"
         name="note"
-        :label="t('products.note')"
+        :label="t('products.note')" optional
         :placeholder="t('products.notePlaceholder')"
         :disabled="saving"
         maxlength="500"

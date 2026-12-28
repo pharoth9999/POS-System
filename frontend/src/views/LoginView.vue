@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -111,7 +112,7 @@ async function submit() {
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
                 <label for="login-password" class="text-sm font-medium text-slate-700">
-                  {{ t('auth.password') }}
+                  {{ t('auth.password') }} <RequiredMark />
                 </label>
               </div>
               <div class="relative">
