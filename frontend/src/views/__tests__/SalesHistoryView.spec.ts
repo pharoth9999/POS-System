@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/locales'
 import { saleService } from '@/services/saleService'
 import type { SaleSummary } from '@/types'
+import WheelDatePicker from '@/components/base/WheelDatePicker.vue'
 import SalesHistoryView from '@/views/SalesHistoryView.vue'
 
 const base: SaleSummary = {
@@ -97,8 +98,9 @@ describe('SalesHistoryView', () => {
     })
 
     await choose('custom')
-    await wrapper.get('[data-testid="sales-from"]').setValue('2026-12-01')
-    await wrapper.get('[data-testid="sales-to"]').setValue('2026-12-20')
+    const [from, to] = wrapper.findAllComponents(WheelDatePicker)
+    from!.vm.$emit('update:modelValue', '2026-12-01')
+    to!.vm.$emit('update:modelValue', '2026-12-20')
     await flushPromises()
     expect(saleService.list).toHaveBeenLastCalledWith({
       page: 1,
@@ -108,7 +110,7 @@ describe('SalesHistoryView', () => {
     })
 
     vi.mocked(saleService.list).mockClear()
-    await wrapper.get('[data-testid="sales-from"]').setValue('2026-12-25')
+    wrapper.findAllComponents(WheelDatePicker)[0]!.vm.$emit('update:modelValue', '2026-12-25')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(
       'The start date must be on or before the end date.',

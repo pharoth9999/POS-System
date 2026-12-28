@@ -25,10 +25,15 @@ export class ReportRangeDto {
 }
 
 export class SalesReportQueryDto extends ReportRangeDto {
-  @ApiPropertyOptional({ enum: ['day', 'month'], default: 'day' })
+  @ApiPropertyOptional({
+    enum: ['hour', 'day', 'month'],
+    default: 'day',
+    description:
+      'hour periods look like 2026-12-28T14:00 (Phnom Penh time); day and month like 2026-12-28',
+  })
   @Optional()
-  @IsIn(['day', 'month'])
-  groupBy: 'day' | 'month' = 'day';
+  @IsIn(['hour', 'day', 'month'])
+  groupBy: 'hour' | 'day' | 'month' = 'day';
 }
 
 export class StockReportQueryDto {

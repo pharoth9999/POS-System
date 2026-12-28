@@ -305,6 +305,13 @@ describe('Reports (e2e)', () => {
       .query({ ...filter, groupBy: 'month' })
       .expect(200);
     expect(monthly.body.rows[0].period).toBe('2001-03-01');
+    const hourly = await admin
+      .get('/api/reports/sales')
+      .query({ ...filter, groupBy: 'hour' })
+      .expect(200);
+    expect(hourly.body.rows.map((r: { period: string }) => r.period)).toEqual([
+      `${reportDate}T00:00`,
+    ]);
 
     await admin.post(`/api/sales/${sale.body.id}/void`).expect(200);
     expect(

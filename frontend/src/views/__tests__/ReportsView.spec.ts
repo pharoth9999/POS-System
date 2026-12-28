@@ -167,34 +167,30 @@ describe('ReportsView', () => {
     })
     await flushPromises()
     expect(dashboard.findAll('.dashboard-metric')).toHaveLength(4)
+    // The period under the title reads like "28 Dec 2026".
+    expect(dashboard.get('header p').text()).toMatch(
+      /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}$/,
+    )
     const financial = dashboard.get('.dashboard-financial').text()
     expect(financial).toContain('Total expenditure')
     expect(financial).toContain('$64.25')
     expect(financial).not.toContain('Money collected')
     expect(dashboard.find('.dashboard-payment-details').exists()).toBe(false)
     expect(dashboard.find('.dashboard-top-products').exists()).toBe(false)
-    expect(dashboard.findAll('.dashboard-metric button[aria-haspopup="dialog"]')).toHaveLength(2)
-    expect(dashboard.findAll('.dashboard-metric button')).toHaveLength(4)
-    const selectedRange = vi.mocked(reportService.dashboard).mock.lastCall?.[0]
-    await dashboard.findAll('.dashboard-metric button[aria-haspopup="dialog"]')[0]!.trigger('click')
+    // The cards only show figures: nothing to click, no popup list.
+    expect(dashboard.findAll('.dashboard-metric button')).toHaveLength(0)
+    expect(dashboard.findAll('[role="dialog"]')).toHaveLength(0)
+    const calls = vi.mocked(reportService.dashboard).mock.calls.length
+    await dashboard.findAll('.dashboard-metric')[0]!.trigger('click')
     await flushPromises()
-    expect(reportService.dashboard).toHaveBeenLastCalledWith({
-      ...selectedRange,
-      page: 1,
-      limit: 20,
-    })
-    expect(dashboard.text()).toContain('Total sales')
-    expect(dashboard.text()).toContain('$120.00')
-    expect(dashboard.text()).toContain('Cash received')
-    expect(dashboard.text()).toContain('KHQR received')
-    expect(dashboard.text()).toContain('Sok Dara')
-    expect(dashboard.text()).toContain('RC-000001')
-    expect(dashboard.text()).toContain('Product')
-    expect(dashboard.text()).toContain('Out')
+    expect(reportService.dashboard).toHaveBeenCalledTimes(calls)
+    expect(dashboard.get('.dashboard-financial').text()).toContain('$120.00')
+    // No Stock alerts panel any more.
+    expect(dashboard.text()).not.toContain('Out of stock')
     dashboard.unmount()
   })
 
-  it('shows genuine zero balances with compact empty states and no sales table', async () => {
+  it('shows genuine zero balances with compact empty states', async () => {
     vi.mocked(reportService.dashboard).mockResolvedValue({
       date: '2026-12-14',
       from: '2026-12-14',
@@ -223,21 +219,30 @@ describe('ReportsView', () => {
       global: { plugins: [i18n], stubs: { teleport: true } },
     })
     await flushPromises()
-    expect(dashboard.find('.dashboard-sales table').exists()).toBe(false)
-    expect(dashboard.get('.dashboard-empty').text()).toBe('No sales for this period.')
-    expect(dashboard.text()).toContain('No outstanding debt.')
-    expect(dashboard.text()).toContain('No stock alerts.')
-    expect(dashboard.get('.dashboard-debt-total strong').classes()).not.toContain('text-amber-700')
+    // Recent sales, Stock alerts and Customer debts were removed from the Dashboard.
+    expect(dashboard.text()).not.toContain('Recent sales')
+    expect(dashboard.text()).not.toContain('Stock alerts')
+    expect(dashboard.find('.dashboard-debt-total').exists()).toBe(false)
+    expect(dashboard.get('.dashboard-payment-methods').text()).toContain(
+      'No sales for this period.',
+    )
     expect(dashboard.find('[role="alert"]').exists()).toBe(false)
     expect(dashboard.find('[role="status"]').exists()).toBe(false)
 
-    // The period filter is a BaseSelect; Custom dates adds the from / to fields.
+    // The period filter is a BaseSelect; Custom date range adds the from / to fields.
     const filter = dashboard.get('[data-testid="period-filter"]')
     expect(filter.text()).toBe('Today')
-    expect(dashboard.findAll('input[type="date"]')).toHaveLength(0)
+    expect(dashboard.findAll('[data-testid="wheel-date-trigger"]')).toHaveLength(0)
     await filter.trigger('click')
+    expect(dashboard.findAll('[role="option"]').map((option) => option.text())).toEqual([
+      'Today',
+      'Yesterday',
+      'Last week',
+      'Last month',
+      'Custom date range',
+    ])
     await dashboard.get('[role="option"][data-value="custom"]').trigger('click')
-    expect(dashboard.findAll('input[type="date"]')).toHaveLength(2)
+    expect(dashboard.findAll('[data-testid="wheel-date-trigger"]')).toHaveLength(2)
 
     // Print report prints the dashboard as it is on screen.
     await dashboard.get('[data-testid="dashboard-print"]').trigger('click')

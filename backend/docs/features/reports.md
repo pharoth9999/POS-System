@@ -7,7 +7,7 @@ Admin reports aggregate sales, historical gross profit, physical stock, member s
 ## How it works
 `ReportsController` retains the existing ADMIN role metadata and session protection. `ReportsService` reads PostgreSQL numeric values as strings. `SettingsService.getLowStockThreshold` and `stockStatusOf` supply the existing stock rules. No schema change or migration is needed.
 
-- `GET /reports/sales`, `/profit`: inclusive `from`/`to`, `groupBy=day|month`.
+- `GET /reports/sales`, `/profit`: inclusive `from`/`to`, `groupBy=day|month`; `/sales` also takes `groupBy=hour` (periods like `2026-12-28T14:00`, Phnom Penh time; the Dashboard's Sales overview, Today).
 - `/stock`: optional physical `locationId`; `/debts`, `/members`: date-filtered activity plus current balances/levels. CSV routes remain supported.
 - `GET /reports/dashboard?from=2026-12-14&to=2026-12-14&limit=5&page=1`: defaults to today in Cambodia. Legacy `date` remains accepted. Page and limit paginate completed receipts, with the frontend requesting a five-row preview. All date queries use inclusive start and exclusive next-midnight boundaries.
 

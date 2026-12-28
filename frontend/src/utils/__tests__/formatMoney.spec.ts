@@ -17,6 +17,12 @@ describe('formatMoney', () => {
     expect(formatMoney('9999999999.99', { locale: 'en-US' })).toBe('$9,999,999,999.99')
   })
 
+  it('leaves out .00 on whole amounts when asked (chart axis labels)', () => {
+    expect(formatMoney('500.00', { locale: 'en-US', trimZeroCents: true })).toBe('$500')
+    expect(formatMoney('1250.5', { locale: 'en-US', trimZeroCents: true })).toBe('$1,250.50')
+    expect(formatMoney('500.00', { locale: 'en-US' })).toBe('$500.00')
+  })
+
   it('formats KHR in whole riel', () => {
     expect(formatMoney('50000.5', { locale: 'en-US', currency: 'KHR' })).toBe('៛50,001')
   })

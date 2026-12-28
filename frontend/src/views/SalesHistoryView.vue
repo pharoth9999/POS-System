@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import WheelDatePicker from '@/components/base/WheelDatePicker.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -15,7 +16,12 @@ import { toApiError } from '@/services/api'
 import { saleService } from '@/services/saleService'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { SaleSummary, SalesQuery, TableColumn } from '@/types'
-import { cambodiaToday, dashboardRange, type DashboardPeriod } from '@/utils/dashboard'
+import {
+  cambodiaToday,
+  DASHBOARD_PERIODS,
+  dashboardRange,
+  type DashboardPeriod,
+} from '@/utils/dashboard'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
 import { money as decimal } from '@/utils/money'
@@ -34,7 +40,7 @@ const settings = useSettingsStore()
 const pager = usePagination({ limit: 20 })
 const rows = ref<Row[]>([])
 const search = ref('')
-const PERIODS = ['all', 'today', 'yesterday', 'week', 'month', 'custom'] as const
+const PERIODS = ['all', ...DASHBOARD_PERIODS] as const
 type Period = (typeof PERIODS)[number]
 const period = ref<Period>('all')
 const range = ref(dashboardRange('today'))
@@ -151,22 +157,20 @@ watch(
         <div class="hidden flex-1 sm:block"></div>
         <template v-if="period === 'custom'">
           <label class="flex items-center gap-2 text-sm text-slate-600"
-            >{{ t('reports.from')
-            }}<input
+            >{{ t('reports.from') }}
+            <WheelDatePicker
               v-model="range.from"
-              type="date"
+              :label="t('reports.from')"
               :max="cambodiaToday()"
               data-testid="sales-from"
-              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
           /></label>
           <label class="flex items-center gap-2 text-sm text-slate-600"
-            >{{ t('reports.to')
-            }}<input
+            >{{ t('reports.to') }}
+            <WheelDatePicker
               v-model="range.to"
-              type="date"
+              :label="t('reports.to')"
               :max="cambodiaToday()"
               data-testid="sales-to"
-              class="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
           /></label>
         </template>
         <BaseSelect
