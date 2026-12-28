@@ -100,6 +100,7 @@ describe('Low-stock alerts (e2e)', () => {
     await admin.post('/api/stock/out').send({
       locationId: warehouseId,
       reason: 'OTHER',
+      note: 'Low stock alert e2e',
       lines: [{ productId, quantity: '2' }],
     }).expect(201);
 
@@ -117,7 +118,7 @@ describe('Low-stock alerts (e2e)', () => {
     expect(warehouseLevel?.quantity).toBe('9.000');
     expect(await outboxCount()).toBe(1);
 
-    await admin.post('/api/stock/out').send({ locationId: warehouseId, reason: 'OTHER', lines: [{ productId, quantity: '1' }] }).expect(201);
+    await admin.post('/api/stock/out').send({ locationId: warehouseId, reason: 'OTHER', note: 'Low stock alert e2e', lines: [{ productId, quantity: '1' }] }).expect(201);
     expect(await outboxCount()).toBe(1);
 
     await admin.post('/api/stock/in').send({
@@ -125,7 +126,7 @@ describe('Low-stock alerts (e2e)', () => {
     }).expect(201);
     await expectAlertCleared();
 
-    await admin.post('/api/stock/out').send({ locationId: warehouseId, reason: 'OTHER', lines: [{ productId, quantity: '3' }] }).expect(201);
+    await admin.post('/api/stock/out').send({ locationId: warehouseId, reason: 'OTHER', note: 'Low stock alert e2e', lines: [{ productId, quantity: '3' }] }).expect(201);
     expect(await outboxCount()).toBe(2);
 
     await admin.post('/api/stock/in').send({
