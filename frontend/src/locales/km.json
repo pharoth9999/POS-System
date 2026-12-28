@@ -62,7 +62,6 @@
     "location1": "ឃ្លាំង A",
     "location2": "ឃ្លាំង B",
     "location3": "ហាង C",
-    "locationProducts": "ផលិតផល: {count} មុខ",
     "locationUnits": "ឯកតាក្នុងស្តុក",
     "search": "ស្វែងរកស្តុក",
     "searchPlaceholder": "ស្វែងរកឈ្មោះផលិតផល ឬ SKU...",
@@ -113,7 +112,7 @@
     "reasonDamaged": "ខូច",
     "reasonLost": "បាត់",
     "reasonOther": "ផ្សេងៗ",
-    "note": "កំណត់ចំណាំ (ស្រេចចិត្ត)",
+    "note": "កំណត់ចំណាំ",
     "notePlaceholder": "បន្ថែមព័ត៌មានលម្អិត",
     "loadError": "មិនអាចទាញយកទិន្នន័យស្តុកបានទេ។",
     "invalid": "សូមពិនិត្យព័ត៌មានបញ្ចូលស្តុក ហើយព្យាយាមម្ដងទៀត។",
@@ -124,7 +123,13 @@
     "units": {
       "piece": "ដុំ",
       "bottle": "ដប"
-    }
+    },
+    "lowStockBanner": "មានទំនិញ {count} មុខ ស្ថិតនៅត្រឹម ឬក្រោមស្តុកអប្បបរមា | មានទំនិញ {count} មុខ ស្ថិតនៅត្រឹម ឬក្រោមស្តុកអប្បបរមា",
+    "showLow": "មើលទំនិញ",
+    "showAll": "មើលទាំងអស់",
+    "quantityPlaceholder": "បញ្ចូលចំនួនដកចេញពីស្តុក",
+    "selectReason": "ជ្រើសរើសមូលហេតុ…",
+    "unitCostPlaceholder": "បញ្ចូលថ្លៃដើមក្នុងមួយឯកតា"
   },
   "stockHistory": {
     "title": "ប្រវត្តិបញ្ចូលស្តុក",
@@ -334,7 +339,7 @@
     "sellPrice": "តម្លៃលក់",
     "costUsd": "ថ្លៃដើម (ដុល្លារ)",
     "sellPriceUsd": "តម្លៃលក់ (ដុល្លារ)",
-    "note": "កំណត់ចំណាំ (ស្រេចចិត្ត)",
+    "note": "កំណត់ចំណាំ",
     "notePlaceholder": "បន្ថែមព័ត៌មានលម្អិតអំពីទំនិញ…",
     "search": "ស្វែងរកតាមលេខកូដ ឬឈ្មោះទំនិញ",
     "categoryFilter": "ច្រោះតាមប្រភេទទំនិញ",
@@ -471,7 +476,8 @@
     "perPage": "ក្នុងមួយទំព័រ",
     "pagination": "ទំព័រ",
     "goToPage": "ទំព័រ {page}",
-    "deleteDaysLeft": "នៅសល់ {count} ថ្ងៃទៀតទើបអាចលុបបាន | នៅសល់ {count} ថ្ងៃទៀតទើបអាចលុបបាន"
+    "deleteDaysLeft": "នៅសល់ {count} ថ្ងៃទៀតទើបអាចលុបបាន | នៅសល់ {count} ថ្ងៃទៀតទើបអាចលុបបាន",
+    "optional": "(ស្រេចចិត្ត)"
   },
   "validation": {
     "required": "ត្រូវតែបំពេញ។",
@@ -664,7 +670,7 @@
     "namePlaceholder": "ឧ. សុខ ដារ៉ា",
     "phone": "លេខទូរស័ព្ទ",
     "phonePlaceholder": "ឧ. 012 345 678",
-    "phoneOptionalHint": "ជាជម្រើស, ត្រូវតែមិនស្ទួនគ្នាប្រសិនបើបញ្ចូល។",
+    "phoneOptionalHint": "ត្រូវតែមិនស្ទួនគ្នាប្រសិនបើបញ្ចូល។",
     "level": "កម្រិត",
     "levels": {
       "Silver": "ប្រាក់",

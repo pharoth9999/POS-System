@@ -153,6 +153,7 @@ async function submit() {
                 v-model="row.qtyReceived"
                 inputmode="decimal"
                 :label="t('transfers.columns.received')"
+                required
                 :error="showErrors || row.qtyReceived ? quantityError(row) : null"
               />
             </div>
@@ -174,6 +175,7 @@ async function submit() {
               v-model="row.note"
               maxlength="500"
               :label="t('transfers.receive.noteLabel')"
+              :required="!!row.reason && NOTE_REQUIRED_REASONS.includes(row.reason)"
               :placeholder="t('transfers.receive.notePlaceholder')"
               :error="showErrors ? noteError(row) : null"
             />

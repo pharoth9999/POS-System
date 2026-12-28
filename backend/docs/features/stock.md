@@ -10,7 +10,7 @@ An admin can put stock into a warehouse or shop in one of two ways: as a **purch
 | `GET /api/stock` | `?location_id=&search=&page=&limit=` | Paginated `stock_levels` rows with `product` (+ `unit`, `imageUrl`, `thumbnailUrl`), `location`, and `held` / `available` (on hand − held for transfer requests) |
 | `GET /api/stock/summary` | | Per active location: `products` (stock rows there, including those at 0) and `quantity` (every unit on hand, as a 3-decimal string). For the stock page's location cards |
 | `POST /api/stock/in` | `{ type: "PURCHASE" \| "ADJUSTMENT", locationId, supplierId?, currency?, reason?, lines: [{ productId, quantity, unitCost? }] }` | `201 { locationId, purchaseId, movements: [{ id, productId, qtyChange, balance }] }` |
-| `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note?, lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
+| `POST /api/stock/out` | `{ locationId, reason: "DAMAGED" \| "LOST" \| "OTHER", note? (required for OTHER), lines: [{ productId, quantity }] }` | Same shape, with negative `qtyChange` |
 | `GET /api/locations` | | All locations, so the client can find ids (e.g. `WH_A`) |
 
 Example: opening stock at Warehouse A.

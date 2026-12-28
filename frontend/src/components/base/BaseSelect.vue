@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import {
   computed,
   Fragment,
@@ -233,9 +234,9 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-1.5">
-    <label :for="id" class="text-sm font-medium text-slate-700" :class="hideLabel && 'sr-only'">{{
-      label
-    }}</label>
+    <label :for="id" class="text-sm font-medium text-slate-700" :class="hideLabel && 'sr-only'">
+      {{ label }} <RequiredMark v-if="required" />
+    </label>
     <button
       :id="id"
       ref="trigger"

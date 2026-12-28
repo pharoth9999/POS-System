@@ -113,7 +113,7 @@ async function mountPage(locale: 'en' | 'km' = 'en') {
 }
 
 const cards = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
-  wrapper.findAll('button[aria-pressed]')
+  wrapper.findAll('button[aria-pressed]:not([data-testid="low-stock-banner"])')
 
 describe('StockView in the POS (view only)', () => {
   beforeEach(() => {
@@ -129,12 +129,11 @@ describe('StockView in the POS (view only)', () => {
 
     expect(supplierService.active).not.toHaveBeenCalled()
     // Its own shop first, then the warehouses that supply it.
-    expect(cards(wrapper).map((card) => card.get('h2').text())).toEqual(['ផ្សារ', 'ផ្ទះ', 'ឃ្លាំងពូជា'])
+    expect(cards(wrapper).map((card) => card.get('[data-testid="location-name"]').text())).toEqual(['ផ្សារ', 'ផ្ទះ', 'ឃ្លាំងពូជា'])
     expect(cards(wrapper)[0]!.attributes('aria-pressed')).toBe('true')
     expect(stockService.allProducts).toHaveBeenCalledWith('3')
     expect(wrapper.text()).not.toContain('Stock in')
     expect(wrapper.find('[data-testid="stock-history"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="stock-count"]').exists()).toBe(false)
     const headers = wrapper.findAll('thead th').map((th) => th.text())
     expect(headers).not.toContain('Cost')
     expect(headers).not.toContain('Supplier')
@@ -155,14 +154,12 @@ describe('StockView location cards', () => {
   it('shows each location by its own name, without the English nicknames', async () => {
     const wrapper = await mountPage()
 
-    expect(cards(wrapper).map((card) => card.get('h2').text())).toEqual([
+    expect(cards(wrapper).map((card) => card.get('[data-testid="location-name"]').text())).toEqual([
       'ឃ្លាំងពូជា',
       'ផ្ទះ',
       'ផ្សារ',
     ])
     expect(wrapper.text()).not.toMatch(/Uncle Chea|Home Market/)
-    // The table's count text names the selected location the same way.
-    expect(wrapper.get('[data-testid="stock-count"]').text()).toBe('ឃ្លាំងពូជា • 2 products')
   })
 
   it('has a History button with the history icon next to Stock in that opens the stock-in history', async () => {
@@ -177,27 +174,41 @@ describe('StockView location cards', () => {
     expect(push).toHaveBeenCalledWith({ name: 'stockHistory' })
   })
 
-  it('shows the backend summary: all stock as the blue number, then the products held', async () => {
+  it('shows every unit on hand beside each name, counted by the backend', async () => {
     const wrapper = await mountPage()
-    const read = (testId: string) =>
-      cards(wrapper).map((card) => card.get(`[data-testid="${testId}"]`).text())
 
-    // Every unit on hand, grouped; the hidden label is for screen readers.
-    expect(read('location-units')).toEqual([
-      '6,150.5 units in stock',
-      '1 units in stock',
-      '0 units in stock',
-    ])
-    // Products held there, as the backend counts them.
-    expect(read('location-summary')).toEqual(['Products: 3', 'Products: 1', 'Products: 0'])
-    // One request for all the cards, counted by the backend.
+    // Grouped; the hidden label is for screen readers.
+    expect(
+      cards(wrapper).map((card) => card.get('[data-testid="location-units"]').text()),
+    ).toEqual(['6,150.5 units in stock', '1 units in stock', '0 units in stock'])
+    // One request for all the buttons.
     expect(stockService.summary).toHaveBeenCalledOnce()
   })
+})
 
-  it('says it in Khmer too', async () => {
-    const wrapper = await mountPage('km')
-    expect(cards(wrapper)[0]!.get('[data-testid="location-summary"]').text()).toBe('ផលិតផល: 3 មុខ')
-    expect(cards(wrapper)[0]!.get('[data-testid="location-units"]').text()).toMatch(/^6,150\.5 /)
+describe('StockView low stock banner', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('counts the low and out-of-stock products at the location', async () => {
+    const wrapper = await mountPage()
+    const rows = await vi.mocked(stockService.allProducts).mock.results[0]!.value
+    const low = rows.filter((row: { stockStatus: string }) => row.stockStatus !== 'IN_STOCK').length
+    expect(low).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="low-stock-banner"]').text()).toContain(`${low} product`)
+  })
+
+  it('lists only those products on click, and all of them on a second click', async () => {
+    const wrapper = await mountPage()
+    const all = wrapper.findAll('tbody tr').length
+    const banner = wrapper.get('[data-testid="low-stock-banner"]')
+    const low = Number(banner.text().match(/\d+/)![0])
+
+    await banner.trigger('click')
+    expect(banner.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(low)
+
+    await banner.trigger('click')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(all)
   })
 })
 
@@ -315,7 +326,7 @@ describe('StockView table', () => {
     const wrapper = await mountPage()
     const [first, second] = wrapper.findAll('tbody tr')
     expect(first!.text()).toContain('Angkor Beverages')
-    expect(first!.text()).toContain('ABV')
+    expect(first!.text()).not.toContain('ABV')
     expect(second!.get('[title="Never bought from a supplier here"]').text()).toBe('—')
 
     await wrapper
@@ -337,7 +348,6 @@ describe('StockView table', () => {
     await wrapper.get('[role="option"][data-value="OUT"]').trigger('click')
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
-    expect(wrapper.get('[data-testid="stock-count"]').text()).toBe('ឃ្លាំងពូជា • 1 product')
   })
 
   it('opens the full image from a thumbnail', async () => {
@@ -350,7 +360,7 @@ describe('StockView table', () => {
 
   it('has no actions column away from WH_A', async () => {
     const wrapper = await mountPage()
-    await wrapper.findAll('button[aria-pressed]')[1]!.trigger('click')
+    await cards(wrapper)[1]!.trigger('click')
     await flushPromises()
     expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
   })

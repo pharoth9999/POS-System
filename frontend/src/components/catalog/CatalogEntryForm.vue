@@ -64,7 +64,7 @@ const shownError = computed(() => (invalid.value ? 'catalog.invalid' : props.err
     />
     <BaseInput
       v-model="form.nameEn"
-      :label="t('catalog.nameEn')"
+      :label="t('catalog.nameEn')" optional
       :placeholder="t(isUnit ? 'catalog.placeholder.unitEn' : 'catalog.placeholder.categoryEn')"
       :hint="entry?.nameEn ? t('catalog.keepEnglishName') : undefined"
       :maxlength="nameLimit"

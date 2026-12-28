@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OptionalMark from '@/components/base/OptionalMark.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -484,7 +485,7 @@ async function send() {
       </ul>
 
       <label class="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-        {{ t('transfers.create.note') }}
+        <span>{{ t('transfers.create.note') }} <OptionalMark /></span>
         <textarea
           v-model="note"
           rows="3"

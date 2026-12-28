@@ -20,7 +20,7 @@ const { t } = useI18n()
   />
   <BaseInput
     v-model="phone"
-    :label="t('members.phone')"
+    :label="t('members.phone')" optional
     :placeholder="t('members.phonePlaceholder')"
     :hint="t('members.phoneOptionalHint')"
     :maxlength="30"

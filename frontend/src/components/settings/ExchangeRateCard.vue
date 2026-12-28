@@ -107,6 +107,7 @@ onMounted(load)
         grouped
         inputmode="decimal"
         :label="t('settings.rate.setLabel')"
+        required
         :placeholder="t('settings.rate.setPlaceholder')"
         :error="manualError"
         :hint="manualError ? undefined : t('settings.rate.setHint')"

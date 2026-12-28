@@ -18,3 +18,24 @@ Threshold changes and later stock changes refresh the alert state; recovery abov
 ## UI and locale
 
 Views reuse `BaseTable`, `BasePagination`, `BaseSearchInput`, `BaseSelect`, `BaseInput`, `BaseModal`, `BaseButton`, `formatMoney`, `formatDate`, and the quantity utilities. User-facing labels are in both `src/locales/en.json` and `src/locales/km.json`.
+
+## 2026-12-29: location buttons instead of cards
+The three location cards (and their photos) are now compact buttons: name + units on hand, the selected one filled blue.
+History and Stock in sit on the right of the same row. The "location • N products" line and each card's product count were removed.
+Same on the cashier Stock page (buttons only).
+
+## 2026-12-29: low-stock banner
+Under the location buttons, an amber banner counts the products at the selected location that are Low or Out (the backend's
+`stockStatus`, so the global threshold in Settings). It ignores the table filters and is hidden when the count is zero.
+
+## 2026-12-29: stock out is an icon
+The row's ⋮ menu (Stock A) held only Stock out, so it is now one icon button (outlined cube with a minus badge at its top right, tooltip "Stock out").
+Clicking it lists only those products (and clears the other filters); clicking again shows all. It turns off when you pick a
+status or another location.
+
+## 2026-12-29: stock out starts empty
+Quantity is empty with a placeholder and Reason shows "Select a reason…" (now required). Save stays off until both are filled.
+When the reason is Other, Note is required (red *, Save stays off; the backend answers 400 without it).
+
+## 2026-12-29: stock in line order
+Each purchase line reads Product, Unit cost (with a placeholder), Quantity.

@@ -325,6 +325,7 @@ describe('Stock (e2e)', () => {
         .send({
           locationId: warehouseA.id,
           reason: 'OTHER',
+          note: 'Given away',
           lines: [
             { productId: other, quantity: '1' },
             { productId, quantity: '1000' },
@@ -643,6 +644,20 @@ describe('Stock (e2e)', () => {
           lines: [{ productId, quantity: '1' }],
         })
         .expect(400);
+    });
+
+    it('rejects an OTHER stock out without a note', async () => {
+      for (const note of [undefined, '   ']) {
+        await asAdmin
+          .post('/api/stock/out')
+          .send({
+            locationId: warehouseA.id,
+            reason: 'OTHER',
+            note,
+            lines: [{ productId, quantity: '1' }],
+          })
+          .expect(400);
+      }
     });
 
     it('rejects a purchase without unit costs', async () => {

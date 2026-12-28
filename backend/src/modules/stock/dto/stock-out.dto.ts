@@ -8,9 +8,9 @@ import {
   IsNotEmpty,
   IsString,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { Optional } from '../../../common/decorators/optional.decorator.js';
 import { ProductQuantityDto } from '../../../common/dto/product-quantity.dto.js';
 import { IsId } from '../../../common/validators/is-id.validator.js';
 import { StockOutReason } from '../entities/stock-movement.entity.js';
@@ -30,8 +30,15 @@ export class StockOutDto {
   @IsEnum(StockOutReason)
   reason: StockOutReason;
 
-  @ApiPropertyOptional({ example: 'Box dropped while unloading' })
-  @Optional()
+  @ApiPropertyOptional({
+    example: 'Box dropped while unloading',
+    description: 'Required when the reason is OTHER',
+  })
+  // Checked when given (never null), and always for OTHER, which explains nothing by itself.
+  @ValidateIf(
+    (dto: StockOutDto) =>
+      dto.reason === StockOutReason.OTHER || dto.note !== undefined,
+  )
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
