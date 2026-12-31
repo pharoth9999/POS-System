@@ -91,7 +91,7 @@ describe('MembersView', () => {
   it('loads and displays members, level badge, and allows a cashier to add a member', async () => {
     await mountView(Role.CASHIER, '/pos/members')
 
-    expect(wrapper.text()).toContain('MBR-00001')
+    expect(wrapper.text()).not.toContain('MBR-00001')
     expect(wrapper.text()).toContain('Sok Dara')
     expect(wrapper.text()).toContain('Silver')
 
@@ -147,10 +147,11 @@ describe('MembersView', () => {
 
   it('hides admin-only edit/delete actions from cashiers and blocks delete when member has debt', async () => {
     await mountView(Role.CASHIER, '/pos/members')
-    // A cashier has no row actions: the name opens the details.
+    // A cashier can only view: the eye or the name opens the details.
     const row = wrapper.get('tbody tr')
-    expect(row.findAll('button')).toHaveLength(0)
-    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
+    expect(row.findAll('button').map((b) => b.attributes('aria-label'))).toEqual([
+      'View details: Sok Dara',
+    ])
     expect(row.get('a').attributes('href')).toBe('/pos/members/1')
     expect(row.get('a').text()).toContain('Sok Dara')
 
@@ -168,6 +169,7 @@ describe('MembersView', () => {
     await mountView(Role.ADMIN, '/members')
     const tableRows = wrapper.findAll('tbody tr')
     expect(tableRows[0]!.findAll('button').map((b) => b.attributes('aria-label'))).toEqual([
+      'View details: Has Debt',
       'Edit: Has Debt',
       'Delete: Has Debt',
     ])
