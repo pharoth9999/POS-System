@@ -21,6 +21,8 @@ export enum TransferStatus {
   IN_TRANSIT = 'IN_TRANSIT',
   RECEIVED = 'RECEIVED',
   RECEIVED_SHORT = 'RECEIVED_SHORT',
+  /** More arrived than was sent, and nothing was short. */
+  RECEIVED_OVER = 'RECEIVED_OVER',
   /** Only from REQUESTED: the requester cancelled before it was sent. */
   CANCELLED = 'CANCELLED',
 }

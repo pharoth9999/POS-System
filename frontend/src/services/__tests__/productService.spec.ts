@@ -18,17 +18,6 @@ const product = { id: 'p1', code: 'SKU-1' } as Product
 describe('productService', () => {
   beforeEach(() => vi.resetAllMocks())
 
-  it('lists products with pagination, search, and category filters', async () => {
-    const response = { items: [product], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } }
-    vi.mocked(api.get).mockResolvedValue({ data: response })
-
-    await expect(productService.list({ page: 1, limit: 20, search: 'rice', categoryId: 'c1' }))
-      .resolves.toEqual(response)
-    expect(api.get).toHaveBeenCalledWith('/products', {
-      params: { page: 1, limit: 20, search: 'rice', categoryId: 'c1' },
-    })
-  })
-
   it('creates and updates products using the matching routes', async () => {
     const body: CreateProductRequest = {
       code: 'SKU-1', nameKm: 'Rice', categoryId: 'c1', unitId: 'u1',

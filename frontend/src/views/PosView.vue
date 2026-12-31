@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import LineItemRow from '@/components/base/LineItemRow.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import CategoryPicker from '@/components/catalog/CategoryPicker.vue'
 import PosProductCard from '@/components/pos/PosProductCard.vue'
@@ -24,7 +25,6 @@ import { useCartStore } from '@/stores/cartStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type {
   Category,
-  Location,
   Member,
   Product,
   Receipt,
@@ -77,7 +77,6 @@ const totalKhr = computed(() => {
   const { dueKhr } = paymentPreview(cart.total, '', '', exchangeRate.value)
   return formatQuantityGrouped(dueKhr, settings.intlLocale)
 })
-const shop = ref<Location | null>(null)
 const skuByProductId = computed(
   () => new Map(products.value.map((product) => [product.id, product.code])),
 )
@@ -128,7 +127,6 @@ async function loadProducts() {
     categories.value = cats.items
     const sellingShop = locations.find((l) => l.canSell && l.isActive)
     if (!sellingShop) throw new Error('shop')
-    shop.value = sellingShop
     locationId.value = sellingShop.id
     const catalog = await stockService.allProducts(sellingShop.id)
     products.value = catalog
@@ -226,7 +224,6 @@ async function pay(payments: SaleTender[]) {
     receipt.value = {
       number: sale.receiptNo,
       issuedAt: sale.createdAt,
-      shopName: shop.value?.name ?? 'Shop',
       cashierName: auth.user?.full_name ?? '',
       ...(selectedMember.value
         ? {
@@ -242,9 +239,6 @@ async function pay(payments: SaleTender[]) {
         unitPrice: item.unitPrice,
         lineTotal: item.lineTotal,
       })),
-      subtotal: sale.total,
-      discountPercent: '0',
-      discountAmount: '0.00',
       total: sale.total,
       totalKhr: sale.totalKhr,
       payments: sale.payments.map(({ direction, currency, amount }) => ({
@@ -290,7 +284,7 @@ async function pay(payments: SaleTender[]) {
         </div>
         <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
         <div
-          class="grid min-h-0 min-w-0 flex-1 content-start grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto p-1"
+          class="grid min-h-0 min-w-0 flex-1 auto-rows-max content-start grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto p-1"
         >
           <PosProductCard
             v-for="p in visibleProducts"
@@ -351,56 +345,23 @@ async function pay(payments: SaleTender[]) {
               {{ t('pos.emptyCart') }}
             </div>
           </div>
-          <article
+          <LineItemRow
             v-for="line in cart.lines"
             :key="line.productId"
-            class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-100 py-3"
+            :name="line.name"
+            :code="skuByProductId.get(line.productId)"
+            :quantity="line.quantity"
+            :decrease-label="t('pos.decreaseQuantity')"
+            :quantity-label="t('pos.quantity')"
+            :remove-label="t('pos.removeItem')"
             data-testid="cart-line"
+            @decrease="cart.setQuantity(line.productId, addQuantity(line.quantity, '-1'))"
+            @change="(value, element) => setLineQuantity(line.productId, value, element)"
+            @remove="cart.removeItem(line.productId)"
           >
-            <div class="min-w-0">
-              <strong class="block truncate text-sm text-slate-900"
-                >{{ line.name
-                }}<span v-if="skuByProductId.has(line.productId)" class="font-bold">
-                  • {{ skuByProductId.get(line.productId) }}</span
-                ></strong
-              >
-              <div class="mt-1 text-xs text-slate-500">
-                {{ format(line.unitPrice) }} × {{ line.quantity }} =
-                {{ format(cart.lineTotals[line.productId]!) }}
-              </div>
-            </div>
-            <div class="flex items-center gap-1">
-              <button
-                class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
-                :aria-label="t('pos.decreaseQuantity')"
-                @click="cart.setQuantity(line.productId, addQuantity(line.quantity, '-1'))"
-              >
-                −
-              </button>
-              <input
-                class="h-9 w-12 rounded-lg border border-slate-200 text-center tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                type="number"
-                min="0.001"
-                step="0.001"
-                :aria-label="t('pos.quantity')"
-                :value="line.quantity"
-                @change="
-                  setLineQuantity(
-                    line.productId,
-                    ($event.target as HTMLInputElement).value,
-                    $event.target as HTMLInputElement,
-                  )
-                "
-              />
-              <button
-                class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50"
-                :aria-label="t('pos.removeItem')"
-                @click="cart.removeItem(line.productId)"
-              >
-                <BaseIcon name="trash" class="mx-auto size-4" />
-              </button>
-            </div>
-          </article>
+            {{ format(line.unitPrice) }} × {{ line.quantity }} =
+            {{ format(cart.lineTotals[line.productId]!) }}
+          </LineItemRow>
         </div>
         <footer class="mt-3 space-y-2">
           <div class="flex items-center justify-between px-1 text-sm text-slate-500">

@@ -46,7 +46,7 @@ export class TransfersController {
   @Get()
   @ApiPaginatedResponse(
     Transfer,
-    'Newest first, with lines and locations. search matches the code (TRF-0012 or 12) or a product code / name.',
+    'Newest first, with lines and locations. search matches the code (TRF-2026-0012 or 12) or a product code / name.',
   )
   @ApiErrorResponses({ 400: 'Invalid query' })
   list(@Query() query: TransferListQueryDto) {
@@ -126,15 +126,15 @@ export class TransfersController {
     return this.transfers.cancel(id, req.user);
   }
 
-  /** Confirm receipt: qtyReceived per line; reason (and note for DAMAGED/OTHER) on short lines. */
+  /** Confirm receipt: qtyReceived per line; reason (and note for OTHER) on short lines. */
   @Post(':id/receive')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: Transfer })
   @ApiErrorResponses({
-    400: 'Invalid body, lines missing or repeated, more than sent, missing reason or note',
+    400: 'Invalid body, lines missing or repeated, missing reason or note',
     403: 'Cashier on a route other than WH_B → SHOP_C',
     404: 'Unknown transfer',
-    409: 'Not IN_TRANSIT',
+    409: 'Not IN_TRANSIT, or more arrived than the sender has available for the extra',
   })
   receive(
     @Req() req: AuthRequest,

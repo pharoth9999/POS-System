@@ -31,7 +31,7 @@ Only two routes exist: **WH_A → WH_B** and **WH_B → SHOP_C**. Every other pa
 | Send directly without a request | `POST /api/transfers` | Admin | Admin |
 | Confirm receipt | `POST /api/transfers/:id/receive` | Admin | Cashier (or admin) |
 | Resolve a shortage | `POST /api/transfers/lines/:lineId/resolve` | Admin | Admin |
-| List (`?status=&fromLocationId=&toLocationId=&search=&page=&limit=`; `search` = transfer code `TRF-0012` / `12`, or a product code / name on any line), one transfer | `GET /api/transfers`, `GET /api/transfers/:id` | anyone logged in | anyone logged in |
+| List (`?status=&fromLocationId=&toLocationId=&search=&page=&limit=`; `search` = transfer code `TRF-2026-0012` / `12`, or a product code / name on any line), one transfer | `GET /api/transfers`, `GET /api/transfers/:id` | anyone logged in | anyone logged in |
 | Short lines waiting for a decision | `GET /api/transfers/shortages` | Admin | Admin |
 
 - Users have no location. The admin acts for Warehouses A and B, and the cashier acts for Shop C.
@@ -52,6 +52,7 @@ stateDiagram-v2
   REQUESTED --> CANCELLED: requester cancels
   IN_TRANSIT --> RECEIVED: all arrived
   IN_TRANSIT --> RECEIVED_SHORT: less arrived (reason per line)
+  IN_TRANSIT --> RECEIVED_OVER: more arrived, nothing short
 ```
 - A transfer is one row from start to end; there's no separate requests table.
 - `CANCELLED` can only come from `REQUESTED`: once stock has left, it can't be cancelled.
@@ -76,17 +77,24 @@ stateDiagram-v2
 | `qty_requested` | set when requested | null |
 | `qty_sent` | null until sent, then = `qty_requested` (a CHECK enforces it) | set when sent |
 | `qty_received` | set on receipt | set on receipt |
-| `qty_short` | generated: `qty_sent − qty_received` | same |
+| `qty_short` | generated: `qty_sent − qty_received`; negative when more arrived | same |
 | `reason` | `DAMAGED` / `MISSING` / `MISCOUNT` / `OTHER`; required when short, refused when not | same |
-| `receive_note` | the receiver's explanation; required for `DAMAGED` and `OTHER` (also a CHECK) | same |
+| `receive_note` | the receiver's explanation; required for `OTHER` (also a CHECK) | same |
 | `resolution` | `LOSS` when short (set on receipt since 2026-12-11; older lines: `PENDING`, then `LOSS` / `RETURNED`) | same |
 
-Receive must list **every** line once, each with `qtyReceived` from 0 up to `qtySent`. More than sent is 400.
+Receive must list **every** line once, each with `qtyReceived` from 0 up.
+
+### More arrived than was sent (2026-12-31)
+Example: 10 sent, the receiver counts 11. The sender miscounted, so the extra 1 really left the sender.
+1. The receiver enters `qtyReceived` = **11**. No reason is needed (a reason on such a line is 400).
+2. The extra 1 must be *available* at the sender, else 409 and nothing changes: the sender's stock has to be corrected first.
+3. In the same transaction the extra moves sender → `IN_TRANSIT` (`moveToTransit()`), then all 11 move to the receiver. The sender is down 11 in total and the receiver up 11.
+4. `qty_sent` stays 10, `qty_short` is −1, and the status is `RECEIVED_OVER`. If another line is short, the transfer is `RECEIVED_SHORT`.
 
 ### Receiving broken items
 Example: 30 sent, 3 arrive broken.
 1. The receiver enters `qtyReceived` = **27**. "Received" means *arrived in good condition*, so `qty_short` becomes 3.
-2. Reason **`DAMAGED`**, with `receiveNote` "Box crushed in transport, 3 bottles broken". The note is required for `DAMAGED` and `OTHER`, and optional for `MISSING` and `MISCOUNT`.
+2. Reason **`DAMAGED`**, with `receiveNote` "Box crushed in transport, 3 bottles broken". The note is required only for `OTHER`; here it is optional.
 3. The transfer becomes `RECEIVED_SHORT`. The 3 are written off at once (`TRANSFER_LOSS` at `IN_TRANSIT`), and the line's `resolution` is `LOSS`, with who and when.
    The Telegram message lists each line with its reason and note. Nobody has to decide anything afterwards.
 
@@ -99,7 +107,7 @@ There's no photo upload; the note is the record.
 | --- | --- |
 | Request / cancel | none (only the hold changes) |
 | Send (or direct send) | `TRANSFER_OUT` −`qty_sent` at the sender, `TRANSFER_IN` +`qty_sent` at `IN_TRANSIT` |
-| Receive | `TRANSFER_OUT` −`qty_received` at `IN_TRANSIT`, `TRANSFER_IN` +`qty_received` at the receiver (skipped when 0), and `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` for a short line |
+| Receive | `TRANSFER_OUT` −`qty_received` at `IN_TRANSIT`, `TRANSFER_IN` +`qty_received` at the receiver (skipped when 0), and `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` for a short line. For an extra, first `TRANSFER_OUT` −extra at the sender and `TRANSFER_IN` +extra at `IN_TRANSIT` |
 | Resolve `LOSS` (older `PENDING` lines only) | `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` |
 | Resolve `RETURNED` (older `PENDING` lines only) | `TRANSFER_RETURN` −`qty_short` at `IN_TRANSIT`, `TRANSFER_RETURN` +`qty_short` at the sender |
 
@@ -109,7 +117,7 @@ The rule that matters: every location's `stock_levels` equals the sum of its mov
 
 ### Telegram
 Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
-- **Events:** `REQUESTED`, `CANCELLED`, `SENT`, `RECEIVED` or `RECEIVED_SHORT`.
+- **Events:** `REQUESTED`, `CANCELLED`, `SENT`, `RECEIVED`, `RECEIVED_SHORT` or `RECEIVED_OVER`.
 - **Payload:** `transferId`, `event`, `from`, `to` (location codes), `fromName`, `toName`, `user`, `userName`, `time`, and `lines`.
   Each line has `product` (the code), `nameKm`, `qtyRequested`, `qtySent`, `qtyReceived`, `qtyShort`, `reason` and `receiveNote`.
 - `REQUESTED` tells the admin there's something to send.
@@ -153,7 +161,7 @@ Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
   - `cancelled_at` is set exactly for `CANCELLED`;
   - `qty_sent = qty_requested` when both are set;
   - a reason is required when a line is short;
-  - a note is required for `DAMAGED` and `OTHER`.
+  - a note is required for `OTHER`.
   A bug in the service would get a 500 instead of corrupting data.
 - **Migration detail:** `transfer_status` gets `REQUESTED` by re-creating the enum type. `ALTER TYPE ... ADD VALUE` can't be used together with the new CHECKs in one transaction.
 - **Errors:**
@@ -186,7 +194,7 @@ sequenceDiagram
 ```
 
 ### List search (2026-12-07)
-`search` matches the transfer id (written `TRF-0012`, `trf12` or `12`) or, through `EXISTS (SELECT 1 FROM transfer_lines … JOIN products …)`, a product code, Khmer name or English name on any of its lines.
+`search` matches the transfer id (written `TRF-2026-0012`, which must also match the year created, or `TRF-0012`, `trf12`, `12`) or, through `EXISTS (SELECT 1 FROM transfer_lines … JOIN products …)`, a product code, Khmer name or English name on any of its lines.
 `EXISTS` keeps every line of a matching transfer in the result; a join filter would drop the non-matching lines.
 `%` and `_` are escaped. Covered by "searches by product code or name and by transfer code" in `test/transfers.e2e-spec.ts`.
 
@@ -220,13 +228,14 @@ sequenceDiagram
   - cancel: releases the hold, moves nothing; cancelling or sending again 409;
   - two simultaneous requests for the same last stock: one 201, one 409;
   - short receive by the cashier on B → C:
-    - every receive-body rule (missing line, more than sent, no reason, DAMAGED without a note, reason on a full line);
+    - every receive-body rule (missing line, no reason, OTHER without a note, reason on a full line);
     - `RECEIVED_SHORT`, the whole sent amount leaves `IN_TRANSIT` (received + written off), `resolution` `LOSS`, and the line is not in the pending-shortages list;
   - an older `PENDING` line (made with `legacyPending()`): resolve `LOSS` and `RETURNED`, each only once; a cashier can't resolve;
   - direct send and receive;
+  - more than sent: `RECEIVED_OVER`, the extra leaves the sender; 409 with nothing changed when the sender doesn't have it; short + extra lines give `RECEIVED_SHORT`;
   - every location's balance equals its movements, and nothing of the test products is left in `IN_TRANSIT`;
   - list filters;
-  - a Telegram row for each of the five events.
+  - a Telegram row for each of the six events.
 - **Swagger** (`/api/docs`): log in as admin.
   1. `POST /api/transfers/requests` with WH_A → WH_B and one line.
   2. `GET /api/stock?location_id=<WH_A>` shows `held`.

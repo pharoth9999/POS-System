@@ -1,10 +1,7 @@
 import type {
   CreateTransferRequest,
   Paginated,
-  PaginationQuery,
-  PendingShortage,
   ReceiveTransferRequest,
-  ResolveShortageRequest,
   Transfer,
   TransferListQuery,
 } from '@/types'
@@ -51,20 +48,6 @@ export const transferService = {
 
   async receive(id: string, body: ReceiveTransferRequest): Promise<Transfer> {
     const { data } = await api.post<Transfer>(`/transfers/${id}/receive`, body)
-    return data
-  },
-
-  /** ADMIN: short lines waiting for a decision. */
-  async shortages(query: PaginationQuery = {}): Promise<Paginated<PendingShortage>> {
-    const { data } = await api.get<Paginated<PendingShortage>>('/transfers/shortages', {
-      params: query,
-    })
-    return data
-  },
-
-  /** ADMIN: LOSS (write off) or RETURNED (back to the sender). */
-  async resolve(lineId: string, body: ResolveShortageRequest): Promise<Transfer> {
-    const { data } = await api.post<Transfer>(`/transfers/lines/${lineId}/resolve`, body)
     return data
   },
 }

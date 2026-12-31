@@ -37,38 +37,11 @@ export function lineTotal(unitPrice: MoneyInput, quantity: number | string | Dec
   return money(unitPrice).times(quantity)
 }
 
-function assertPercent(percent: number | string | Decimal): Decimal {
-  const p = new MoneyDecimal(percent)
-  if (p.isNaN() || p.lt(0) || p.gt(100)) {
-    throw new RangeError(`Discount percent must be between 0 and 100, got ${String(percent)}`)
-  }
-  return p
-}
-
-/** The discount amount for `percent`% of `amount`, unrounded. */
-export function percentDiscount(amount: MoneyInput, percent: number | string | Decimal): Money {
-  return money(amount).times(assertPercent(percent)).dividedBy(100)
-}
-
-/** `amount` minus `percent`%, unrounded. */
-export function applyPercentDiscount(
-  amount: MoneyInput,
-  percent: number | string | Decimal,
-): Money {
-  return money(amount).minus(percentDiscount(amount, percent))
-}
-
-/** Half-up to 2 decimals, still a Decimal. */
-export function roundMoney(value: MoneyInput): Money {
-  return money(value).toDecimalPlaces(MONEY_SCALE, Decimal.ROUND_HALF_UP)
-}
-
 /** Final step: half-up to 2 decimals as a string, e.g. "12.50". Send and display this. */
 export function toMoneyString(value: MoneyInput): MoneyString {
   return money(value).toFixed(MONEY_SCALE, Decimal.ROUND_HALF_UP)
 }
 
-/** Half-up to whole units as a string, for currencies without cents (KHR). */
 /** a >= b, exactly (no float). False when either isn't a valid amount, so callers can skip warnings. */
 export function moneyAtLeast(a: MoneyInput, b: MoneyInput): boolean {
   try {
@@ -78,6 +51,7 @@ export function moneyAtLeast(a: MoneyInput, b: MoneyInput): boolean {
   }
 }
 
+/** Half-up to whole units as a string, for currencies without cents (KHR). */
 export function toWholeMoneyString(value: MoneyInput): string {
   return money(value).toFixed(0, Decimal.ROUND_HALF_UP)
 }

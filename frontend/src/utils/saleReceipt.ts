@@ -10,7 +10,6 @@ export function saleReceipt(sale: SaleDetail): Receipt | null {
   return {
     number: sale.receiptNo,
     issuedAt: sale.createdAt,
-    shopName: '',
     cashierName: sale.cashierName,
     ...(sale.memberName
       ? { memberName: sale.memberName }
@@ -24,9 +23,6 @@ export function saleReceipt(sale: SaleDetail): Receipt | null {
       unitPrice: item.unitPrice,
       lineTotal: item.lineTotal,
     })),
-    subtotal: sale.total,
-    discountPercent: '0',
-    discountAmount: '0.00',
     total: sale.total,
     totalKhr: sale.totalKhr,
     payments: sale.payments.map(({ direction, currency, amount }) => ({

@@ -4,9 +4,9 @@ import CategoryPicker, { type CategoryPickerOption } from '@/components/catalog/
 import { i18n } from '@/locales'
 
 const options: CategoryPickerOption[] = [
-  { id: '', label: 'All categories', count: 3 },
-  { id: '5', label: 'ស្រាបៀរ', searchText: 'ស្រាបៀរ Beer', count: 2 },
-  { id: '6', label: 'ភេសជ្ជៈ', searchText: 'ភេសជ្ជៈ Drinks', count: 1 },
+  { id: '', label: 'All categories' },
+  { id: '5', label: 'ស្រាបៀរ', searchText: 'ស្រាបៀរ Beer' },
+  { id: '6', label: 'ភេសជ្ជៈ', searchText: 'ភេសជ្ជៈ Drinks' },
 ]
 
 function mountPicker(modelValue = '') {

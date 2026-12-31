@@ -1,5 +1,12 @@
-import type { LocationCode, QuantityString, Role, Transfer, TransferStatus } from '@/types'
-import { sumQuantities } from '@/utils/quantity'
+import type {
+  LocationCode,
+  QuantityString,
+  Role,
+  Transfer,
+  TransferLine,
+  TransferStatus,
+} from '@/types'
+import { addQuantity, quantityGreaterThan, sumQuantities } from '@/utils/quantity'
 
 /**
  * Transfer rules shared by the screens. The backend checks the same rules (400 / 403 / 409);
@@ -19,7 +26,7 @@ export const TRANSFER_ROUTES: readonly TransferRoute[] = [
 /** The cashier acts for Shop C only. */
 const CASHIER_ROUTE: TransferRoute = { from: 'WH_B', to: 'SHOP_C' }
 
-export type TransferAction = 'request' | 'sendDirect' | 'send' | 'cancel' | 'receive' | 'resolve'
+export type TransferAction = 'request' | 'sendDirect' | 'send' | 'cancel' | 'receive'
 
 const NEEDS_STATUS: Partial<Record<TransferAction, TransferStatus>> = {
   send: 'REQUESTED',
@@ -46,14 +53,33 @@ export function canDo(role: Role, action: TransferAction, transfer: Transfer): b
 }
 
 /**
- * The code shown for a transfer: its id, zero-padded ("TRF-0012"). Transfers have no code
- * column; the list search accepts this, "TRF12" or the bare id.
+ * The code shown for a transfer: the year it was created (Phnom Penh) and its id, zero-padded
+ * ("TRF-2026-0012"). The number doesn't restart each year. Transfers have no code column; the
+ * list search accepts this, "TRF-0012", "TRF12" or the bare id.
  */
-export function transferCode(id: string): string {
-  return `TRF-${id.padStart(4, '0')}`
+export function transferCode({ id, createdAt }: Pick<Transfer, 'id' | 'createdAt'>): string {
+  const year = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    timeZone: 'Asia/Phnom_Penh',
+  }).format(new Date(createdAt))
+  return `TRF-${year}-${id.padStart(4, '0')}`
 }
 
-/** Line totals for the list: sent (or requested, before sending), received and short. */
+/** Received in full, short or over: it has its own page, and nothing is left to do. */
+export function isReceived({ status }: Pick<Transfer, 'status'>): boolean {
+  return status === 'RECEIVED' || status === 'RECEIVED_SHORT' || status === 'RECEIVED_OVER'
+}
+
+/** How many more arrived than were sent on this line; '0' when none. */
+export function lineOver(line: Pick<TransferLine, 'qtySent' | 'qtyReceived'>): QuantityString {
+  if (line.qtySent === null || line.qtyReceived === null) return '0'
+  return addQuantity(line.qtyReceived, `-${line.qtySent}`)
+}
+
+/**
+ * Line totals for the list: sent (or requested, before sending), received and short. An extra on
+ * one line doesn't hide a shortage on another.
+ */
 export function transferTotals(transfer: Pick<Transfer, 'lines'>): {
   sent: QuantityString
   received: QuantityString | null
@@ -65,11 +91,8 @@ export function transferTotals(transfer: Pick<Transfer, 'lines'>): {
     sent: sumQuantities(lines.map((line) => line.qtySent ?? line.qtyRequested ?? '0')),
     received:
       received && lines.length ? sumQuantities(lines.map((line) => line.qtyReceived!)) : null,
-    short: sumQuantities(lines.map((line) => line.qtyShort ?? '0')),
+    short: sumQuantities(
+      lines.map((line) => line.qtyShort ?? '0').filter((short) => quantityGreaterThan(short, '0')),
+    ),
   }
-}
-
-/** A → B and B → C get different route pill colours. */
-export function isWarehouseRoute(transfer: Transfer): boolean {
-  return transfer.toLocation.code === 'WH_B'
 }

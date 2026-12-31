@@ -38,10 +38,15 @@ const ROUTES = new Set(['WH_A>WH_B', 'WH_B>SHOP_C']);
 /** The one route where the cashier requests, cancels and receives (for Shop C). */
 const CASHIER_ROUTE = 'WH_B>SHOP_C';
 const REF_TYPE = 'transfer';
-const NOTE_REQUIRED = new Set([ShortageReason.DAMAGED, ShortageReason.OTHER]);
+const NOTE_REQUIRED = new Set([ShortageReason.OTHER]);
 
 type TelegramEvent =
-  'REQUESTED' | 'CANCELLED' | 'SENT' | 'RECEIVED' | 'RECEIVED_SHORT';
+  | 'REQUESTED'
+  | 'CANCELLED'
+  | 'SENT'
+  | 'RECEIVED'
+  | 'RECEIVED_SHORT'
+  | 'RECEIVED_OVER';
 
 /**
  * Stock transfers WH_A → WH_B → SHOP_C: request (stock held at the sender), send (sender →
@@ -62,9 +67,10 @@ export class TransfersService {
 
   /** Newest first, with locations, lines, products and who did what. */
   async findAll(query: TransferListQueryDto) {
+    // Order by the transfer only: with a line column here, TypeORM's paging counts lines, so one
+    // transfer with many products fills the page and hides the others. Lines are sorted below.
     const qb = this.detailQuery(this.dataSource.manager)
       .orderBy('t.id', 'DESC')
-      .addOrderBy('line.productId', 'ASC')
       .skip(query.skip)
       .take(query.limit);
     if (query.status)
@@ -74,14 +80,20 @@ export class TransfersService {
     if (query.toLocationId)
       qb.andWhere('t.toLocationId = :to', { to: query.toLocationId });
 
-    // search: the transfer's code ("TRF-0012", "12") or any line's product code / name.
+    // search: the transfer's code ("TRF-2026-0012", "TRF-0012", "12") or any line's product code / name.
     // EXISTS keeps every line of a matching transfer in the result, not only the matching one.
     const search = query.search?.trim();
     if (search) {
-      const id = /^(?:TRF-?)?0*(\d{1,18})$/i.exec(search)?.[1];
+      const [, year, id] =
+        /^(?:TRF-?)?(?:(\d{4})-)?0*(\d{1,18})$/i.exec(search) ?? [];
       qb.andWhere(
         new Brackets((where) => {
-          if (id) where.orWhere('t.id = :searchId', { searchId: id });
+          if (id && year)
+            where.orWhere(
+              `(t.id = :searchId AND EXTRACT(YEAR FROM t.createdAt AT TIME ZONE 'Asia/Phnom_Penh') = :year)`,
+              { searchId: id, year },
+            );
+          else if (id) where.orWhere('t.id = :searchId', { searchId: id });
           where.orWhere(
             `EXISTS (SELECT 1 FROM "transfer_lines" sl JOIN "products" sp ON sp."id" = sl."product_id"
               WHERE sl."transfer_id" = "t"."id"
@@ -92,6 +104,7 @@ export class TransfersService {
       );
     }
     const [items, total] = await qb.getManyAndCount();
+    for (const item of items) item.lines = sortByProduct(item.lines);
     return paginate(
       [items.map((item) => this.withProductImages(item)), total],
       query,
@@ -208,8 +221,9 @@ export class TransfersService {
 
   /**
    * The receiver confirms what arrived in good condition, per line. qty_received moves
-   * IN_TRANSIT → receiver; a shortage stays in IN_TRANSIT with resolution PENDING until an
-   * admin resolves it. A short line needs a reason; DAMAGED and OTHER also need a note.
+   * IN_TRANSIT → receiver; a shortage is written off. A short line needs a reason; OTHER also
+   * needs a note. More than sent means the sender miscounted: the extra leaves the sender now
+   * (409 if it isn't available there), so both balances match the real goods.
    */
   receive(
     id: string,
@@ -237,11 +251,7 @@ export class TransfersService {
       const received = lines.map((line) => {
         const input = byProduct.get(line.productId)!;
         const short = new Decimal(line.qtySent!).minus(input.qtyReceived);
-        if (short.isNegative())
-          problems.push(
-            `product ${line.productId}: received ${input.qtyReceived} is more than sent ${line.qtySent}`,
-          );
-        else if (short.isZero() && (input.reason || input.receiveNote))
+        if (short.lte(0) && (input.reason || input.receiveNote))
           problems.push(
             `product ${line.productId}: reason and receiveNote are only for short lines`,
           );
@@ -268,6 +278,28 @@ export class TransfersService {
           activeOnly: false,
         },
       );
+      const extras = received
+        .filter(({ short }) => short.isNegative())
+        .map(({ line, short }) => ({
+          productId: line.productId,
+          quantity: short.negated().toFixed(),
+        }));
+      if (extras.length) {
+        await this.checkAvailable(manager, transfer.fromLocation, extras, {
+          activeOnly: false,
+        });
+        await this.moveToTransit(
+          manager,
+          id,
+          transfer.fromLocation,
+          extras.map(({ productId, quantity }) => ({
+            productId,
+            qtySent: quantity,
+          })),
+          products,
+          actor,
+        );
+      }
       const transit = await this.transitLocation(manager);
       const now = new Date();
       // Since 2026-12-11 a shortage is written off on receipt (LOSS): nothing waits in IN_TRANSIT
@@ -312,19 +344,18 @@ export class TransfersService {
         });
       }
 
-      const short = received.some(({ short }) => short.gt(0));
+      // A transfer with both short and extra lines counts as short: that's the loss to look at.
+      const status = received.some(({ short }) => short.gt(0))
+        ? TransferStatus.RECEIVED_SHORT
+        : extras.length
+          ? TransferStatus.RECEIVED_OVER
+          : TransferStatus.RECEIVED;
       await manager.update(Transfer, id, {
-        status: short ? TransferStatus.RECEIVED_SHORT : TransferStatus.RECEIVED,
+        status,
         receivedBy: actor.id,
         receivedAt: new Date(),
       });
-      return this.finish(
-        manager,
-        id,
-        actor,
-        short ? 'RECEIVED_SHORT' : 'RECEIVED',
-        'TRANSFER_RECEIVE',
-      );
+      return this.finish(manager, id, actor, status, 'TRANSFER_RECEIVE');
     });
   }
 
@@ -457,17 +488,18 @@ export class TransfersService {
 
   /**
    * Locks the sender's stock rows and checks every line fits its available stock (409 with
-   * the amount otherwise). Returns the products (active ones only).
+   * the amount otherwise). Returns the products (active ones only, unless `activeOnly` is false).
    */
   private async checkAvailable(
     manager: EntityManager,
     from: Location,
     lines: CreateTransferDto['lines'],
+    { activeOnly = true } = {},
   ): Promise<Map<string, Product>> {
     const products = await this.products.findForStockChange(
       manager,
       lines.map((line) => line.productId),
-      { activeOnly: true },
+      { activeOnly },
     );
     const stock = await this.stock.lockAvailable(
       manager,

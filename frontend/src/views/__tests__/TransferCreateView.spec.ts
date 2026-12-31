@@ -110,7 +110,7 @@ describe('TransferCreateView', () => {
     ])
   })
 
-  it("lists the sender's products with available stock and category counts", async () => {
+  it("lists the sender's products with available stock and their categories", async () => {
     const { wrapper } = await mountPage()
     expect(stockService.allLevels).toHaveBeenCalledWith('1')
     const text = wrapper.text()
@@ -121,19 +121,17 @@ describe('TransferCreateView', () => {
     expect(wrapper.text()).toContain('Products at Warehouse A')
     expect(wrapper.get('strong').text()).toBe('Warehouse A')
     // The admin picks the route from a dropdown, not from tabs.
-    expect(wrapper.get('button[role="combobox"]').text()).toBe(
-      'From: Warehouse A → To: Warehouse B',
-    )
+    expect(wrapper.get('button[role="combobox"]').text()).toBe('From: Warehouse ATo: Warehouse B')
     expect(card(wrapper, 'Coca-Cola').attributes('disabled')).toBeDefined()
 
-    // The category picker lists each category with its product count.
+    // The category picker lists each category that has a product here.
     const picker = wrapper.get('[data-testid="category-picker"]')
     expect(picker.text()).toBe('Categories')
     await picker.trigger('click')
     const row = (id: string) => wrapper.get(`button[data-value="${id}"]`).text()
-    expect(row('')).toBe('All categories3')
-    expect(row('5')).toBe('ស្រាបៀរ2')
-    expect(row('6')).toBe('ភេសជ្ជៈ1')
+    expect(row('')).toBe('All categories')
+    expect(row('5')).toBe('ស្រាបៀរ')
+    expect(row('6')).toBe('ភេសជ្ជៈ')
     await wrapper.get('button[data-value="6"]').trigger('click')
     expect(picker.text()).toBe('ភេសជ្ជៈ')
     expect(wrapper.text()).not.toContain('Hanuman')
@@ -145,7 +143,7 @@ describe('TransferCreateView', () => {
     expect(wrapper.text()).not.toContain('ABC Red')
   })
 
-  it('adds with a tap, steps up to the available amount, and totals the units', async () => {
+  it('adds with a tap, stops at the available amount, and totals the units', async () => {
     const { wrapper } = await mountPage()
     expect(card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text()).toMatch(/^P\d+$/)
     const abcCode = card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text()
@@ -154,20 +152,23 @@ describe('TransferCreateView', () => {
     await wrapper.get('input[type="search"]').setValue('')
     await card(wrapper, 'ABC Red').trigger('click')
     expect(wrapper.findAll('[data-testid="line-code"]').map((p) => p.text())).toEqual([
-      card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text(),
+      `• ${card(wrapper, 'ABC Red').get('[data-testid="card-code"]').text()}`,
     ])
     await card(wrapper, 'ABC Red').trigger('click')
     await card(wrapper, 'Hanuman').trigger('click')
     expect(wrapper.text()).toContain('Total: 2 items • 3 units')
     expect(wrapper.text()).not.toContain('$1.25') // nor on the chosen lines
 
-    await button(wrapper, 'More ABC Red').trigger('click')
-    expect(button(wrapper, 'More ABC Red').attributes('disabled')).toBeDefined() // 3 of 3
+    await card(wrapper, 'ABC Red').trigger('click') // 3 of 3
     await card(wrapper, 'ABC Red').trigger('click') // no more than available
     expect(wrapper.text()).toContain('Total: 2 items • 4 units')
 
     await button(wrapper, 'Remove Hanuman').trigger('click')
     expect(wrapper.text()).toContain('Total: 1 items • 3 units')
+
+    // − takes one off; taking the last one removes the product.
+    for (let left = 3; left > 0; left--) await button(wrapper, 'Less ABC Red').trigger('click')
+    expect(wrapper.find('[data-testid="line-code"]').exists()).toBe(false)
   })
 
   it('blocks more than available, then sends the request and returns to In transit (a request ships at once)', async () => {
@@ -188,17 +189,15 @@ describe('TransferCreateView', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false) // invalid: no confirmation
 
     await wrapper.get('input[aria-label="Quantity of Hanuman"]').setValue('20')
-    await wrapper.get('textarea').setValue('  For the weekend ')
     await submit()
-    // A confirmation first: route, lines, totals and note; nothing is sent yet.
+    // A confirmation first: route, lines and totals; nothing is sent yet.
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.text()).toContain('Send this request?')
-    expect(dialog.text()).toContain('Warehouse A → Warehouse B')
+    expect(dialog.findAll('dd').map((dd) => dd.text())).toEqual(['Warehouse A', 'Warehouse B'])
     expect(dialog.text()).toContain('Hanuman')
     // Name and code on one line: "name • code".
-    expect(dialog.get('[data-testid="confirm-line-name"]').text()).toMatch(/^\S.* • \S+$/)
+    expect(dialog.get('[data-testid="transfer-line"]').text()).toContain('P11')
     expect(dialog.text()).toContain('× 20')
-    expect(dialog.text()).toContain('For the weekend')
     expect(transferService.request).not.toHaveBeenCalled()
 
     await dialog
@@ -218,7 +217,6 @@ describe('TransferCreateView', () => {
     expect(transferService.request).toHaveBeenCalledWith({
       fromLocationId: '1',
       toLocationId: '2',
-      note: 'For the weekend',
       lines: [{ productId: '11', quantity: '20' }],
     })
     expect(router.currentRoute.value.fullPath).toBe('/transfers?status=IN_TRANSIT')
@@ -230,7 +228,7 @@ describe('TransferCreateView', () => {
     // One route only: plain text, no dropdown.
     expect(wrapper.find('button[role="combobox"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Warehouse A')
-    expect(wrapper.text()).toContain('From:Warehouse B→To:Shop C')
+    expect(wrapper.text()).toContain('From:Warehouse BTo:Shop C')
     expect(wrapper.find('h1').text()).toBe('Request stock')
   })
 
@@ -238,14 +236,11 @@ describe('TransferCreateView', () => {
     const { wrapper } = await mountPage()
     await wrapper.get('button[role="combobox"]').trigger('click')
     const options = wrapper.findAll('[role="option"]').map((o) => o.text())
-    expect(options).toEqual([
-      'From: Warehouse A → To: Warehouse B',
-      'From: Warehouse B → To: Shop C',
-    ])
+    expect(options).toEqual(['From: Warehouse ATo: Warehouse B', 'From: Warehouse BTo: Shop C'])
     await wrapper.get('[role="option"][data-value="1"]').trigger('click')
     await flushPromises()
     expect(stockService.allLevels).toHaveBeenLastCalledWith('2')
-    expect(wrapper.get('button[role="combobox"]').text()).toBe('From: Warehouse B → To: Shop C')
+    expect(wrapper.get('button[role="combobox"]').text()).toBe('From: Warehouse BTo: Shop C')
     expect(wrapper.text()).toContain('Products at Warehouse B')
     // No sender tabs any more.
     expect(wrapper.findAll('button[role="tab"]').map((b) => b.text())).not.toContain('Warehouse A')

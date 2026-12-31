@@ -21,10 +21,7 @@ describe('cartStore', () => {
     const cart = useCartStore()
     cart.addItem(coffee, '3') // 3.30 (float math would give 3.3000000000000003)
     cart.addItem(rice, '0.5') // 1.005
-    expect(cart.subtotal).toBe('4.31') // 4.305 -> 4.31
-    cart.setDiscountPercent('10')
-    expect(cart.discountAmount).toBe('0.43') // 0.4305
-    expect(cart.total).toBe('3.87') // 3.8745
+    expect(cart.total).toBe('4.31') // 4.305 -> 4.31
   })
 
   it('removes a line when quantity drops to 0', () => {
@@ -34,24 +31,10 @@ describe('cartStore', () => {
     expect(cart.isEmpty).toBe(true)
   })
 
-  it('rejects an invalid discount and keeps the old one', () => {
-    const cart = useCartStore()
-    cart.setDiscountPercent('5')
-    expect(() => cart.setDiscountPercent('150')).toThrow(RangeError)
-    expect(cart.discountPercent).toBe('5')
-  })
-
   it('clear resets everything', () => {
     const cart = useCartStore()
     cart.addItem(coffee)
-    cart.setDiscountPercent('5')
-    cart.isCredit = true
     cart.clear()
-    expect([cart.isEmpty, cart.discountPercent, cart.isCredit, cart.total]).toEqual([
-      true,
-      '0',
-      false,
-      '0.00',
-    ])
+    expect([cart.isEmpty, cart.total]).toEqual([true, '0.00'])
   })
 })

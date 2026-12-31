@@ -32,9 +32,12 @@ describe('transferRules', () => {
     expect(canDo('CASHIER', 'receive', transfer('WH_A', 'WH_B', 'IN_TRANSIT'))).toBe(false)
   })
 
-  it('shows a padded code for an id', () => {
-    expect(transferCode('12')).toBe('TRF-0012')
-    expect(transferCode('123456')).toBe('TRF-123456')
+  it('shows the year created (Phnom Penh) and the padded id', () => {
+    const createdAt = '2026-12-11T07:32:00.000Z'
+    expect(transferCode({ id: '12', createdAt })).toBe('TRF-2026-0012')
+    expect(transferCode({ id: '123456', createdAt })).toBe('TRF-2026-123456')
+    // 31 Dec 18:00 UTC is already 2027 in Phnom Penh.
+    expect(transferCode({ id: '12', createdAt: '2026-12-31T18:00:00.000Z' })).toBe('TRF-2027-0012')
   })
 
   it('totals sent (or requested), received and short without floats', () => {
@@ -58,5 +61,11 @@ describe('transferRules', () => {
         lines: [line('20.000', '20.000', '17.000', '3.000'), line(null, '0.2', '0.2', '0')],
       }),
     ).toEqual({ sent: '20.2', received: '17.2', short: '3' })
+    // One line 3 short, another 1 over: still 3 missing.
+    expect(
+      transferTotals({
+        lines: [line(null, '20', '17', '3'), line(null, '10', '11', '-1')],
+      }),
+    ).toEqual({ sent: '30', received: '28', short: '3' })
   })
 })

@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/composables/useToast'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { Transfer, TransferLine } from '@/types'
+import type { QuantityString, Transfer, TransferLine } from '@/types'
 import { saveFile } from '@/utils/download'
 import { formatDate } from '@/utils/formatDate'
 import { renderListImage } from '@/utils/listImage'
@@ -11,7 +11,7 @@ import { formatQuantity, sumQuantities, unitLabel } from '@/utils/quantity'
 import { transferCode } from '@/utils/transferRules'
 
 /**
- * What the transfer drawer and the transfer page share: who did each step and when, the unit after a
+ * What the transfer window and the transfer page share: who did each step and when, the unit after a
  * quantity, and "Save as image".
  */
 export function useTransferDetail() {
@@ -40,6 +40,12 @@ export function useTransferDetail() {
       }))
   }
 
+  /** The amount to show per line before receipt: requested, or sent for a direct send. */
+  function lineAmounts(transfer: Transfer): QuantityString[] {
+    const requested = transfer.lines.some((line) => line.qtyRequested !== null)
+    return transfer.lines.map((line) => (requested ? line.qtyRequested : line.qtySent) ?? '0')
+  }
+
   const unit = (line: TransferLine) => unitLabel(line.product.unit, settings.locale)
 
   /**
@@ -51,12 +57,9 @@ export function useTransferDetail() {
     if (exporting.value) return
     exporting.value = true
     try {
-      const requested = transfer.lines.some((line) => line.qtyRequested !== null)
-      const amounts = transfer.lines.map(
-        (line) => (requested ? line.qtyRequested : line.qtySent) ?? '0',
-      )
+      const amounts = lineAmounts(transfer)
       const blob = await renderListImage({
-        title: t('transfers.detail.title', { id: transfer.id }),
+        title: transferCode(transfer),
         subtitle: t('transfers.routeLabel', {
           from: transfer.fromLocation.name,
           to: transfer.toLocation.name,
@@ -79,7 +82,7 @@ export function useTransferDetail() {
           units: formatQuantity(sumQuantities(amounts)),
         }),
       })
-      saveFile(blob, `${transferCode(transfer.id)}.png`)
+      saveFile(blob, `${transferCode(transfer)}.png`)
     } catch {
       toast.error(t('transfers.detail.exportError'))
     } finally {
@@ -87,5 +90,5 @@ export function useTransferDetail() {
     }
   }
 
-  return { steps, unit, exporting, exportPng }
+  return { steps, unit, lineAmounts, exporting, exportPng }
 }

@@ -10,34 +10,25 @@ withDefaults(
     rowKey: keyof T & string
     loading?: boolean
     emptyText?: string
-    maxHeight?: string
     /** Minimum table width, useful for dense tables that should scroll horizontally. */
     minWidth?: string
     /** No border or rounding: the table fills a card that already has them. */
     flush?: boolean
     /** Grow to fill a flex-column parent and scroll the rows inside (the header stays). */
     fill?: boolean
-    /** Use fixed column sizing when columns provide explicit widths. */
-    fixedLayout?: boolean
     /** Keep every header and cell on one line; the table grows wider and scrolls sideways. */
     nowrap?: boolean
     /** Extra classes for one row, e.g. highlight changed fields. */
     rowClass?: (row: T) => string | undefined
-    /** Rows for which the `#expanded` slot shows a full-width row underneath (e.g. a short line's reason). */
-    isExpanded?: (row: T) => boolean
   }>(),
   {
     loading: false,
     emptyText: '',
-    maxHeight: undefined,
     minWidth: undefined,
     flush: false,
-    grid: false,
     fill: false,
-    fixedLayout: false,
     nowrap: false,
     rowClass: undefined,
-    isExpanded: undefined,
   },
 )
 
@@ -48,7 +39,6 @@ defineSlots<
     [K in `header-${keyof T & string}`]?: () => unknown
   } & {
     empty?: () => unknown
-    expanded?: (props: { row: T }) => unknown
   }
 >()
 
@@ -63,17 +53,16 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
     :class="[
       flush ? '' : 'rounded-xl border border-slate-300',
       fill ? 'min-h-0 flex-1' : '',
-      maxHeight || fill ? 'overflow-auto overscroll-contain' : 'overflow-x-auto',
+      fill ? 'overflow-auto overscroll-contain' : 'overflow-x-auto',
     ]"
-    :style="maxHeight ? { maxHeight } : undefined"
   >
     <table
       class="w-full text-sm"
-      :class="{ 'table-fixed': fixedLayout, 'whitespace-nowrap': nowrap }"
+      :class="{ 'whitespace-nowrap': nowrap }"
       :style="minWidth ? { minWidth } : undefined"
       :aria-busy="loading"
     >
-      <!-- Sticky only matters when maxHeight makes this box scroll. The shadow is the header's bottom line. -->
+      <!-- Sticky only matters when `fill` makes this box scroll. The shadow is the header's bottom line. -->
       <thead
         class="sticky top-0 z-10 bg-white text-slate-900 shadow-[0_1px_0_var(--color-slate-300)]"
       >
@@ -119,11 +108,6 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
                 <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
                   {{ row[column.key] }}
                 </slot>
-              </td>
-            </tr>
-            <tr v-if="isExpanded?.(row)" data-testid="table-expanded-row">
-              <td :colspan="columns.length" class="bg-slate-50/60 px-4 py-3">
-                <slot name="expanded" :row="row" />
               </td>
             </tr>
           </template>

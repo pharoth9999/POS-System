@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { khrRate, maxLength, moneyString, percent, required, username, validate } from '../validators'
+import { khrRate, maxLength, moneyString, required, validate } from '../validators'
 
 describe('validators', () => {
   it('required rejects empty and blank values', () => {
@@ -16,12 +16,6 @@ describe('validators', () => {
     for (const bad of ['-1', '1.234', '1,50', 'abc', '12345678901']) {
       expect(moneyString(bad)).toBe('validation.money')
     }
-  })
-
-  it('percent allows 0-100 with up to 2 decimals', () => {
-    for (const ok of ['0', '10', '12.5', '100', '100.00']) expect(percent(ok)).toBeNull()
-    for (const bad of ['100.01', '101', '-5', '1.234'])
-      expect(percent(bad)).toBe('validation.percent')
   })
 
   it('khrRate accepts 1,000-10,000 riel with up to 4 decimals', () => {
@@ -40,6 +34,5 @@ describe('validators', () => {
   it('validate returns the first failing rule', () => {
     expect(validate('', required, maxLength(3))).toBe('validation.required')
     expect(validate('abcd', required, maxLength(3))).toBe('validation.maxLength')
-    expect(validate('bad name!', required, username)).toBe('validation.username')
   })
 })

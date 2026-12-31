@@ -142,7 +142,7 @@ async function submit() {
 
             <BaseButton type="submit" size="lg" block :loading="loading">
               {{ t(loading ? 'auth.signingIn' : 'auth.signIn') }}
-              <span aria-hidden="true">→</span>
+              <BaseIcon name="arrow-right" class="size-4" />
             </BaseButton>
           </form>
         </div>

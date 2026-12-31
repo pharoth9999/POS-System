@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { Role, type User } from '@/types'
 import type { TableColumn } from '@/types'
-import { deleteActionItem } from '@/utils/deactivation'
+import { daysLeftToDelete } from '@/utils/deactivation'
 import { formatDate } from '@/utils/formatDate'
 
 type DialogMode = 'create' | 'edit' | 'reset-password'
@@ -298,14 +298,11 @@ function isSelfActive(row: User) {
   return row.id === auth.user?.id && row.isActive
 }
 
-/** Delete is offered for inactive users, and unlocks 10 days after they were deactivated. */
-function deleteItem(row: User) {
-  return deleteActionItem(
-    row.deactivatedAt,
-    t('users.deleteUser'),
-    (days) => t('common.deleteDaysLeft', { count: days }, days),
-    t('users.deleteAfterTenDays'),
-  )
+/** Why this user can't be deleted yet: it unlocks 10 days after deactivation. Undefined when it can. */
+function deleteBlockedReason(row: User): string | undefined {
+  const days = daysLeftToDelete(row.deactivatedAt)
+  if (days === null) return t('users.deleteAfterTenDays')
+  return days ? t('common.deleteDaysLeft', { count: days }, days) : undefined
 }
 
 function onAction(row: User, key: string) {
@@ -403,8 +400,8 @@ function displayLastLogin(value: User['lastLoginAt']): string {
                 :name="row.fullName"
                 :disabled="saving"
                 :deletable="!row.isActive"
-                :delete-disabled="deleteItem(row).disabled"
-                :delete-title="deleteItem(row).title"
+                :delete-disabled="!!deleteBlockedReason(row)"
+                :delete-title="deleteBlockedReason(row)"
                 @edit="onAction(row, 'edit')"
                 @delete="onAction(row, 'delete')"
               >
@@ -486,8 +483,8 @@ function displayLastLogin(value: User['lastLoginAt']): string {
               :name="row.fullName"
               :disabled="saving"
               :deletable="!row.isActive"
-              :delete-disabled="deleteItem(row).disabled"
-              :delete-title="deleteItem(row).title"
+              :delete-disabled="!!deleteBlockedReason(row)"
+              :delete-title="deleteBlockedReason(row)"
               @edit="onAction(row, 'edit')"
               @delete="onAction(row, 'delete')"
             >

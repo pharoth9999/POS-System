@@ -13,6 +13,7 @@ import {
   watch,
 } from 'vue'
 
+import ArrowText from './ArrowText.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
 
@@ -266,7 +267,7 @@ function onKeydown(event: KeyboardEvent) {
     >
       <span class="flex min-w-0 items-center gap-2">
         <BaseIcon v-if="icon" :name="icon" class="size-5 shrink-0 text-slate-700" />
-        <span class="truncate">{{ selected?.label ?? '' }}</span>
+        <span class="truncate"><ArrowText :text="selected?.label ?? ''" /></span>
       </span>
       <BaseIcon
         name="chevron-down"
@@ -315,7 +316,7 @@ function onKeydown(event: KeyboardEvent) {
           @click="choose(option)"
         >
           <BaseIcon v-if="option.add" name="add" class="size-3.5 shrink-0" />
-          {{ option.label }}
+          <span><ArrowText :text="option.label" /></span>
         </li>
       </ul>
     </Teleport>

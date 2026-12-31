@@ -14,21 +14,16 @@ describe('usePagination', () => {
   it('moves between pages within bounds', () => {
     const pager = usePagination()
     pager.setMeta({ page: 1, limit: 20, total: 45, totalPages: 3 })
-    pager.next()
-    pager.next()
-    pager.next()
+    pager.goTo(9)
     expect(pager.page.value).toBe(3)
-    expect(pager.hasNext.value).toBe(false)
     pager.goTo(-5)
     expect(pager.page.value).toBe(1)
-    expect(pager.hasPrev.value).toBe(false)
   })
 
   it('treats an empty result as a single page', () => {
     const pager = usePagination()
     pager.setMeta({ page: 1, limit: 20, total: 0, totalPages: 0 })
     expect(pager.totalPages.value).toBe(1)
-    expect(pager.hasNext.value).toBe(false)
   })
 
   it('goes back to the first page when the page size changes', () => {

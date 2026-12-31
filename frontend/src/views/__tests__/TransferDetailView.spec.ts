@@ -79,27 +79,22 @@ describe('TransferDetailView', () => {
   it('shows the received transfer on a page with every column', async () => {
     const wrapper = await mountPage()
     expect(transferService.get).toHaveBeenCalledWith('37')
-    expect(wrapper.get('[data-testid="transfer-title"]').text()).toBe('Transfer No. 37')
+    expect(wrapper.get('[data-testid="transfer-title"]').text()).toMatch(/^TRF-\d{4}-0037$/)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
-      'Product', 'Requested', 'Sent', 'Received', 'Short',
+      'Product',
+      'Requested',
+      'Sent',
+      'Received',
+      'Short',
     ])
-    expect(wrapper.get('[data-testid="detail-line-name"]').text()).toBe('ម៉ាស៊ីនទឹកក្រឡុក • LB-53027')
-    expect(wrapper.text()).toContain('Received by Administrator')
+    expect(wrapper.get('[data-testid="detail-line-name"]').text()).toBe('ម៉ាស៊ីនទឹកក្រឡុក')
+    expect(wrapper.get('[data-testid="detail-line-code"]').text()).toBe('LB-53027')
+    expect(wrapper.get('[data-testid="route-to"]').text()).toContain('Administrator')
 
-    // The reason opens under the product on a click, and closes again.
-    expect(wrapper.find('[data-testid="detail-line-reason"]').exists()).toBe(false)
-    const toggle = wrapper.get('[data-testid="detail-line-toggle"]')
-    expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(toggle.classes()).toContain('text-red-700') // a short line's product is red
-    // The arrow sits before the product name.
-    expect(toggle.element.firstElementChild?.getAttribute('data-testid')).toBe('detail-line-arrow')
-    await toggle.trigger('click')
-    const reason = wrapper.get('[data-testid="detail-line-reason"]')
-    expect(reason.findAll('p').map((p) => p.text())).toEqual(['Shortage reason', 'Damaged : Box crushed']) // no status line
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    await toggle.trigger('click')
-    expect(wrapper.find('[data-testid="detail-line-reason"]').exists()).toBe(false)
+    // A short line says why under its code, and its row is tinted.
+    expect(wrapper.get('[data-testid="detail-line-reason"]').text()).toBe('Damaged: Box crushed')
+    expect(wrapper.get('tbody tr').classes()).toContain('bg-red-50/50')
     expect(wrapper.get('a').attributes('href')).toBe('/transfers')
     expect(wrapper.find('[data-testid="transfer-export-png"]').exists()).toBe(true)
   })
@@ -112,7 +107,6 @@ describe('TransferDetailView', () => {
     const wrapper = await mountPage()
     expect(wrapper.find('button[aria-haspopup="menu"]').exists()).toBe(false)
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Write off')
-    await wrapper.get('[data-testid="detail-line-toggle"]').trigger('click')
     expect(wrapper.get('[data-testid="detail-line-reason"]').text()).not.toContain('Written off')
   })
 

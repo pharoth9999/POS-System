@@ -107,7 +107,7 @@ onMounted(load)
 
 <template>
   <section
-    class="relative mx-auto h-page max-w-[1600px] space-y-4 overflow-y-auto rounded-xl bg-white p-3 text-sm leading-[1.65] text-slate-900 sm:p-5 print:max-w-none print:rounded-none print:p-0"
+    class="relative h-page space-y-4 overflow-y-auto rounded-xl bg-white p-3 text-sm leading-[1.65] text-slate-900 sm:p-5 print:rounded-none print:p-0"
     :lang="locale"
   >
     <header class="flex flex-wrap items-start justify-between gap-4">

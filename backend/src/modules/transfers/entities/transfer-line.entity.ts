@@ -44,8 +44,8 @@ export enum ShortageResolution {
   '"qty_requested" IS NULL OR "qty_sent" IS NULL OR "qty_sent" = "qty_requested"',
 )
 @Check(
-  'CHK_transfer_lines_note_when_damaged_or_other',
-  `"reason" IS NULL OR "reason" NOT IN ('DAMAGED', 'OTHER') OR length(trim("receive_note")) > 0`,
+  'CHK_transfer_lines_note_when_other',
+  `"reason" IS NULL OR "reason" <> 'OTHER' OR length(trim("receive_note")) > 0`,
 )
 @Check('CHK_transfer_lines_qty_received_non_negative', '"qty_received" >= 0')
 // "reason: required when qty_short > 0", written on the base columns
@@ -93,7 +93,7 @@ export class TransferLine {
   @QuantityColumn({ nullable: true })
   qtyReceived: string | null;
 
-  /** GENERATED ALWAYS AS (qty_sent - qty_received) STORED. Read-only. */
+  /** GENERATED ALWAYS AS (qty_sent - qty_received) STORED. Read-only. Negative when more arrived. */
   @QuantityColumn({
     nullable: true,
     generatedType: 'STORED',
@@ -110,7 +110,7 @@ export class TransferLine {
   })
   reason: ShortageReason | null;
 
-  /** The receiver explains the shortage. Required when reason is DAMAGED or OTHER. */
+  /** The receiver explains the shortage. Required when reason is OTHER. */
   @Column({ type: 'text', nullable: true })
   receiveNote: string | null;
 
