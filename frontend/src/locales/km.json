@@ -667,11 +667,8 @@
     "paymentAmount": "ចំនួនទឹកប្រាក់",
     "paymentUsd": "គិតជា USD",
     "paymentNote": "កំណត់ចំណាំ",
-    "infoTitle": "ព័ត៌មានសមាជិក",
-    "salesTab": "ប្រវត្តិការទិញ ({count})",
-    "debtsTab": "ប្រវត្តិការសងប្រាក់ ({count})",
-    "salesCount": "{count} ការទិញ | {count} ការទិញ",
-    "debtsCount": "{count} ការសងប្រាក់ | {count} ការសងប្រាក់",
+    "salesTab": "ប្រវត្តិការទិញ",
+    "debtsTab": "ប្រវត្តិការសងប្រាក់",
     "historyTabsLabel": "ប្រវត្តិសមាជិក",
     "searchSalesPlaceholder": "ស្វែងរកលេខវិក្កយបត្រ…",
     "searchDebtsPlaceholder": "ស្វែងរកតាមវិធីបង់ ឬកំណត់ចំណាំ…",
@@ -680,7 +677,13 @@
       "CREDIT": "ជំពាក់",
       "PAID": "បានទូទាត់",
       "VOIDED": "បានលុបចោល"
-    }
+    },
+    "joinedOn": "ចុះឈ្មោះ {date}",
+    "toNextLevel": "ខ្វះ {amount} ទៀតដល់កម្រិត{level}",
+    "lastPurchase": "ទិញចុងក្រោយ {date}",
+    "noDebt": "គ្មានបំណុលទេ",
+    "fromReceipts": "ពី {count} វិក្កយបត្រ | ពី {count} វិក្កយបត្រ",
+    "view": "មើលព័ត៌មានលម្អិត"
   },
   "dashboard": {
     "filterPeriod": "តម្រងរយៈពេល",
@@ -821,7 +824,6 @@
     "currency": "USD / KHR",
     "amountToPay": "ចំនួនប្រាក់ដែលត្រូវសង",
     "note": "កំណត់ចំណាំ",
-    "confirmPayment": "រក្សាទុក",
     "paymentConflict": "មានបញ្ហាកើតឡើង។ សូមព្យាយាមម្តងទៀត។",
     "paymentInvalid": "សូមពិនិត្យឈ្មោះ និងលេខទូរស័ព្ទសមាជិក។",
     "serverError": "ម៉ាស៊ីនមេមិនអាចបញ្ជាក់ការទូទាត់នេះបានទេ។ សមតុល្យត្រូវបានផ្ទុកឡើងវិញ សូមពិនិត្យមុនពេលព្យាយាមម្តងទៀត។",
@@ -841,7 +843,10 @@
       "CASH": "សាច់ប្រាក់",
       "KHQR": "KHQR",
       "BANK": "ធនាគារ"
-    }
+    },
+    "hint": "សូមជ្រើសរើសវិធីបង់ប្រាក់ ហើយបញ្ចូលចំនួនប្រាក់ដែលបានបង់។",
+    "savePrint": "រក្សាទុក និងបោះពុម្ព",
+    "saveOnly": "រក្សាទុកដោយមិនបោះពុម្ព"
   },
   "salesHistory": {
     "searchPlaceholder": "លេខបង្កាន់ដៃ (ត្រឹមត្រូវ)…",

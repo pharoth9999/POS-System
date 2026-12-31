@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RequiredMark from '@/components/base/RequiredMark.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -12,8 +11,11 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import MetricCard from '@/components/base/MetricCard.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
+import DebtPaymentForm from '@/components/debts/DebtPaymentForm.vue'
 import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
+import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -22,10 +24,12 @@ import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { CreateDebtPaymentRequest, DebtPaymentResult, MemberDebtPayment, MemberDetail, MemberSale, TableColumn } from '@/types'
+import type { CreateDebtPaymentRequest, DebtPaymentResult, MemberDebtPayment, MemberDetail, MemberLevel, MemberSale, TableColumn } from '@/types'
 import { formatDate } from '@/utils/formatDate'
-import { money, toMoneyString, toWholeMoneyString } from '@/utils/money'
+import { nextLevel, unpaidReceiptCount } from '@/utils/memberSummary'
+import { money, toWholeMoneyString } from '@/utils/money'
 import { printReceipt } from '@/utils/print'
+import { formatQuantityGrouped } from '@/utils/quantity'
 
 type HistoryTab = 'sales' | 'debts'
 type SaleStatusKind = 'PAID' | 'CREDIT' | 'VOIDED'
@@ -46,7 +50,8 @@ const activeTab = ref<HistoryTab>('sales')
 const historySearch = ref('')
 const saleStatusFilter = ref<'' | SaleStatusKind>('')
 const historyPage = ref(1)
-const historyLimit = ref(5)
+const PAGE_SIZES = [5, 10, 20] as const
+const historyLimit = ref<number>(PAGE_SIZES[0])
 
 const editOpen = ref(false)
 const saving = ref(false)
@@ -69,11 +74,44 @@ const backRouteName = computed(() =>
   route.name === 'posMemberDetail' ? 'posMembers' : 'members',
 )
 
-const levelLabel = computed(() => {
-  const level = member.value?.level
-  if (!level) return t('members.noLevel')
+const { rate, load: loadRate } = useExchangeRate()
+const levels = ref<MemberLevel[]>([])
+
+function levelName(level: MemberLevel): string {
   const key = `members.levels.${level.name}`
   return te(key) ? t(key) : level.name
+}
+
+/** Under Total spend: what is left to the next level. Empty at the highest one, or until the levels load. */
+const levelHint = computed(() => {
+  if (!member.value || !levels.value.length) return ''
+  const next = nextLevel(levels.value, member.value.totalSpend)
+  return next
+    ? t('members.toNextLevel', { amount: format(next.remaining), level: levelName(next.level) })
+    : ''
+})
+
+/** Under Visits: the newest sale that wasn't voided (sales come newest first). */
+const lastPurchase = computed(() => {
+  const sale = member.value?.sales.find(({ status }) => status !== 'VOIDED')
+  return sale
+    ? t('members.lastPurchase', { date: formatDate(sale.createdAt, 'date', settings.intlLocale) })
+    : t('members.noSales')
+})
+
+const hasDebt = computed(() => !!member.value && money(member.value.debtBalance).gt(0))
+/** Under Debt balance: the debt in riel, and how many receipts it comes from. */
+const debtHint = computed(() => {
+  if (!member.value) return ''
+  if (!hasDebt.value) return t('members.noDebt')
+  const { debtBalance, sales } = member.value
+  const count = unpaidReceiptCount(sales, debtBalance)
+  return [
+    rate.value ? `${formatQuantityGrouped(toWholeMoneyString(money(debtBalance).times(rate.value)), settings.intlLocale)} ៛` : '',
+    count ? t('members.fromReceipts', { count }, count) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 })
 
 function saleStatusOf(sale: MemberSale): SaleStatusKind {
@@ -82,10 +120,10 @@ function saleStatusOf(sale: MemberSale): SaleStatusKind {
   return 'PAID'
 }
 
-const SALE_STATUS_STYLES: Record<SaleStatusKind, { pill: string; dot: string }> = {
-  PAID: { pill: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
-  CREDIT: { pill: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
-  VOIDED: { pill: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400' },
+const SALE_STATUS_STYLES: Record<SaleStatusKind, string> = {
+  PAID: 'bg-emerald-50 text-emerald-700',
+  CREDIT: 'bg-amber-50 text-amber-700',
+  VOIDED: 'bg-slate-100 text-slate-600',
 }
 
 const saleColumns = computed<TableColumn<MemberSale>[]>(() => [
@@ -141,6 +179,15 @@ const pagedDebtPayments = computed(() => {
   return filteredDebtPayments.value.slice(start, start + historyLimit.value)
 })
 
+const tabs = computed(() => [
+  { key: 'sales' as const, label: t('members.salesTab'), count: member.value?.sales.length ?? 0 },
+  {
+    key: 'debts' as const,
+    label: t('members.debtsTab'),
+    count: member.value?.debtPayments.length ?? 0,
+  },
+])
+
 watch([activeTab, historySearch, saleStatusFilter], () => {
   historyPage.value = 1
 })
@@ -176,16 +223,8 @@ async function loadPaymentExchangeRate() {
   }
 }
 
-function fillExactDebtPayment() {
-  if (!member.value) return
-  paymentForm.value.amount = paymentForm.value.currency === 'USD'
-    ? toMoneyString(member.value.debtBalance)
-    : paymentExchangeRate.value
-      ? toWholeMoneyString(money(member.value.debtBalance).times(paymentExchangeRate.value))
-      : ''
-}
 
-async function submitDebtPayment() {
+async function submitDebtPayment(print: boolean) {
   if (!member.value || paymentSaving.value) return
   paymentSaving.value = true
   paymentError.value = ''
@@ -200,7 +239,9 @@ async function submitDebtPayment() {
     activeTab.value = 'debts'
     historySearch.value = ''
     historyPage.value = 1
+    toast.success(t('members.debtPaymentRecorded'))
     await load()
+    if (!print) return
     try {
       await printReceipt('80mm')
     } catch {
@@ -298,15 +339,30 @@ watch(() => route.params.id, () => {
   paymentResult.value = null
   void load()
 })
-onMounted(() => void load())
+async function loadLevels() {
+  try {
+    levels.value = await memberService.listLevels()
+  } catch {
+    // Only the hint under Total spend needs them.
+  }
+}
+
+onMounted(() => {
+  void load()
+  void loadLevels()
+  void loadRate()
+})
 </script>
 
 <template>
-  <section class="space-y-5">
+  <!-- As on the transfer page: the back link, then one white card at least as tall as the screen. -->
+  <section
+    class="flex min-h-[calc(100dvh-var(--app-header-h,4.25rem)-var(--page-pad,2rem))] flex-col gap-4"
+  >
     <div>
       <RouterLink
         :to="{ name: backRouteName }"
-        class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand-600 hover:bg-brand-50 hover:text-brand-700"
+        class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600"
       >
         <BaseIcon name="chevron-left" class="size-4" />
         {{ t('members.backToList') }}
@@ -322,139 +378,102 @@ onMounted(() => void load())
       {{ t('common.loading') }}
     </div>
 
-    <template v-else-if="member">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ member.name }}</h1>
-          <MemberLevelBadge :level="member.level" />
+    <div
+      v-else-if="member"
+      class="min-w-0 flex-1 space-y-5 rounded-xl bg-white p-4 shadow-xs sm:p-5"
+    >
+      <!-- Who: name, level and contact details. -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
+        data-testid="member-profile"
+      >
+        <div class="flex min-w-0 items-center gap-4">
+          <span
+            class="grid size-16 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-600"
+            aria-hidden="true"
+          >
+            <BaseIcon name="member" class="size-7" />
+          </span>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 class="text-2xl font-bold tracking-tight break-words text-slate-900">
+                {{ member.name }}
+              </h1>
+              <MemberLevelBadge :level="member.level" />
+            </div>
+            <ul class="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
+              <li v-if="member.phone" class="flex items-center gap-2">
+                <BaseIcon name="phone" class="size-4 text-slate-500" />
+                <span class="sr-only">{{ t('members.phone') }}</span> {{ member.phone }}
+              </li>
+              <li class="flex items-center gap-2">
+                <BaseIcon name="debt" class="size-4 text-slate-500" />
+                <span class="sr-only">{{ t('members.code') }}</span> {{ member.code }}
+              </li>
+              <li class="flex items-center gap-2">
+                <BaseIcon name="calendar" class="size-4 text-slate-500" />
+                {{
+                  t('members.joinedOn', {
+                    date: formatDate(member.createdAt, 'date', settings.intlLocale),
+                  })
+                }}
+              </li>
+            </ul>
+          </div>
         </div>
-
-        <div class="flex flex-wrap gap-2">
-          <BaseButton v-if="money(member.debtBalance).gt(0)" @click="openDebtPayment">
-            {{ t('debts.pay') }}
-          </BaseButton>
-          <BaseButton v-if="auth.isAdmin" variant="secondary" @click="openEdit">
-            {{ t('catalog.edit') }}
-          </BaseButton>
-        </div>
+        <BaseButton v-if="auth.isAdmin" variant="secondary" @click="openEdit">
+          {{ t('catalog.edit') }}
+        </BaseButton>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-12">
-        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-5">
-          <div class="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <span class="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
-              <BaseIcon name="member" class="size-4" />
-            </span>
-            <span>{{ t('members.infoTitle') }}</span>
-          </div>
-          <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt class="text-m text-slate-500">{{ t('members.phone') }}</dt>
-              <dd class="mt-0.5 font-bold text-slate-900">{{ member.phone ?? '—' }}</dd>
-            </div>
-            <div>
-              <dt class="text-m text-slate-500">{{ t('members.createdAt') }}</dt>
-              <dd class="mt-0.5 font-bold text-slate-900">
-                {{ formatDate(member.createdAt, 'date', settings.intlLocale) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-m text-slate-500">{{ t('members.code') }}</dt>
-              <dd class="mt-0.5 font-mono font-bold text-slate-900">{{ member.code }}</dd>
-            </div>
-            <div>
-              <dt class="text-m text-slate-500">{{ t('members.level') }}</dt>
-              <dd class="mt-0.5 font-bold text-slate-900">{{ levelLabel }}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-3">
-          <div class="flex items-center gap-2.5">
-            <span class="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600">
-              <BaseIcon name="debt" class="size-4" />
-            </span>
-          </div>
-          <div class="mt-4">
-            <p class="text-m font-medium text-slate-500">{{ t('members.totalSpend') }}</p>
-            <p class="mt-1 text-2xl font-bold tabular-nums text-brand-600">
-              {{ format(member.totalSpend) }}
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
-          <div class="flex items-center gap-2.5">
-            <span class="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
-              <BaseIcon name="cart" class="size-4" />
-            </span>
-          </div>
-          <div class="mt-4">
-            <p class="text-m font-medium text-slate-500">{{ t('members.visits') }}</p>
-            <p class="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-              {{ member.visitCount }}
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
-          <div class="flex items-center gap-2.5">
-            <span class="grid size-8 place-items-center rounded-lg bg-red-50 text-red-600">
-              <BaseIcon name="debt" class="size-4" />
-            </span>
-          </div>
-          <div class="mt-4">
-            <p class="text-m font-medium text-slate-500">{{ t('members.debtBalance') }}</p>
-            <p
-              class="mt-1 text-2xl font-bold tabular-nums"
-              :class="money(member.debtBalance).gt(0) ? 'text-red-600' : 'text-slate-900'"
-            >
-              {{ format(member.debtBalance) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div
-          class="flex gap-2 border-b border-slate-100 px-3 sm:gap-6 sm:px-5"
-          role="tablist"
-          :aria-label="t('members.historyTabsLabel')"
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr]">
+        <MetricCard
+          icon="dashboard"
+          tone="green"
+          :label="t('members.totalSpend')"
+          :value="format(member.totalSpend)"
+          :note="levelHint"
+          data-testid="member-spend"
+        />
+        <MetricCard
+          icon="cart"
+          tone="blue"
+          :label="t('members.visits')"
+          :value="String(member.visitCount)"
+          :note="lastPurchase"
+          data-testid="member-visits"
+        />
+        <MetricCard
+          icon="debt"
+          tone="red"
+          class="sm:col-span-2 lg:col-span-1"
+          :label="t('members.debtBalance')"
+          :value="format(member.debtBalance)"
+          :note="debtHint"
+          data-testid="member-debt"
         >
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === 'sales'"
-            class="-mb-px min-w-0 flex-1 border-b-2 py-3.5 text-xs transition-colors sm:flex-none sm:text-sm"
-            :class="
-              activeTab === 'sales'
-                ? 'border-brand-600 font-semibold text-brand-600'
-                : 'border-transparent font-medium text-slate-500 hover:text-slate-800'
-            "
-            @click="setTab('sales')"
-          >
-            {{ t('members.salesTab', { count: member.sales.length }) }}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === 'debts'"
-            class="-mb-px min-w-0 flex-1 border-b-2 py-3.5 text-xs transition-colors sm:flex-none sm:text-sm"
-            :class="
-              activeTab === 'debts'
-                ? 'border-brand-600 font-semibold text-brand-600'
-                : 'border-transparent font-medium text-slate-500 hover:text-slate-800'
-            "
-            @click="setTab('debts')"
-          >
-            {{ t('members.debtsTab', { count: member.debtPayments.length }) }}
-          </button>
-        </div>
+          <template v-if="hasDebt" #action>
+            <BaseButton variant="danger" @click="openDebtPayment">{{ t('debts.pay') }}</BaseButton>
+          </template>
+        </MetricCard>
+      </div>
 
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <!-- The tabs, as the All / Short filter of a transfer, then search and status filter. -->
         <div class="flex flex-wrap items-center gap-3 p-4">
-          <p class="text-sm text-slate-500">
-            {{ t(activeTab === 'sales' ? 'members.salesCount' : 'members.debtsCount', activeTotal) }}
-          </p>
+          <div class="flex gap-2" role="tablist" :aria-label="t('members.historyTabsLabel')">
+            <BaseButton
+              v-for="tab in tabs"
+              :key="tab.key"
+              size="sm"
+              role="tab"
+              :variant="activeTab === tab.key ? 'primary' : 'secondary'"
+              :aria-selected="activeTab === tab.key"
+              @click="setTab(tab.key)"
+            >
+              {{ tab.label }} <span class="tabular-nums">{{ tab.count }}</span>
+            </BaseButton>
+          </div>
           <div class="hidden flex-1 sm:block" />
           <BaseSearchInput
             v-model="historySearch"
@@ -485,12 +504,13 @@ onMounted(() => void load())
           :empty-text="historySearch || saleStatusFilter ? t('members.emptyHistoryFiltered') : t('members.noSales')"
         >
           <template #cell-receiptNo="{ row }">
-            <span class="font-mono font-semibold text-slate-900">{{ row.receiptNo }}</span>
+            <span class="font-semibold text-slate-900">{{ row.receiptNo }}</span>
           </template>
           <template #cell-createdAt="{ row }">
-            <span class="whitespace-nowrap text-slate-600">
-              {{ formatDate(row.createdAt, 'datetime', settings.intlLocale) }}
-            </span>
+            <p class="text-slate-700">{{ formatDate(row.createdAt, 'date', settings.intlLocale) }}</p>
+            <p class="text-xs text-slate-500">
+              {{ formatDate(row.createdAt, 'time', settings.intlLocale) }}
+            </p>
           </template>
           <template #cell-total="{ row }">
             <span class="font-semibold tabular-nums text-slate-900">{{ format(row.total) }}</span>
@@ -501,20 +521,16 @@ onMounted(() => void load())
           <template #cell-creditAmount="{ row }">
             <span
               class="tabular-nums"
-              :class="money(row.creditAmount).gt(0) ? 'font-medium text-amber-700' : 'text-slate-500'"
+              :class="money(row.creditAmount).gt(0) ? 'font-semibold text-amber-700' : 'text-slate-500'"
             >
               {{ format(row.creditAmount) }}
             </span>
           </template>
           <template #cell-status="{ row }">
             <span
-              class="inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium"
-              :class="SALE_STATUS_STYLES[saleStatusOf(row)].pill"
+              class="inline-flex min-h-7 items-center rounded-full px-4 text-xs font-semibold"
+              :class="SALE_STATUS_STYLES[saleStatusOf(row)]"
             >
-              <span
-                class="size-1.5 rounded-full"
-                :class="SALE_STATUS_STYLES[saleStatusOf(row)].dot"
-              />
               {{ t(`members.saleStatuses.${saleStatusOf(row)}`) }}
             </span>
           </template>
@@ -549,18 +565,20 @@ onMounted(() => void load())
           <template #cell-note="{ row }">{{ row.note ?? '—' }}</template>
         </BaseTable>
 
+        <!-- Everything fits on the smallest page: no pager. -->
         <BasePagination
+          v-if="activeTotal > PAGE_SIZES[0]"
           class="border-t border-slate-100"
           :page="historyPage"
           :total-pages="activeTotalPages"
           :total="activeTotal"
           :limit="historyLimit"
-          :limit-options="[5, 10, 20]"
+          :limit-options="[...PAGE_SIZES]"
           @update:page="historyPage = $event"
           @update:limit="setLimit"
         />
       </div>
-    </template>
+    </div>
 
     <BaseModal :open="editOpen" :title="t('members.edit')" @update:open="closeEdit">
       <form class="flex flex-col" @submit.prevent="saveEdit">
@@ -597,64 +615,14 @@ onMounted(() => void load())
     </BaseModal>
 
     <BaseModal v-model:open="paymentOpen" :title="t('debts.payTitle')">
-      <form class="space-y-4" @submit.prevent="submitDebtPayment">
-        <div v-if="member" class="rounded-lg bg-slate-50 p-3 text-sm">
-          <p class="font-semibold text-slate-900">{{ member.name }} · {{ member.code }}</p>
-          <p class="mt-1 text-slate-600">
-            {{ t('debts.balance') }}: <strong>{{ format(member.debtBalance) }}</strong>
-          </p>
-        </div>
-        <label class="block text-sm font-medium text-slate-700">
-          {{ t('debts.method') }}
-          <select v-model="paymentForm.method" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3">
-            <option value="CASH">{{ t('debts.methods.CASH') }}</option>
-            <option value="KHQR">{{ t('debts.methods.KHQR') }}</option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-slate-700">
-          {{ t('debts.currency') }}
-          <select v-model="paymentForm.currency" class="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3" @change="paymentForm.amount = ''">
-            <option value="USD">USD</option>
-            <option value="KHR">KHR</option>
-          </select>
-        </label>
-        <div class="relative">
-          <label for="member-debt-payment-amount" class="block text-sm font-medium text-slate-700">
-            {{ t('debts.amountToPay') }} <RequiredMark />
-          </label>
-          <input
-            id="member-debt-payment-amount"
-            v-model="paymentForm.amount"
-            type="text"
-            inputmode="decimal"
-            pattern="[0-9]{1,12}([.][0-9]{1,2})?"
-            maxlength="15"
-            placeholder="0.00"
-            required
-            :disabled="paymentSaving"
-            class="mt-1 min-h-13 w-full rounded-lg border border-slate-300 bg-white pr-24 pl-3 text-xl font-semibold text-slate-900 shadow-xs outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100"
-          />
-          <BaseButton
-            type="button"
-            variant="ghost"
-            class="absolute right-1 bottom-1 !text-sm"
-            :disabled="paymentSaving || (paymentForm.currency === 'KHR' && !paymentExchangeRate)"
-            @click="fillExactDebtPayment"
-          >
-            <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
-          </BaseButton>
-        </div>
-        <BaseInput v-model="paymentForm.note" :label="t('debts.note')" optional :maxlength="500" />
-        <p v-if="paymentError" role="alert" class="text-sm text-red-600">
-          {{ t(paymentError, { status: paymentErrorStatus ?? '' }) }}
-        </p>
-        <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
-          <BaseButton variant="secondary" :disabled="paymentSaving" @click="paymentOpen = false">
-            {{ t('common.cancel') }}
-          </BaseButton>
-          <BaseButton type="submit" :loading="paymentSaving">{{ t('debts.confirmPayment') }}</BaseButton>
-        </div>
-      </form>
+      <DebtPaymentForm
+        v-model="paymentForm"
+        :member="member"
+        :rate="paymentExchangeRate"
+        :saving="paymentSaving"
+        :error="paymentError ? t(paymentError, { status: paymentErrorStatus ?? '' }) : ''"
+        @submit="submitDebtPayment"
+      />
     </BaseModal>
     <DebtPaymentReceiptPrint
       v-if="paymentResult"

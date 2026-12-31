@@ -2,7 +2,10 @@
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
 
-/** A summary figure: a tinted circle with an icon, and the label and value in that colour. */
+/**
+ * A summary figure: a tinted circle with an icon, and the label and value in that colour.
+ * The `action` slot holds a button on the right (Pay debt on the member page).
+ */
 defineProps<{
   icon: IconName
   label: string
@@ -21,8 +24,10 @@ const TONES = {
 
 <template>
   <article class="min-w-0 rounded-xl border border-slate-200 bg-white">
-    <div class="h-full p-3.5 sm:p-[18px] min-[1440px]:p-5">
-      <span class="flex items-center gap-4">
+    <div
+      class="flex h-full flex-wrap items-center justify-between gap-4 p-3.5 sm:p-[18px] min-[1440px]:p-5"
+    >
+      <span class="flex min-w-0 items-center gap-4">
         <span
           class="grid size-16 shrink-0 place-items-center rounded-full"
           :class="TONES[tone].circle"
@@ -40,6 +45,7 @@ const TONES = {
           <span v-if="note" class="mt-1 block text-xs text-slate-500">{{ note }}</span>
         </span>
       </span>
+      <slot name="action" />
     </div>
   </article>
 </template>

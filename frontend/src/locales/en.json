@@ -667,11 +667,8 @@
     "paymentAmount": "Amount",
     "paymentUsd": "USD equivalent",
     "paymentNote": "Note",
-    "infoTitle": "Member info",
-    "salesTab": "Purchases ({count})",
-    "debtsTab": "Debt payments ({count})",
-    "salesCount": "{count} purchase | {count} purchases",
-    "debtsCount": "{count} payment | {count} payments",
+    "salesTab": "Purchases",
+    "debtsTab": "Debt payments",
     "historyTabsLabel": "Member history",
     "searchSalesPlaceholder": "Search by receipt…",
     "searchDebtsPlaceholder": "Search by method or note…",
@@ -680,7 +677,13 @@
       "CREDIT": "Credit",
       "PAID": "Paid",
       "VOIDED": "Voided"
-    }
+    },
+    "joinedOn": "Joined {date}",
+    "toNextLevel": "{amount} more to reach {level}",
+    "lastPurchase": "Last purchase {date}",
+    "noDebt": "Nothing owed",
+    "fromReceipts": "from {count} receipt | from {count} receipts",
+    "view": "View details"
   },
   "dashboard": {
     "filterPeriod": "Filter period",
@@ -821,7 +824,6 @@
     "currency": "Payment currency",
     "amountToPay": "Amount to pay",
     "note": "Note",
-    "confirmPayment": "Record payment",
     "paymentConflict": "The balance changed or the payment exceeds the amount owed. Refresh and try again.",
     "paymentInvalid": "Enter a valid payment amount.",
     "serverError": "The server could not confirm this payment. The balance has been refreshed; check it before retrying.",
@@ -841,7 +843,10 @@
       "CASH": "Cash",
       "KHQR": "KHQR",
       "BANK": "Bank"
-    }
+    },
+    "hint": "Choose a payment method and enter the amount paid.",
+    "savePrint": "Save & print receipt",
+    "saveOnly": "Save without printing"
   },
   "salesHistory": {
     "searchPlaceholder": "Receipt (exact)…",
