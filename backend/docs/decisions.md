@@ -60,7 +60,7 @@ If we ever need to *read* Excel files, formulas or several sheets, switch to a m
 - A request can't exceed the sender's available stock (on hand − open requests), and it holds that amount until it's sent or cancelled.
 - The sender can't reject a request and must send exactly the requested amount. The requester can cancel before it's sent.
 - Direct sends without a request are still allowed.
-- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `DAMAGED` and `OTHER`. No photos.
+- Broken items are reported on receipt: received = good items, the rest is a `DAMAGED` shortage. Each line has a `receive_note`, required for `OTHER` (also for `DAMAGED` until 2026-12-31). No photos.
 
 Schema changes are planned in the DBML and not migrated yet:
 - `transfer_status.REQUESTED`;
@@ -183,3 +183,8 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 ## 2026-12-16 · Manual exchange rates
 
 Cashiers and admins set the active USD-to-KHR rate from POS Settings. Manual entries replace the previous automatic updates. Historical rates remain associated with their original transactions.
+
+## 2026-12-31: Receiving more than was sent takes the extra from the sender
+**Decision:** the receiver may confirm more than was sent. The extra leaves the sender's stock in the same transaction, and the transfer becomes `RECEIVED_OVER`. If the sender doesn't have the extra available, the receipt is refused (409).
+**Reason:** when 11 arrive and 10 were sent, the sender miscounted, and the extra item physically left its shelf. Adding it only at the receiver would create stock from nothing. The alternative, a second transfer for the extra, is easy to forget.
+**Trade-off:** a typing mistake can now move stock, so the receive window warns before confirming.

@@ -156,7 +156,7 @@ onMounted(async () => {
         :to="{ name: 'stock' }"
         class="inline-flex min-h-9 items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
       >
-        <span aria-hidden="true">←</span> {{ t('stockHistory.back') }}
+        <BaseIcon name="arrow-right" class="inline size-3.5 rotate-180 align-[-0.125em]" /> {{ t('stockHistory.back') }}
       </RouterLink>
       <h1 class="text-2xl font-bold text-slate-900">{{ t('stockHistory.title') }}</h1>
       <p class="mt-1 text-sm text-slate-500">{{ t('stockHistory.subtitle') }}</p>

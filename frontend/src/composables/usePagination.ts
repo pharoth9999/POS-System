@@ -18,8 +18,6 @@ export function usePagination(initial: { limit?: number } = {}) {
 
   const total = computed(() => meta.value?.total ?? 0)
   const totalPages = computed(() => Math.max(meta.value?.totalPages ?? 1, 1))
-  const hasPrev = computed(() => page.value > 1)
-  const hasNext = computed(() => page.value < totalPages.value)
 
   const query = computed<PaginationQuery>(() => ({
     page: page.value,
@@ -36,9 +34,6 @@ export function usePagination(initial: { limit?: number } = {}) {
     page.value = Math.min(Math.max(1, Math.trunc(target)), totalPages.value)
   }
 
-  const next = () => goTo(page.value + 1)
-  const prev = () => goTo(page.value - 1)
-
   /** A new page size: back to the first page, since the old page number means other rows. */
   function setLimit(next: number) {
     limit.value = next
@@ -54,16 +49,11 @@ export function usePagination(initial: { limit?: number } = {}) {
     page,
     limit,
     search,
-    meta,
     total,
     totalPages,
-    hasPrev,
-    hasNext,
     query,
     setMeta,
     goTo,
-    next,
-    prev,
     resetToFirstPage,
     setLimit,
   }

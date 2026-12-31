@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ArrowText from '@/components/base/ArrowText.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import { useToast } from '@/composables/useToast'
@@ -75,7 +76,7 @@ onMounted(load)
     data-testid="exchange-rate"
   >
     <div v-if="!embedded" class="mb-5 border-b border-slate-100 pb-4">
-      <h2 class="text-lg font-semibold text-slate-900">{{ t('settings.rate.title') }}</h2>
+      <h2 class="text-lg font-semibold text-slate-900"><ArrowText :text="t('settings.rate.title')" /></h2>
       <p class="mt-1 text-sm text-slate-500">{{ t('settings.rate.description') }}</p>
     </div>
 

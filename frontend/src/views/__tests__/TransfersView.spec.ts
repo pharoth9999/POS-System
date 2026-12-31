@@ -20,11 +20,9 @@ vi.mock('@/services/locationService', () => ({
 vi.mock('@/services/transferService', () => ({
   transferService: {
     list: vi.fn<typeof transferService.list>(),
-    shortages: vi.fn<typeof transferService.shortages>(),
     send: vi.fn<typeof transferService.send>(),
     cancel: vi.fn<typeof transferService.cancel>(),
     receive: vi.fn<typeof transferService.receive>(),
-    resolve: vi.fn<typeof transferService.resolve>(),
   },
 }))
 
@@ -151,21 +149,34 @@ describe('TransfersView', () => {
     const [first, second] = wrapper.findAll('tbody tr')
     const cells = (row: typeof first) => row!.findAll('td').map((td) => td.text())
     expect(cells(first).slice(0, 6)).toEqual([
-      'TRF-0001',
-      'Warehouse A → Warehouse B',
+      'TRF-2026-0001',
+      'Warehouse AWarehouse B',
       expect.stringMatching(/2026/),
       '2',
       '120.5',
       '—',
     ])
-    expect(cells(first)[6]).toBe('Requested')
-    expect(first!.find('td:nth-child(2) span').classes()).toContain('bg-brand-50')
+    expect(cells(first).slice(6, 8)).toEqual(['—', 'Requested'])
+    expect(first!.get('td:nth-child(2) svg').attributes('aria-label')).toBe('→')
 
-    expect(cells(second)[1]).toBe('Warehouse B → Shop C')
-    expect(second!.find('td:nth-child(2) span').classes()).toContain('bg-slate-100')
+    expect(cells(second)[1]).toBe('Warehouse BShop C')
     const received = second!.get('td:nth-child(6) span')
-    expect(received.text()).toBe('98 (−2)')
-    expect(received.classes()).toContain('text-orange-600')
+    expect(received.text()).toBe('98')
+    expect(cells(second)[6]).toBe('2')
+    expect(received.classes()).toContain('text-slate-700')
+  })
+
+  it('offers to receive an in-transit transfer, in place of the eye', async () => {
+    const inTransit = transfer('4', whA, whB, 'IN_TRANSIT', [line({ qtySent: '5.000' })])
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [inTransit],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    })
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="transfer-view"]').exists()).toBe(false)
+    await wrapper.get('button[aria-label="Receive: TRF-2026-0004"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
   })
 
   it('sends the status, route and search filters to the API', async () => {
@@ -183,11 +194,11 @@ describe('TransfersView', () => {
     )
 
     vi.useFakeTimers()
-    await wrapper.get('input[type="search"]').setValue(' TRF-0003 ')
+    await wrapper.get('input[type="search"]').setValue(' TRF-2026-0003 ')
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(transferService.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: 'TRF-0003' }),
+      expect.objectContaining({ search: 'TRF-2026-0003' }),
     )
   })
 
@@ -210,7 +221,9 @@ describe('TransfersView', () => {
 
   it('opens the details from › with the actions this user may take', async () => {
     const wrapper = await mountPage()
-    await wrapper.get('button[aria-label="Open transfer TRF-0001"]').trigger('click')
+    // The code and the eye icon both open the details.
+    expect(wrapper.findAll('[data-testid="transfer-view"]').length).toBeGreaterThan(0)
+    await wrapper.get('button[aria-label="Open transfer TRF-2026-0001"]').trigger('click')
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.findAll('button').map((b) => b.text())).toEqual(
       expect.arrayContaining(['Cancel request', 'Send']),
@@ -226,7 +239,7 @@ describe('TransfersView', () => {
     expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10, toLocationId: '3' })
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false) // no Shortages view
 
-    await wrapper.get('button[aria-label="Open transfer TRF-0005"]').trigger('click')
+    await wrapper.get('button[aria-label="Open transfer TRF-2026-0005"]').trigger('click')
     const buttons = wrapper
       .get('[role="dialog"]')
       .findAll('button')
@@ -238,7 +251,7 @@ describe('TransfersView', () => {
   it('opens a received transfer on its own page, not in the drawer', async () => {
     const wrapper = await mountPage()
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false) // no separate Shortages view
-    await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
+    await wrapper.get('button[aria-label="Open transfer TRF-2026-0003"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(currentRoute()).toEqual({ name: 'transferDetail', params: { id: '3' } })
@@ -250,7 +263,7 @@ describe('TransfersView', () => {
       meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
     })
     const wrapper = await mountPage('CASHIER', '/pos/transfers')
-    await wrapper.get('button[aria-label="Open transfer TRF-0003"]').trigger('click')
+    await wrapper.get('button[aria-label="Open transfer TRF-2026-0003"]').trigger('click')
     await flushPromises()
     expect(currentRoute()).toEqual({ name: 'posTransferDetail', params: { id: '3' } })
   })
@@ -264,6 +277,37 @@ describe('TransfersView', () => {
     expect(wrapper.find('table').exists()).toBe(false)
     expect(wrapper.text()).toContain(i18n.global.t('transfers.empty.history'))
     expect(wrapper.find('button[aria-label^="Open transfer"]').exists()).toBe(false)
+  })
+
+  it('counts transfers in transit in a banner that filters the list, and back', async () => {
+    const wrapper = await mountPage()
+    expect(transferService.list).toHaveBeenCalledWith({ page: 1, limit: 1, status: 'IN_TRANSIT' })
+    const banner = wrapper.get('[data-testid="in-transit-banner"]')
+    expect(banner.text()).toContain('2 transfers are in transit')
+
+    await choose(wrapper, 'Status', 'CANCELLED')
+    await banner.trigger('click')
+    await flushPromises()
+    expect(banner.attributes('aria-pressed')).toBe('true')
+    expect(transferService.list).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 10,
+      status: 'IN_TRANSIT',
+    })
+
+    await banner.trigger('click')
+    await flushPromises()
+    expect(banner.attributes('aria-pressed')).toBe('false')
+    expect(transferService.list).toHaveBeenLastCalledWith({ page: 1, limit: 10 })
+  })
+
+  it('has no banner when nothing is in transit', async () => {
+    vi.mocked(transferService.list).mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
+    })
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="in-transit-banner"]').exists()).toBe(false)
   })
 
   it('fills the screen: the card stretches and only the rows scroll', async () => {

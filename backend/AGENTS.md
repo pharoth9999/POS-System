@@ -122,10 +122,11 @@ the module's own folder and other modules' exported services. Use what exists. I
   - **A request ships at once** (since 2026-12-11): it goes straight to `IN_TRANSIT`, the stock leaves the sender, and `qty_requested` = `qty_sent`.
     There is no waiting `REQUESTED` step, no Send and no Cancel for new requests. Direct sends without a request are allowed too.
   - Requests, direct sends and stock out may only use **available** stock (on hand − held). Only requests still `REQUESTED` from before 2026-12-11 hold stock;
-    `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT`).
+    `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT` / `RECEIVED_OVER`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
-  - A shortage needs a `reason`. `DAMAGED` and `OTHER` also need a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
+  - A shortage needs a `reason`. `OTHER` also needs a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
     (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. `resolve` (`LOSS` / `RETURNED`) remains only for older `PENDING` lines.
+  - More than sent is accepted (since 2026-12-31): the extra also leaves the sender (it must be available there, else 409). `qty_short` is then negative.
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,
   adds members, records debt payments, and views stock at all locations (`GET /stock`, `GET /locations`).

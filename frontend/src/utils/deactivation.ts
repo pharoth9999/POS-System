@@ -1,7 +1,6 @@
-import type { ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import type { IsoDateString } from '@/types'
 
-export const DELETE_AFTER_DAYS = 10
+const DELETE_AFTER_DAYS = 10
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
@@ -16,17 +15,4 @@ export function daysLeftToDelete(
   const elapsed = Math.max(0, now - new Date(deactivatedAt).getTime())
   const remainingMs = DELETE_AFTER_DAYS * DAY_MS - elapsed
   return remainingMs <= 0 ? 0 : Math.ceil(remainingMs / DAY_MS)
-}
-
-/** Builds the Delete menu item: enabled in red at 0 days left, otherwise disabled with a countdown hint. */
-export function deleteActionItem(
-  deactivatedAt: IsoDateString | null,
-  label: string,
-  formatDaysLeft: (days: number) => string,
-  fallbackHint: string,
-): ActionMenuItem {
-  const daysLeft = daysLeftToDelete(deactivatedAt)
-  if (daysLeft === 0) return { key: 'delete', label, tone: 'danger' }
-  const hint = daysLeft === null ? fallbackHint : formatDaysLeft(daysLeft)
-  return { key: 'delete', label, disabled: true, hint, title: hint }
 }

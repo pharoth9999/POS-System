@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import type { MoneyString } from '@/types'
-import { lineTotal, percentDiscount, sumMoney, toMoneyString, type Money } from '@/utils/money'
+import { lineTotal, sumMoney, toMoneyString } from '@/utils/money'
 
 export interface CartLine {
   productId: string
@@ -23,22 +23,11 @@ export interface CartLine {
  */
 export const useCartStore = defineStore('cart', () => {
   const lines = ref<CartLine[]>([])
-  /** "0"-"100", up to 2 decimals. */
-  const discountPercent = ref('0')
-  const memberId = ref<string | null>(null)
-  const isCredit = ref(false)
-
-  const subtotalExact = computed<Money>(() =>
-    sumMoney(lines.value.map((line) => lineTotal(line.unitPrice, line.quantity))),
-  )
-  const discountExact = computed<Money>(() =>
-    percentDiscount(subtotalExact.value, discountPercent.value),
-  )
 
   /** Display strings, rounded once at the end. */
-  const subtotal = computed(() => toMoneyString(subtotalExact.value))
-  const discountAmount = computed(() => toMoneyString(discountExact.value))
-  const total = computed(() => toMoneyString(subtotalExact.value.minus(discountExact.value)))
+  const total = computed(() =>
+    toMoneyString(sumMoney(lines.value.map((line) => lineTotal(line.unitPrice, line.quantity)))),
+  )
   const lineTotals = computed<Record<string, MoneyString>>(() =>
     Object.fromEntries(
       lines.value.map((line) => [
@@ -47,7 +36,6 @@ export const useCartStore = defineStore('cart', () => {
       ]),
     ),
   )
-  const itemCount = computed(() => lines.value.length)
   const isEmpty = computed(() => lines.value.length === 0)
 
   function addItem(item: Omit<CartLine, 'quantity'>, quantity = '1') {
@@ -70,34 +58,18 @@ export const useCartStore = defineStore('cart', () => {
     lines.value = lines.value.filter((line) => line.productId !== productId)
   }
 
-  /** Throws RangeError outside 0-100 (checked by utils/money). */
-  function setDiscountPercent(percent: string) {
-    percentDiscount('0', percent)
-    discountPercent.value = percent
-  }
-
   function clear() {
     lines.value = []
-    discountPercent.value = '0'
-    memberId.value = null
-    isCredit.value = false
   }
 
   return {
     lines,
-    discountPercent,
-    memberId,
-    isCredit,
-    subtotal,
-    discountAmount,
     total,
     lineTotals,
-    itemCount,
     isEmpty,
     addItem,
     setQuantity,
     removeItem,
-    setDiscountPercent,
     clear,
   }
 })

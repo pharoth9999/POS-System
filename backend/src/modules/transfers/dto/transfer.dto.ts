@@ -79,7 +79,7 @@ export class ReceiveLineDto {
   @ApiProperty({
     example: '27',
     description:
-      'Arrived in good condition. Decimal string >= 0, at most qtySent. Less than qtySent is a shortage.',
+      'Arrived in good condition. Decimal string >= 0. Less than qtySent is a shortage; more also takes the extra from the sender (409 if it is not available there).',
   })
   @IsDecimalString({ integerDigits: 9, scale: 3, positive: false })
   qtyReceived: string;
@@ -95,7 +95,7 @@ export class ReceiveLineDto {
   @ApiPropertyOptional({
     example: 'Box crushed in transport, 3 bottles broken',
     description:
-      'Required for DAMAGED and OTHER, optional for MISSING and MISCOUNT',
+      'Required for OTHER, optional for the other reasons',
   })
   @Optional()
   @Transform(trim)

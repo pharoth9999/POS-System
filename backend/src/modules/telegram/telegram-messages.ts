@@ -10,7 +10,13 @@ import { OutboxKind } from './entities/telegram-outbox.entity.js';
 /** Written by TransfersService for each step (docs/features/transfers.md). */
 export interface TransferPayload {
   transferId: string;
-  event: 'REQUESTED' | 'CANCELLED' | 'SENT' | 'RECEIVED' | 'RECEIVED_SHORT';
+  event:
+    | 'REQUESTED'
+    | 'CANCELLED'
+    | 'SENT'
+    | 'RECEIVED'
+    | 'RECEIVED_SHORT'
+    | 'RECEIVED_OVER';
   from: string;
   to: string;
   fromName?: string;
@@ -82,6 +88,7 @@ const EVENT: Record<TransferPayload['event'], string> = {
   SENT: '🚚 បានផ្ញើស្តុក',
   RECEIVED: '✅ បានទទួលស្តុកគ្រប់',
   RECEIVED_SHORT: '⚠️ បានទទួលស្តុកខ្វះ',
+  RECEIVED_OVER: '⚠️ បានទទួលស្តុកលើស',
   CANCELLED: '❌ បានបោះបង់សំណើ',
 };
 
@@ -147,8 +154,13 @@ export function transferMessage(p: TransferPayload): string {
       case 'SENT':
         return `• ${name}: ${qty(line.qtySent)}`;
       default: {
-        const short = line.qtyShort && new Decimal(line.qtyShort).gt(0);
-        if (!short) return `• ${name}: ${qty(line.qtyReceived)}`;
+        const short = new Decimal(line.qtyShort ?? 0);
+        if (short.isNegative())
+          return (
+            `• ${name}: ផ្ញើ ${qty(line.qtySent)} · ទទួល ${qty(line.qtyReceived)} · ` +
+            `<b>លើស ${short.negated().toString()}</b>`
+          );
+        if (short.isZero()) return `• ${name}: ${qty(line.qtyReceived)}`;
         const reason = line.reason ? (REASON[line.reason] ?? line.reason) : '';
         const note = line.receiveNote
           ? ` — ${escapeHtml(line.receiveNote)}`

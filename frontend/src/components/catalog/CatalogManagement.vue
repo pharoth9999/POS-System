@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -148,17 +147,10 @@ async function save(values: CatalogEntryValues) {
   )
 }
 
-/** Delete is offered only for an entry no product uses; otherwise it's disabled and says why. */
-function deleteItem(row: Row): ActionMenuItem {
+/** Why this entry can't be deleted (a product uses it); undefined when it can. */
+function deleteBlockedReason(row: Row): string | undefined {
   const count = row.productCount ?? 0
-  if (count === 0) return { key: 'delete', label: t('catalog.delete'), tone: 'danger' }
-  return {
-    key: 'delete',
-    label: t('catalog.delete'),
-    disabled: true,
-    hint: t('catalog.usedBy', { count }, count),
-    title: t('catalog.deleteBlocked', { count }, count),
-  }
+  return count ? t('catalog.deleteBlocked', { count }, count) : undefined
 }
 
 function onAction(row: Row, key: string) {
@@ -274,8 +266,8 @@ async function confirmStatus() {
             :name="row.nameKm"
             :disabled="saving"
             deletable
-            :delete-disabled="deleteItem(row).disabled"
-            :delete-title="deleteItem(row).title"
+            :delete-disabled="!!deleteBlockedReason(row)"
+            :delete-title="deleteBlockedReason(row)"
             @edit="onAction(row, 'edit')"
             @delete="onAction(row, 'delete')"
           />

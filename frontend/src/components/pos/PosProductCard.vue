@@ -53,11 +53,16 @@ function onAdd() {
     @click="onAdd"
     @animationend.self="popping = false"
   >
-    <div class="relative grid h-32 w-full place-items-center overflow-hidden bg-slate-100 sm:h-40">
+    <!-- shrink-0: the picture keeps its height however tight the grid is. -->
+    <div
+      class="relative grid h-40 w-full shrink-0 place-items-center overflow-hidden sm:h-48"
+      :class="product.thumbnailUrl ? 'bg-white' : 'bg-slate-100'"
+    >
       <img
         v-if="product.thumbnailUrl"
-        :src="product.thumbnailUrl"
-        class="size-full object-cover"
+        :src="product.imageUrl ?? product.thumbnailUrl"
+        loading="lazy"
+        class="absolute inset-0 size-full object-contain px-2 pt-9 pb-1"
         :alt="displayName(product)"
       />
       <span v-else class="text-4xl font-semibold text-slate-300" aria-hidden="true">{{

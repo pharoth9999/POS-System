@@ -27,7 +27,7 @@ export class TelegramOutbox {
   kind: OutboxKind;
 
   /**
-   * STOCK_TRANSFER: transfer_id, event (REQUESTED/CANCELLED/SENT/RECEIVED/RECEIVED_SHORT),
+   * STOCK_TRANSFER: transfer_id, event (REQUESTED/CANCELLED/SENT/RECEIVED/RECEIVED_SHORT/RECEIVED_OVER),
    * from/to location, lines (product, qty_sent, qty_received, qty_short), user, time.
    */
   @Column({ type: 'jsonb' })

@@ -74,6 +74,20 @@ describe('telegram messages', () => {
     expect(text).toContain('👤 admin');
   });
 
+  it('says how many more arrived than were sent', () => {
+    const text = transferMessage(
+      transfer('RECEIVED_OVER', [
+        line({
+          qtySent: '10.000',
+          qtyReceived: '11.000',
+          qtyShort: '-1.000',
+        }),
+      ]),
+    );
+    expect(text).toContain('⚠️ បានទទួលស្តុកលើស #12');
+    expect(text).toContain('ផ្ញើ 10 · ទទួល 11 · <b>លើស 1</b>');
+  });
+
   it('lists short lines with sent, received, short, reason and note', () => {
     const text = transferMessage(
       transfer('RECEIVED_SHORT', [

@@ -2,26 +2,55 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import TransferRouteCards from '@/components/transfers/TransferRouteCards.vue'
 import { useTransferDetail } from '@/composables/useTransferDetail'
 import type { TableColumn, Transfer, TransferLine } from '@/types'
-import { formatQuantity } from '@/utils/quantity'
+import { formatQuantity, quantityGreaterThan } from '@/utils/quantity'
+import { lineOver } from '@/utils/transferRules'
 
 /**
- * One transfer, read only: route, who did each step, the note and the product lines. Used by the
- * transfer drawer and the transfer page (received transfers).
+ * One transfer, read only: the From / To cards, the note and the product lines. The body of
+ * the transfer page (received transfers).
  */
 const props = defineProps<{ transfer: Transfer }>()
 
 const { t } = useI18n()
-const { steps, unit } = useTransferDetail()
+const { unit } = useTransferDetail()
 
 type Row = TransferLine & { name: string }
+const isOver = (line: TransferLine) => quantityGreaterThan(lineOver(line), '0')
+/** The filter above the table: every product, or only those that arrived short or over. */
+type Filter = 'all' | 'short' | 'over'
+const MATCHES: Record<Filter, (line: TransferLine) => boolean> = {
+  all: () => true,
+  short: (line) => line.reason !== null,
+  over: isOver,
+}
+const filter = ref<Filter>('all')
 const rows = computed<Row[]>(() =>
-  props.transfer.lines.map((line) => ({ ...line, name: line.product.nameKm })),
+  props.transfer.lines
+    .filter(MATCHES[filter.value])
+    .map((line) => ({ ...line, name: line.product.nameKm })),
 )
+/** Short and Over show only when there are such lines; without either there is no filter. */
+const filters = computed(() =>
+  [
+    { key: 'all' as const, label: t('transfers.detail.allProducts') },
+    { key: 'short' as const, label: t('transfers.columns.short') },
+    { key: 'over' as const, label: t('transfers.detail.over') },
+  ]
+    .map((option) => ({
+      ...option,
+      count: props.transfer.lines.filter(MATCHES[option.key]).length,
+    }))
+    .filter((option) => option.key === 'all' || option.count),
+)
+const rowClass = (row: Row) =>
+  row.reason ? 'bg-red-50/50' : isOver(row) ? 'bg-amber-50/50' : undefined
 /**
  * Until the receiver confirms, only the product and how many were asked for matter (a request ships
  * at once, so sent = requested); a direct send shows Sent instead. After receipt, every column.
@@ -43,15 +72,6 @@ const columns = computed<TableColumn<Row>[]>(() => {
   ]
 })
 
-/** A short line opens under itself (click its product) to show the reason, note and decision. */
-const open = ref(new Set<string>())
-function toggle(line: TransferLine) {
-  const next = new Set(open.value)
-  if (next.has(line.id)) next.delete(line.id)
-  else next.add(line.id)
-  open.value = next
-}
-const isOpen = (line: Row) => Boolean(line.reason) && open.value.has(line.id)
 /** The product whose image is open full screen. */
 const viewing = ref<Row | null>(null)
 const viewerOpen = computed({
@@ -60,26 +80,32 @@ const viewerOpen = computed({
     if (!value) viewing.value = null
   },
 })
-const hasShortLines = computed(() => props.transfer.lines.some((line) => line.reason))
 </script>
 
 <template>
-  <div class="min-w-0 space-y-4 break-words">
-    <p class="font-medium text-slate-800">
-      {{
-        t('transfers.routeLabel', {
-          from: transfer.fromLocation.name,
-          to: transfer.toLocation.name,
-        })
-      }}
-    </p>
-    <ul class="space-y-1 text-sm text-slate-600">
-      <li v-for="step in steps(transfer)" :key="step.key">{{ step.text }}</li>
-    </ul>
+  <div class="flex min-w-0 flex-col gap-4 break-words">
+    <TransferRouteCards :transfer="transfer" />
     <p v-if="transfer.note" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
       {{ transfer.note }}
     </p>
+    <div
+      v-if="filters.length > 1"
+      class="flex shrink-0 justify-end gap-2"
+      data-testid="line-filter"
+    >
+      <BaseButton
+        v-for="option in filters"
+        :key="option.key"
+        size="sm"
+        :variant="filter === option.key ? 'primary' : 'secondary'"
+        :aria-pressed="filter === option.key"
+        @click="filter = option.key"
+      >
+        {{ option.label }} <span class="tabular-nums">{{ option.count }}</span>
+      </BaseButton>
+    </div>
     <BaseTable
+      fill
       :columns="columns"
       :rows="rows"
       row-key="id"
@@ -87,48 +113,14 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
       tabindex="0"
       role="region"
       :aria-label="t('transfers.columns.product')"
-      :is-expanded="isOpen"
+      :row-class="rowClass"
     >
       <template #cell-name="{ row }">
-        <button
-          v-if="row.reason"
-          type="button"
-          class="-mx-1 inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-left text-red-700 font-semibold"
-          :aria-expanded="open.has(row.id)"
-          data-testid="detail-line-toggle"
-          @click="toggle(row)"
-        >
-          <BaseIcon
-            name="chevron-right"
-            class="size-4 shrink-0 text-slate-500 transition-transform"
-            :class="open.has(row.id) && 'rotate-90'"
-            data-testid="detail-line-arrow"
-          />
-          <span
-            class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
-          >
-            <img
-              v-if="row.product.thumbnailUrl"
-              :src="row.product.thumbnailUrl"
-              alt=""
-              loading="lazy"
-              class="size-full object-contain"
-              data-testid="detail-line-image"
-            />
-            <BaseIcon v-else name="photo" class="size-5 text-slate-300" />
-          </span>
-          <span data-testid="detail-line-name">
-            <span class="font-medium">{{ row.name }}</span> • {{ row.product.code }}
-          </span>
-        </button>
-        <!-- min-h-11 like the short lines' button, so every row has the same height. -->
-        <p v-else class="flex min-h-11 items-center gap-2 text-slate-800 font-semibold">
-          <!-- Keeps the names in line with the short lines' arrows. -->
-          <span v-if="hasShortLines" class="size-4 shrink-0" aria-hidden="true" />
+        <div class="flex items-center gap-3">
           <button
             v-if="row.product.imageUrl || row.product.thumbnailUrl"
             type="button"
-            class="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+            class="relative grid size-12 shrink-0 place-items-center self-start overflow-hidden rounded-lg border border-slate-200 bg-white"
             :aria-label="t('products.image.view', { name: row.name })"
             @click="viewing = row"
           >
@@ -142,37 +134,51 @@ const hasShortLines = computed(() => props.transfer.lines.some((line) => line.re
           </button>
           <span
             v-else
-            class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+            class="grid size-12 shrink-0 place-items-center self-start rounded-lg border border-slate-200 bg-slate-50"
           >
             <BaseIcon name="photo" class="size-5 text-slate-300" />
           </span>
-          <span data-testid="detail-line-name">
-            <span class="font-medium">{{ row.name }}</span> • {{ row.product.code }}
-          </span>
-        </p>
+          <div class="min-w-0">
+            <p class="font-semibold text-slate-900" data-testid="detail-line-name">
+              {{ row.name }}
+            </p>
+            <p class="text-slate-500" data-testid="detail-line-code">{{ row.product.code }}</p>
+            <!-- Why it arrived short, with what the receiver wrote. -->
+            <p v-if="row.reason" class="mt-1 text-red-700" data-testid="detail-line-reason">
+              <span class="font-semibold">{{ t(`transfers.reasons.${row.reason}`) }}</span
+              ><template v-if="row.receiveNote">: {{ row.receiveNote }}</template>
+            </p>
+            <p
+              v-else-if="isOver(row)"
+              class="mt-1 font-semibold text-amber-700"
+              data-testid="detail-line-over"
+            >
+              {{ t('transfers.receive.extra', { qty: formatQuantity(lineOver(row)) }) }}
+            </p>
+          </div>
+        </div>
       </template>
       <template #cell-qtyRequested="{ row }">
-        {{ formatQuantity(row.qtyRequested) }}
-        <span v-if="row.qtyRequested !== null" class="text-xs text-slate-500">{{ unit(row) }}</span>
+        <span class="font-semibold">{{ formatQuantity(row.qtyRequested) }}</span
+        ><span v-if="row.qtyRequested !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
       </template>
       <template #cell-qtySent="{ row }">
-        {{ formatQuantity(row.qtySent) }}
-        <span v-if="row.qtySent !== null" class="text-xs text-slate-500">{{ unit(row) }}</span>
+        <span class="font-semibold">{{ formatQuantity(row.qtySent) }}</span
+        ><span v-if="row.qtySent !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
       </template>
-      <template #cell-qtyReceived="{ row }">{{ formatQuantity(row.qtyReceived) }}</template>
+      <template #cell-qtyReceived="{ row }">
+        <span class="font-semibold">{{ formatQuantity(row.qtyReceived) }}</span
+        ><span v-if="row.qtyReceived !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
+      </template>
       <template #cell-qtyShort="{ row }">
-        <span :class="row.reason && 'font-semibold text-red-700'">{{
-          formatQuantity(row.qtyShort)
+        <template v-if="row.reason">
+          <span class="font-semibold text-red-700">{{ formatQuantity(row.qtyShort) }}</span
+          ><span class="text-red-700">{{ ` ${unit(row)}` }}</span>
+        </template>
+        <!-- An extra is a negative shortage in the database: nothing is short. -->
+        <span v-else class="text-slate-500">{{
+          isOver(row) ? '0' : formatQuantity(row.qtyShort)
         }}</span>
-      </template>
-      <template #expanded="{ row }">
-        <div class="space-y-1 text-sm" data-testid="detail-line-reason">
-          <p class="font-medium text-slate-700">{{ t('transfers.columns.reason') }}</p>
-          <p class="text-slate-800">
-            {{ t(`transfers.reasons.${row.reason}`)
-            }}<template v-if="row.receiveNote"> : {{ row.receiveNote }}</template>
-          </p>
-        </div>
       </template>
     </BaseTable>
     <BaseImageViewer

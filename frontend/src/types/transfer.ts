@@ -7,6 +7,7 @@ export const TransferStatus = {
   IN_TRANSIT: 'IN_TRANSIT',
   RECEIVED: 'RECEIVED',
   RECEIVED_SHORT: 'RECEIVED_SHORT',
+  RECEIVED_OVER: 'RECEIVED_OVER',
   CANCELLED: 'CANCELLED',
 } as const
 export type TransferStatus = (typeof TransferStatus)[keyof typeof TransferStatus]
@@ -21,7 +22,7 @@ export const ShortageReason = {
 export type ShortageReason = (typeof ShortageReason)[keyof typeof ShortageReason]
 
 /** Reasons that need a receive note saying what happened. */
-export const NOTE_REQUIRED_REASONS: readonly ShortageReason[] = ['DAMAGED', 'OTHER']
+export const NOTE_REQUIRED_REASONS: readonly ShortageReason[] = ['OTHER']
 
 export type ShortageResolution = 'PENDING' | 'LOSS' | 'RETURNED'
 
@@ -55,7 +56,7 @@ export interface TransferLine {
   qtySent: QuantityString | null
   /** Null until received. Received = arrived in good condition. */
   qtyReceived: QuantityString | null
-  /** qtySent − qtyReceived, computed by the database. */
+  /** qtySent − qtyReceived, computed by the database. Negative when more arrived than was sent. */
   qtyShort: QuantityString | null
   reason: ShortageReason | null
   receiveNote: string | null
@@ -87,14 +88,6 @@ export interface Transfer {
   lines: TransferLine[]
 }
 
-/** GET /transfers/shortages: a short line with its transfer (without lines). */
-export interface PendingShortage extends TransferLine {
-  transfer: Omit<
-    Transfer,
-    'lines' | 'createdByUser' | 'sentByUser' | 'receivedByUser' | 'cancelledByUser'
-  >
-}
-
 /** backend: modules/transfers/dto/transfer.dto.ts */
 export interface TransferListQuery extends PaginationQuery {
   status?: TransferStatus
@@ -118,8 +111,4 @@ export interface ReceiveLineRequest {
 
 export interface ReceiveTransferRequest {
   lines: ReceiveLineRequest[]
-}
-
-export interface ResolveShortageRequest {
-  resolution: 'LOSS' | 'RETURNED'
 }

@@ -12,8 +12,6 @@ export interface CategoryPickerOption {
   label: string
   /** Extra text the list search matches, e.g. both names. Defaults to the label. */
   searchText?: string
-  /** Shown at the end of the row, e.g. how many products the category has. */
-  count?: number
 }
 
 /** The chosen category id; '' means all categories. */
@@ -160,9 +158,6 @@ onBeforeUnmount(() => {
               @click="choose(option.id)"
             >
               <span class="min-w-0 truncate">{{ option.label }}</span>
-              <span v-if="option.count !== undefined" class="shrink-0 text-xs text-slate-500">{{
-                option.count
-              }}</span>
             </button>
           </li>
         </ul>

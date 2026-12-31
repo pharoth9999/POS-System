@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import AlertBanner from '@/components/base/AlertBanner.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
@@ -351,19 +352,16 @@ async function saveStockOut() {
     </header>
 
     <!-- Click to list only those products; click again for all of them. -->
-    <button
+    <AlertBanner
       v-if="!loading && lowCount > 0"
-      type="button"
-      :aria-pressed="lowOnly"
-      class="mx-4 mt-4 flex min-h-11 shrink-0 items-center gap-3 rounded-lg border bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100"
-      :class="lowOnly ? 'border-amber-500 ring-1 ring-amber-500' : 'border-amber-200'"
+      class="mt-4"
+      icon="cube"
+      :message="t('stock.lowStockBanner', { count: lowCount }, lowCount)"
+      :action="t(lowOnly ? 'common.showAll' : 'common.showThem')"
+      :pressed="lowOnly"
       data-testid="low-stock-banner"
       @click="toggleLowOnly"
-    >
-      <BaseIcon name="cube" class="size-5" />
-      <span class="flex-1">{{ t('stock.lowStockBanner', { count: lowCount }, lowCount) }}</span>
-      <span class="underline">{{ t(lowOnly ? 'stock.showAll' : 'stock.showLow') }}</span>
-    </button>
+    />
 
     <section class="flex min-h-0 min-w-0 flex-1 flex-col">
       <!-- Search on the left, filters on the right. -->

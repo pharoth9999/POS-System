@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import TransferDetailModal from '@/components/transfers/TransferDetailModal.vue'
 import { i18n } from '@/locales'
-import { useSettingsStore } from '@/stores/settingsStore'
 import type { Transfer } from '@/types'
 import { saveFile } from '@/utils/download'
 import { renderListImage } from '@/utils/listImage'
@@ -71,75 +70,31 @@ async function mountOpen(shown: Transfer = transfer) {
 describe('TransferDetailModal', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  const headers = (w: Awaited<ReturnType<typeof mountOpen>>) =>
-    w.findAll('thead th').map((th) => th.text())
-
-  it("shows each product's thumbnail, or a placeholder when it has no image", async () => {
-    const [first, second] = transfer.lines
-    const withImage = {
-      ...transfer,
-      lines: [
-        {
-          ...first,
-          product: {
-            ...first?.product,
-            thumbnailUrl: '/img/1-thumb.webp',
-            imageUrl: '/img/1.webp',
-          },
-        },
-        second,
-      ],
-    } as Transfer
-    const wrapper = await mountOpen(withImage)
-
-    const images = wrapper.findAll('[data-testid="detail-line-image"]')
-    expect(images).toHaveLength(1)
-    expect(images[0]?.attributes('src')).toBe('/img/1-thumb.webp')
+  it('is laid out like the send confirmation: route, total and steps, then the products', async () => {
+    const wrapper = await mountOpen()
+    expect(wrapper.get('h2').text()).toMatch(/^TRF-\d{4}-0004$/)
+    expect(wrapper.findAll('dd').map((dd) => dd.text())).toEqual(['Warehouse A', 'Warehouse B'])
+    expect(wrapper.text()).toContain('Requested') // status
+    expect(wrapper.text()).toContain('3 units')
+    expect(wrapper.text()).toContain('For the weekend')
+    expect(wrapper.text()).toContain('Requested by Administrator')
+    expect(wrapper.get('h3').text()).toBe('2 products')
+    const rows = wrapper.findAll('[data-testid="transfer-line"]')
+    expect(rows.map((row) => row.findAll('span').map((cell) => cell.text()))).toEqual([
+      ['ម៉ាស៊ីនទឹកក្រឡុក', 'LB-53027', '× 2'],
+      ['ចង្ក្រានហ្គាស', 'GAS-004529', '× 1'],
+    ])
   })
 
-  it('shows only Product and Requested until the transfer is received', async () => {
-    const inTransit = {
+  it('shows the sent amounts for a direct send', async () => {
+    const direct = {
       ...transfer,
       status: 'IN_TRANSIT',
-      lines: transfer.lines.map((l) => ({ ...l, qtySent: l.qtyRequested })),
+      lines: transfer.lines.map((l) => ({ ...l, qtySent: '5.000', qtyRequested: null })),
     } as unknown as Transfer
-    const shown = await mountOpen(inTransit)
-    expect(headers(shown)).toEqual(['Product', 'Requested'])
-    expect(shown.findAll('tbody tr').map((tr) => tr.findAll('td')[1]!.text())).toEqual([
-      '2 item',
-      '1 item',
-    ])
-    useSettingsStore().setLocale('km')
-    await flushPromises()
-    expect(shown.findAll('tbody tr').map((tr) => tr.findAll('td')[1]!.text())).toEqual([
-      '2 គ្រឿង',
-      '1 គ្រឿង',
-    ])
-    useSettingsStore().setLocale('en')
-    await flushPromises()
-    expect(shown.findAll('[data-testid="detail-line-name"]').map((p) => p.text())).toEqual([
-      'ម៉ាស៊ីនទឹកក្រឡុក • LB-53027',
-      'ចង្ក្រានហ្គាស • GAS-004529',
-    ])
-
-    const direct = {
-      ...inTransit,
-      lines: inTransit.lines.map((l) => ({ ...l, qtyRequested: null })),
-    } as unknown as Transfer
-    expect(headers(await mountOpen(direct))).toEqual(['Product', 'Sent'])
-
-    const received = {
-      ...inTransit,
-      status: 'RECEIVED',
-      lines: inTransit.lines.map((l) => ({ ...l, qtyReceived: l.qtyRequested, qtyShort: '0.000' })),
-    } as unknown as Transfer
-    expect(headers(await mountOpen(received))).toEqual([
-      'Product',
-      'Requested',
-      'Sent',
-      'Received',
-      'Short',
-    ])
+    const wrapper = await mountOpen(direct)
+    expect(wrapper.text()).toContain('10 units')
+    expect(wrapper.get('[data-testid="transfer-line"]').text()).toContain('× 5')
   })
 
   it('saves the product list as a PNG named after the transfer', async () => {
@@ -148,7 +103,7 @@ describe('TransferDetailModal', () => {
     await flushPromises()
 
     const image = vi.mocked(renderListImage).mock.calls[0]![0]
-    expect(image.title).toBe('Transfer No. 4')
+    expect(image.title).toMatch(/^TRF-\d{4}-0004$/)
     expect(image.subtitle).toBe('Warehouse A → Warehouse B')
     expect(image.meta).toEqual([
       expect.stringContaining('Requested by Administrator'),
@@ -169,7 +124,7 @@ describe('TransferDetailModal', () => {
     await wrapper.get('[data-testid="transfer-export-png"]').trigger('click')
     await flushPromises()
     expect(vi.mocked(renderListImage).mock.calls[1]![0].columns[3]!.label).toBe('ចំនួន')
-    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), 'TRF-0004.png')
+    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), 'TRF-2026-0004.png')
   })
 
   it('shows an error and saves nothing when the image cannot be made', async () => {

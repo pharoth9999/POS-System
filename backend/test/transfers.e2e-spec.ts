@@ -21,7 +21,10 @@ interface LineBody {
   reason: string | null;
   receiveNote: string | null;
   resolution: string | null;
-  product: { code: string; unit?: { nameKm: string; abbreviation: string | null } };
+  product: {
+    code: string;
+    unit?: { nameKm: string; abbreviation: string | null };
+  };
 }
 interface TransferBody {
   id: string;
@@ -107,7 +110,11 @@ describe('Transfers (e2e)', () => {
    * Turns a short line back into one written before 2026-12-11, still waiting in IN_TRANSIT for an
    * admin: puts the shortage back in transit (with its movement, so the ledger stays consistent).
    */
-  const legacyPending = async (lineId: string, productId: string, short: string) => {
+  const legacyPending = async (
+    lineId: string,
+    productId: string,
+    short: string,
+  ) => {
     await db.query(
       `INSERT INTO stock_movements (product_id, location_id, qty_change, type, ref_type)
        VALUES ($1, $2, $3, 'TRANSFER_RETURN', 'transfer')`,
@@ -436,10 +443,10 @@ describe('Transfers (e2e)', () => {
       ); // p2 missing
       await receive({
         lines: [
-          { productId: p1, qtyReceived: '21' },
+          { productId: p1, qtyReceived: '21', reason: 'MISCOUNT' },
           { productId: p2, qtyReceived: '5' },
         ],
-      }).expect(400); // more than sent
+      }).expect(400); // a reason is only for short lines
       await receive({
         lines: [
           { productId: p1, qtyReceived: '17' },
@@ -448,12 +455,12 @@ describe('Transfers (e2e)', () => {
       }).expect(400); // short without reason
       const noNote = await receive({
         lines: [
-          { productId: p1, qtyReceived: '17', reason: 'DAMAGED' },
+          { productId: p1, qtyReceived: '17', reason: 'OTHER' },
           { productId: p2, qtyReceived: '5' },
         ],
       }).expect(400);
       expect(noNote.body.message).toEqual([
-        `product ${p1}: DAMAGED needs a receiveNote saying what happened`,
+        `product ${p1}: OTHER needs a receiveNote saying what happened`,
       ]);
       await receive({
         lines: [
@@ -509,7 +516,9 @@ describe('Transfers (e2e)', () => {
         .expect(200)) as { body: { items: Array<{ id: string }> } };
       expect(pending.items.map((l) => l.id)).not.toContain(damagedLine.id);
       expect(pending.items.map((l) => l.id)).not.toContain(missingLine.id);
-      await post(`/lines/${damagedLine.id}/resolve`, { resolution: 'LOSS' }).expect(409);
+      await post(`/lines/${damagedLine.id}/resolve`, {
+        resolution: 'LOSS',
+      }).expect(409);
     });
 
     it('still resolves an older line waiting in IN_TRANSIT: LOSS and RETURNED, once each', async () => {
@@ -564,6 +573,71 @@ describe('Transfers (e2e)', () => {
       expect(await qty('WH_A', p1)).toBe('65.000');
     });
 
+    it('counts a transfer with both short and extra lines as short', async () => {
+      // The tests above used up p2 at WH_A.
+      await http()
+        .post('/api/stock/in')
+        .set('Cookie', admin)
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: loc.WH_A,
+          reason: 'e2e more stock',
+          lines: lines([p2, '30']),
+        })
+        .expect(201);
+      const { body: sent } = (await post(
+        '',
+        req('WH_A', 'WH_B', [p1, '3'], [p2, '3']),
+      ).expect(201)) as { body: TransferBody };
+      const { body } = (await post(`/${sent.id}/receive`, {
+        lines: [
+          { productId: p1, qtyReceived: '2', reason: 'MISCOUNT' },
+          { productId: p2, qtyReceived: '4' },
+        ],
+      }).expect(200)) as { body: TransferBody };
+      expect(body.status).toBe('RECEIVED_SHORT');
+      expect(body.lines.map((l) => l.qtyShort)).toEqual(['1.000', '-1.000']);
+    });
+
+    it('receives more than sent: the extra also leaves the sender', async () => {
+      const send = async (quantity: string) =>
+        (
+          (await post('', req('WH_A', 'WH_B', [p2, quantity])).expect(201)) as {
+            body: TransferBody;
+          }
+        ).body.id;
+      const receive = (id: string, qtyReceived: string) =>
+        post(`/${id}/receive`, { lines: [{ productId: p2, qtyReceived }] });
+      const [a, b, transit] = [
+        Number(await qty('WH_A', p2)),
+        Number(await qty('WH_B', p2)),
+        Number(await qty('IN_TRANSIT', p2)),
+      ];
+
+      const { body } = (await receive(await send('10'), '11').expect(200)) as {
+        body: TransferBody;
+      };
+      expect(body.status).toBe('RECEIVED_OVER');
+      expect(body.lines[0]).toMatchObject({
+        qtySent: '10.000',
+        qtyReceived: '11.000',
+        qtyShort: '-1.000',
+        reason: null,
+        resolution: null,
+      });
+      expect(Number(await qty('WH_A', p2))).toBe(a - 11);
+      expect(Number(await qty('WH_B', p2))).toBe(b + 11);
+      expect(Number(await qty('IN_TRANSIT', p2))).toBe(transit);
+
+      // The sender has nothing left for the extra: refused, and nothing changes.
+      const all = await send(String(a - 11));
+      const refused = await receive(all, String(a - 10)).expect(409);
+      expect(refused.body.message[0]).toContain('WH_A has only 0.000');
+      expect(Number(await qty('WH_B', p2))).toBe(b + 11);
+      await receive(all, String(a - 11)).expect(200);
+      expect(Number(await qty('WH_B', p2))).toBe(b + a);
+    });
+
     it('keeps every balance equal to its movements', async () => {
       await expectLedgerConsistent(p1);
       await expectLedgerConsistent(p2);
@@ -605,7 +679,44 @@ describe('Transfers (e2e)', () => {
       ).toContain(id);
       expect((await list(`trf${id}`)).map((t) => t.id)).toContain(id);
       expect((await list(id)).map((t) => t.id)).toContain(id);
+      const year = new Intl.DateTimeFormat('en-GB', {
+        year: 'numeric',
+        timeZone: 'Asia/Phnom_Penh',
+      }).format(new Date());
+      const code = `TRF-${year}-${id.padStart(4, '0')}`;
+      expect((await list(code)).map((t) => t.id)).toContain(id);
+      expect(await list(`TRF-2000-${id}`)).toEqual([]);
       expect(await list(`no-such-product-${run}`)).toEqual([]);
+    });
+
+    it('pages by transfer, not by product line', async () => {
+      const older = await legacyRequest('WH_A', 'WH_B', [p1, '1'], [p2, '1']);
+      const newer = await legacyRequest('WH_A', 'WH_B', [p2, '1'], [p1, '1']);
+      try {
+        const { body } = (await http()
+          .get('/api/transfers')
+          .query({ page: 1, limit: 2 })
+          .set('Cookie', admin)
+          .expect(200)) as {
+          body: { items: TransferBody[]; meta: { total: number } };
+        };
+        expect(body.items.map((t) => t.id)).toEqual([newer, older]);
+        const [row] = (await db.query(
+          `SELECT count(*)::int AS total FROM transfers`,
+        )) as Array<{ total: number }>;
+        expect(body.meta.total).toBe(row!.total);
+        // Each transfer keeps all its lines, in product order.
+        for (const transfer of body.items)
+          expect(transfer.lines.map((l) => l.productId)).toEqual([p1, p2]);
+      } finally {
+        await db.query(
+          `DELETE FROM transfer_lines WHERE transfer_id = ANY($1)`,
+          [[older, newer]],
+        );
+        await db.query(`DELETE FROM transfers WHERE id = ANY($1)`, [
+          [older, newer],
+        ]);
+      }
     });
 
     it('lists by status and location', async () => {
@@ -630,8 +741,12 @@ describe('Transfers (e2e)', () => {
     it('queues a Telegram message for every event', async () => {
       const rows = (await db.query(
         `SELECT payload->>'event' AS event FROM telegram_outbox
-         WHERE kind = 'STOCK_TRANSFER' AND payload->'lines' @> $1::jsonb`,
-        [JSON.stringify([{ productId: p1 }])],
+         WHERE kind = 'STOCK_TRANSFER'
+         AND (payload->'lines' @> $1::jsonb OR payload->'lines' @> $2::jsonb)`,
+        [
+          JSON.stringify([{ productId: p1 }]),
+          JSON.stringify([{ productId: p2 }]),
+        ],
       )) as Array<{ event: string }>;
       expect(new Set(rows.map((r) => r.event))).toEqual(
         new Set([
@@ -640,6 +755,7 @@ describe('Transfers (e2e)', () => {
           'SENT',
           'RECEIVED',
           'RECEIVED_SHORT',
+          'RECEIVED_OVER',
         ]),
       );
     });

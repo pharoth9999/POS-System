@@ -9,12 +9,8 @@ import type { Receipt } from '@/types'
 const RECEIPT: Receipt = {
   number: 'R-0001',
   issuedAt: '2026-12-11T07:32:00.000Z',
-  shopName: 'Shop C',
   cashierName: 'Dara',
   lines: [{ code: 'FAN-001', name: 'Baby Fan', quantity: '1', unitPrice: '15.00', lineTotal: '15.00' }],
-  subtotal: '15.00',
-  discountPercent: '0',
-  discountAmount: '0.00',
   total: '15.00',
   totalKhr: '61500',
   payments: [{ direction: 'IN', currency: 'USD', amount: '15.00' }],

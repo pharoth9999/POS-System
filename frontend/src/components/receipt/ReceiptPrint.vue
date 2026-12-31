@@ -95,12 +95,6 @@ function receiptQuantity(value: string) {
     </table>
 
     <dl class="receipt-totals tabular">
-      <template v-if="receipt.discountPercent !== '0'">
-        <dt>{{ t('receipt.subtotal') }}</dt>
-        <dd>{{ money(receipt.subtotal) }}</dd>
-        <dt>{{ t('receipt.discount', { percent: receipt.discountPercent }) }}</dt>
-        <dd>−{{ money(receipt.discountAmount) }}</dd>
-      </template>
       <dt class="receipt-grand-total">{{ t('receipt.total') }}</dt>
       <dd class="receipt-grand-total">{{ money(receipt.total) }}</dd>
       <dt>{{ t('receipt.totalKhr') }}</dt>

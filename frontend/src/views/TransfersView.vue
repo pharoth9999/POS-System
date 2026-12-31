@@ -3,8 +3,11 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AlertBanner from '@/components/base/AlertBanner.vue'
+import ArrowText from '@/components/base/ArrowText.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
@@ -32,18 +35,18 @@ import { formatDate } from '@/utils/formatDate'
 import { formatQuantity, quantityGreaterThan } from '@/utils/quantity'
 import {
   canDo,
-  isWarehouseRoute,
   routesFor,
   transferCode,
   transferTotals,
+  isReceived,
   type TransferAction,
 } from '@/utils/transferRules'
 
 /**
  * Transfers WH_A → WH_B → SHOP_C (backend/docs/features/transfers.md), in the shared table
  * design: count, route / status filters and search on top, rows that scroll, the pager below.
- * A row's › opens its details, where the actions are (send, receive, cancel, and for the admin,
- * resolving short lines). Used in both layouts: the admin sees everything; the cashier,
+ * A row's code opens its details, where the actions are (send, receive, cancel).
+ * Used in both layouts: the admin sees everything; the cashier,
  * under /pos, sees transfers to Shop C and can request, cancel and receive them.
  */
 type TransferRow = Transfer & {
@@ -52,6 +55,7 @@ type TransferRow = Transfer & {
   items: number
   sent: string
   received: string
+  missing: string
   open: string
 }
 
@@ -125,7 +129,39 @@ const listQuery = computed<TransferListQuery>(() => {
   }
 })
 
+/** Every transfer still on the way (the cashier's: to Shop C), whatever the filters show. */
+const inTransitCount = ref(0)
+async function countInTransit() {
+  const shopC = byCode.value.get('SHOP_C')
+  try {
+    const page = await transferService.list({
+      page: 1,
+      limit: 1,
+      status: TransferStatus.IN_TRANSIT,
+      ...(!isAdmin.value && shopC ? { toLocationId: shopC.id } : {}),
+    })
+    inTransitCount.value = page.meta.total
+  } catch {
+    // The banner is extra; load() reports a failing API.
+  }
+}
+
+/** Is the list showing exactly what the banner counts? */
+const inTransitOnly = computed(
+  () => status.value === TransferStatus.IN_TRANSIT && !routeFilter.value && !search.value,
+)
+function toggleInTransitOnly() {
+  const show = !inTransitOnly.value
+  // Clear the other filters, so the table lists everything the banner counted.
+  clearTimeout(searchTimer)
+  search.value = ''
+  pager.search.value = ''
+  routeFilter.value = ''
+  status.value = show ? TransferStatus.IN_TRANSIT : ''
+}
+
 async function load() {
+  void countInTransit()
   const current = ++sequence
   loading.value = true
   pageError.value = ''
@@ -134,7 +170,7 @@ async function load() {
     if (current !== sequence) return
     transfers.value = page.items
     pager.setMeta(page.meta)
-    // Keep an open detail in step after an action (e.g. a resolved short line).
+    // Keep an open detail in step after an action.
     if (selected.value)
       selected.value = page.items.find((item) => item.id === selected.value!.id) ?? selected.value
   } catch (error: unknown) {
@@ -168,7 +204,7 @@ const transferRows = computed<TransferRow[]>(() =>
     const totals = transferTotals(transfer)
     return {
       ...transfer,
-      code: transferCode(transfer.id),
+      code: transferCode(transfer),
       routeLabel: t('transfers.routeLabel', {
         from: transfer.fromLocation.name,
         to: transfer.toLocation.name,
@@ -176,6 +212,7 @@ const transferRows = computed<TransferRow[]>(() =>
       items: transfer.lines.length,
       sent: totals.sent,
       received: totals.received ?? '',
+      missing: totals.short,
       open: '',
     }
   }),
@@ -187,13 +224,13 @@ const transferColumns = computed<TableColumn<TransferRow>[]>(() => [
   { key: 'items', label: t('transfers.columns.items') },
   { key: 'sent', label: t('transfers.columns.sent') },
   { key: 'received', label: t('transfers.columns.received') },
+  { key: 'missing', label: t('transfers.columns.missing') },
   { key: 'status', label: t('transfers.columns.status'), align: 'center' },
   { key: 'open', label: '', align: 'right', class: 'w-14' },
 ])
 
 const can = (action: TransferAction, transfer: Transfer) => canDo(role.value, action, transfer)
-const shortBy = (row: TransferRow) => transferTotals(row).short
-const isShort = (row: TransferRow) => quantityGreaterThan(shortBy(row), '0')
+const isShort = (row: TransferRow) => quantityGreaterThan(row.missing, '0')
 
 function openForm(mode: 'request' | 'sendDirect') {
   void router.push({
@@ -203,13 +240,11 @@ function openForm(mode: 'request' | 'sendDirect') {
 }
 
 function onReceived(transfer: Transfer) {
-  toast.success(
-    t(
-      transfer.status === 'RECEIVED_SHORT'
-        ? 'transfers.toast.receivedShort'
-        : 'transfers.toast.received',
-    ),
-  )
+  const done: Partial<Record<TransferStatus, string>> = {
+    RECEIVED_SHORT: 'transfers.toast.receivedShort',
+    RECEIVED_OVER: 'transfers.toast.receivedOver',
+  }
+  toast.success(t(done[transfer.status] ?? 'transfers.toast.received'))
   void load()
 }
 
@@ -220,7 +255,7 @@ function onConflict() {
 
 /** A received transfer opens on its own page; the others (still to act on) in the drawer. */
 function showDetail(transfer: Transfer) {
-  if (transfer.status === 'RECEIVED' || transfer.status === 'RECEIVED_SHORT') {
+  if (isReceived(transfer)) {
     void router.push({
       name: route.name === 'posTransfers' ? 'posTransferDetail' : 'transferDetail',
       params: { id: transfer.id },
@@ -306,23 +341,33 @@ async function runConfirm() {
       </button>
     </p>
 
-    <div
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
-    >
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 p-4">
         <p class="text-sm text-slate-500">
-          {{ t('common.total') }} • {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
+          {{ t('common.total') }} •
+          {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
         </p>
         <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="isAdmin" variant="outline" @click="openForm('sendDirect')">
-          {{ t('transfers.sendDirect') }}
-        </BaseButton>
-        <BaseButton @click="openForm('request')">
-          <BaseIcon name="add" class="size-4" />
-          {{ t('transfers.requestStock') }}
-        </BaseButton>
+          <BaseButton v-if="isAdmin" variant="outline" @click="openForm('sendDirect')">
+            {{ t('transfers.sendDirect') }}
+          </BaseButton>
+          <BaseButton @click="openForm('request')">
+            <BaseIcon name="add" class="size-4" />
+            {{ t('transfers.requestStock') }}
+          </BaseButton>
         </div>
       </div>
+      <AlertBanner
+        v-if="inTransitCount > 0"
+        icon="transfer"
+        tone="brand"
+        :message="t('transfers.list.inTransitBanner', { count: inTransitCount }, inTransitCount)"
+        :action="t(inTransitOnly ? 'common.showAll' : 'common.showThem')"
+        :pressed="inTransitOnly"
+        data-testid="in-transit-banner"
+        @click="toggleInTransitOnly"
+      />
+
       <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
@@ -353,89 +398,113 @@ async function runConfirm() {
             {{ t(`transfers.status.${value}`) }}
           </option>
         </BaseSelect>
-
       </div>
-      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
-      <p
-        v-if="!loading && !transferRows.length"
-        class="flex min-h-40 flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500"
+      <div
+        class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300"
       >
-        {{
-          search || status || routeFilter
-            ? t('transfers.list.emptyFiltered')
-            : t('transfers.empty.history')
-        }}
-      </p>
-      <BaseTable
-        v-else
-        min-width="52rem"
-        tabindex="0"
-        role="region"
-        :aria-label="t('nav.transfers')"
-        :columns="transferColumns"
-        :rows="transferRows"
-        row-key="id"
-        :loading="loading"
-        flush
-        :empty-text="
-          search || status || routeFilter
-            ? t('transfers.list.emptyFiltered')
-            : t('transfers.empty.history')
-        "
-        fill
-      >
-        <template #cell-code="{ row }">
-          <span class="font-semibold whitespace-nowrap text-slate-900">{{ row.code }}</span>
-        </template>
-        <template #cell-routeLabel="{ row }">
-          <span
-            class="inline-flex min-h-7 items-center rounded-md px-3 text-xs font-medium whitespace-nowrap"
-            :class="
-              isWarehouseRoute(row) ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'
-            "
-          >
-            {{ row.routeLabel }}
-          </span>
-        </template>
-        <template #cell-createdAt="{ row }">
-          <p class="whitespace-nowrap text-slate-700">
-            {{ formatDate(row.createdAt, 'date', settings.intlLocale) }}
-          </p>
-          <p class="text-xs text-slate-400">
-            {{ formatDate(row.createdAt, 'time', settings.intlLocale) }}
-          </p>
-        </template>
-        <template #cell-items="{ row }">
-          <span class="text-slate-700">{{ row.items }}</span>
-        </template>
-        <template #cell-sent="{ row }">
-          <span class="font-medium text-slate-800">{{ formatQuantity(row.sent) }}</span>
-        </template>
-        <template #cell-received="{ row }">
-          <span v-if="!row.received" class="text-slate-400">—</span>
-          <span v-else-if="isShort(row)" class="font-semibold text-orange-600">
-            {{ formatQuantity(row.received) }} (−{{ formatQuantity(shortBy(row)) }})
-          </span>
-          <span v-else class="font-semibold text-emerald-700">{{
-            formatQuantity(row.received)
-          }}</span>
-        </template>
-        <template #cell-status="{ row }">
-          <TransferStatusBadge :status="row.status" />
-        </template>
-        <template #cell-open="{ row }">
-          <BaseButton
-            variant="ghost"
-            size="sm"
-            class="!px-2"
-            :aria-label="t('transfers.list.open', { code: row.code })"
-            :title="t('transfers.actions.view')"
-            @click="showDetail(row)"
-          >
-            <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
-          </BaseButton>
-        </template>
-      </BaseTable>
+        <p
+          v-if="!loading && !transferRows.length"
+          class="flex min-h-40 flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500"
+        >
+          {{
+            search || status || routeFilter
+              ? t('transfers.list.emptyFiltered')
+              : t('transfers.empty.history')
+          }}
+        </p>
+        <BaseTable
+          v-else
+          min-width="52rem"
+          tabindex="0"
+          role="region"
+          :aria-label="t('nav.transfers')"
+          :columns="transferColumns"
+          :rows="transferRows"
+          row-key="id"
+          :row-class="() => 'hover:bg-brand-50'"
+          :loading="loading"
+          flush
+          :empty-text="
+            search || status || routeFilter
+              ? t('transfers.list.emptyFiltered')
+              : t('transfers.empty.history')
+          "
+          fill
+        >
+          <template #cell-code="{ row }">
+            <button
+              type="button"
+              class="-ml-2 min-h-11 rounded-lg px-2 font-semibold whitespace-nowrap text-brand-700"
+              :aria-label="t('transfers.list.open', { code: row.code })"
+              @click="showDetail(row)"
+            >
+              {{ row.code }}
+            </button>
+          </template>
+          <template #cell-routeLabel="{ row }">
+            <span class="text-md font-semibold whitespace-nowrap text-slate-700">
+              <ArrowText :text="row.routeLabel" />
+            </span>
+          </template>
+          <template #cell-createdAt="{ row }">
+            <p class="whitespace-nowrap text-slate-700">
+              {{ formatDate(row.createdAt, 'date', settings.intlLocale) }}
+              {{ formatDate(row.createdAt, 'time', settings.intlLocale) }}
+            </p>
+          </template>
+          <template #cell-items="{ row }">
+            <span class="text-slate-700">{{ row.items }}</span>
+          </template>
+          <template #cell-sent="{ row }">
+            <span class="font-medium text-slate-800">{{ formatQuantity(row.sent) }}</span>
+          </template>
+          <template #cell-received="{ row }">
+            <span v-if="!row.received" class="text-slate-400">—</span>
+            <span
+              v-else
+              class="font-semibold"
+              :class="
+                isShort(row)
+                  ? 'text-slate-700'
+                  : row.status === 'RECEIVED_OVER'
+                    ? 'text-amber-700'
+                    : 'text-emerald-700'
+              "
+            >
+              {{ formatQuantity(row.received) }}
+            </span>
+          </template>
+          <template #cell-missing="{ row }">
+            <span v-if="isShort(row)" class="font-semibold text-red-600">
+              {{ formatQuantity(row.missing) }}
+            </span>
+            <span v-else class="text-slate-400">—</span>
+          </template>
+          <template #cell-status="{ row }">
+            <TransferStatusBadge :status="row.status" />
+          </template>
+          <template #cell-open="{ row }">
+            <!-- On its way and this user can confirm it: receive. The code still opens the details. -->
+            <BaseIconButton
+              v-if="row.status === 'IN_TRANSIT' && can('receive', row)"
+              icon="cubeCheck"
+              icon-class="size-6"
+              :label="t('transfers.actions.receive')"
+              :name="row.code"
+              data-testid="transfer-receive"
+              @click="startReceive(row)"
+            />
+            <BaseIconButton
+              v-else
+              icon="eye"
+              icon-class="size-5"
+              :label="t('transfers.actions.view')"
+              :name="row.code"
+              data-testid="transfer-view"
+              @click="showDetail(row)"
+            />
+          </template>
+        </BaseTable>
       </div>
 
       <BasePagination

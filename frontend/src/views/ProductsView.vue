@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ActionMenuItem } from '@/components/base/BaseActionMenu.vue'
 import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -211,17 +210,10 @@ function usageSummary(usage: ProductUsage): string {
   return new Intl.ListFormat(settings.intlLocale, { type: 'conjunction' }).format(parts)
 }
 
-/** Delete only for a product nothing uses; otherwise disabled, saying what uses it. */
-function deleteItem(row: Row): ActionMenuItem {
+/** Why this product can't be deleted (what uses it); undefined when nothing does. */
+function deleteBlockedReason(row: Row): string | undefined {
   const summary = usageSummary(row.usage)
-  if (!summary) return { key: 'delete', label: t('catalog.delete'), tone: 'danger' }
-  return {
-    key: 'delete',
-    label: t('catalog.delete'),
-    disabled: true,
-    hint: t('products.usage.hint', { summary }),
-    title: t('products.usage.blocked', { summary }),
-  }
+  return summary ? t('products.usage.blocked', { summary }) : undefined
 }
 
 function onAction(row: Row, key: string) {
@@ -470,8 +462,8 @@ async function exportProducts(format: string) {
               :disabled="saving"
               :edit-disabled="!catalogReady"
               deletable
-              :delete-disabled="deleteItem(row).disabled"
-              :delete-title="deleteItem(row).title"
+              :delete-disabled="!!deleteBlockedReason(row)"
+              :delete-title="deleteBlockedReason(row)"
               @edit="onAction(row, 'edit')"
               @delete="onAction(row, 'delete')"
             />
