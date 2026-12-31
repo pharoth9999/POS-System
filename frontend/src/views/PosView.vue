@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -63,13 +63,8 @@ const memberError = ref('')
 const error = ref('')
 const busy = ref(false)
 const paymentOpen = ref(false)
+/** The last sale's receipt. It stays mounted after printing: the browser may render its preview late. */
 const receipt = ref<Receipt | null>(null)
-const receiptOpen = computed({
-  get: () => !!receipt.value,
-  set: (open: boolean) => {
-    if (!open) receipt.value = null
-  },
-})
 // Shared with the top bar's rate pill, so a rate edited there updates the totals here.
 const { rate: exchangeRate, load: loadRate } = useExchangeRate()
 const totalKhr = computed(() => {
@@ -114,9 +109,14 @@ const errorText = (e: unknown) => {
   return t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
 }
 
+/** Prints the sale just made. The sale is already saved, so a print problem only shows its own message. */
 async function printCurrentReceipt() {
-  if (!receipt.value) return
-  await printReceipt(settings.receiptPaperSize)
+  try {
+    await nextTick()
+    await printReceipt(settings.receiptPaperSize)
+  } catch {
+    toast.error(t('pos.printFailed'))
+  }
 }
 
 async function loadProducts() {
@@ -211,7 +211,7 @@ async function createMember() {
   }
 }
 
-/** Checks out with the tender from the payment dialog; anything not paid goes on the member's debt. */
+/** Checks out with the tender from the payment dialog, then prints the receipt; anything not paid goes on the member's debt. */
 async function pay(payments: SaleTender[]) {
   if (busy.value || cart.isEmpty) return
   busy.value = true
@@ -258,6 +258,7 @@ async function pay(payments: SaleTender[]) {
     paymentOpen.value = false
     cart.clear()
     toast.success(t('pos.saleComplete'))
+    await printCurrentReceipt()
     await loadProducts()
   } catch (e) {
     toast.error(errorText(e))
@@ -475,34 +476,6 @@ async function pay(payments: SaleTender[]) {
       :busy="busy"
       @submit="pay"
     />
-    <BaseModal v-model:open="receiptOpen" :title="t('pos.receiptReady')" size="sm">
-      <p>{{ receipt?.number }}</p>
-      <fieldset class="mt-4">
-        <legend class="mb-2 text-sm font-medium text-slate-700">{{ t('pos.paper') }}</legend>
-        <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.paper')">
-          <BaseButton
-            :variant="settings.receiptPaperSize === '80mm' ? 'primary' : 'secondary'"
-            :aria-pressed="settings.receiptPaperSize === '80mm'"
-            data-testid="receipt-paper-80mm"
-            @click="settings.setReceiptPaperSize('80mm')"
-          >
-            80 mm
-          </BaseButton>
-          <BaseButton
-            :variant="settings.receiptPaperSize === 'A4' ? 'primary' : 'secondary'"
-            :aria-pressed="settings.receiptPaperSize === 'A4'"
-            data-testid="receipt-paper-a4"
-            @click="settings.setReceiptPaperSize('A4')"
-          >
-            A4
-          </BaseButton>
-        </div>
-      </fieldset>
-      <template #footer>
-        <BaseButton variant="secondary" @click="receipt = null">{{ t('common.close') }}</BaseButton>
-        <BaseButton @click="printCurrentReceipt">{{ t('pos.print') }}</BaseButton>
-      </template>
-    </BaseModal>
     <ReceiptPrint v-if="receipt" :receipt="receipt" />
   </div>
 </template>

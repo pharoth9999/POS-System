@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import PaymentModal from '@/components/pos/PaymentModal.vue'
 import { i18n } from '@/locales'
+import { useSettingsStore } from '@/stores/settingsStore'
 
 async function mountOpen(member = false) {
   setActivePinia(createPinia())
@@ -25,6 +26,19 @@ async function type(w: Wrapper, value: string) {
 }
 
 describe('PaymentModal', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('chooses the receipt size under the amount and remembers it', async () => {
+    const w = await mountOpen()
+    expect(w.get('[data-paper="80mm"]').attributes('aria-pressed')).toBe('true')
+    await w.get('[data-paper="A4"]').trigger('click')
+    expect(w.get('[data-paper="A4"]').attributes('aria-pressed')).toBe('true')
+    expect(w.get('[data-paper="80mm"]').attributes('aria-pressed')).toBe('false')
+    expect(useSettingsStore().receiptPaperSize).toBe('A4')
+    expect(localStorage.getItem('pos.receipt-paper-size')).toBe('A4')
+    expect(w.emitted('submit')).toBeUndefined()
+  })
+
   it('starts as cash in dollars and shows change for more than the total', async () => {
     const w = await mountOpen()
     expect(w.get('[data-method="CASH"]').attributes('aria-pressed')).toBe('true')

@@ -8,16 +8,18 @@ import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import type { IconName } from '@/components/base/icons'
 import { useMoney } from '@/composables/useMoney'
+import { useSettingsStore } from '@/stores/settingsStore'
 import type { SaleCurrency, SaleMethod, SaleTender } from '@/types'
 import { groupDigits } from '@/utils/numberInput'
 import { tenderSummary } from '@/utils/paymentMath'
+import type { ReceiptPaperSize } from '@/utils/print'
 import { formatQuantity } from '@/utils/quantity'
 
 /**
  * The POS payment dialog: pick how (Cash / KHQR), then the currency (USD / KHR), type what was
  * received. Cash shows the change. Less than the total is only allowed for a member: the rest
- * (total − received) goes on their debt by itself (type 0 to put it all on debt). Emits the tender;
- * the parent checks out.
+ * (total − received) goes on their debt by itself (type 0 to put it all on debt). The receipt size is
+ * chosen here too (remembered on this device). Emits the tender; the parent checks out and prints.
  */
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -32,6 +34,7 @@ const emit = defineEmits<{ submit: [payments: SaleTender[]] }>()
 
 const { t } = useI18n()
 const { format } = useMoney()
+const settings = useSettingsStore()
 
 const METHODS: { value: SaleMethod; label: string; icon: IconName }[] = [
   { value: 'CASH', label: 'pos.methodCash', icon: 'banknote' },
@@ -40,6 +43,10 @@ const METHODS: { value: SaleMethod; label: string; icon: IconName }[] = [
 const CURRENCIES: { value: SaleCurrency; label: string; symbol: string }[] = [
   { value: 'USD', label: 'pos.currencyUsd', symbol: '$' },
   { value: 'KHR', label: 'pos.currencyKhr', symbol: '៛' },
+]
+const PAPER_SIZES: { value: ReceiptPaperSize; label: string }[] = [
+  { value: '80mm', label: '80 mm' },
+  { value: 'A4', label: 'A4' },
 ]
 const tileClass =
   'min-h-15 min-w-0 flex-col !gap-1.5 !rounded-md border border-slate-200 !px-1 py-2 text-center !text-sm !leading-normal text-slate-600 aria-pressed:border-slate-400 aria-pressed:bg-slate-100 aria-pressed:font-semibold aria-pressed:text-slate-900'
@@ -162,6 +169,23 @@ function submit() {
         >
           <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
         </BaseButton>
+      </div>
+
+      <div>
+        <p class="mb-1.5 text-sm font-medium text-slate-700">{{ t('pos.paper') }}</p>
+        <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.paper')">
+          <BaseButton
+            v-for="item in PAPER_SIZES"
+            :key="item.value"
+            variant="ghost"
+            :class="[tileClass, '!min-h-11']"
+            :aria-pressed="settings.receiptPaperSize === item.value"
+            :data-paper="item.value"
+            @click="settings.setReceiptPaperSize(item.value)"
+          >
+            {{ item.label }}
+          </BaseButton>
+        </div>
       </div>
 
       <div class="space-y-1 text-sm text-slate-600" data-testid="payment-summary">

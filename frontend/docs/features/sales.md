@@ -8,6 +8,9 @@ Cash over the total shows the change in both currencies. When less than the tota
 member's debt by itself, with a line saying how much (no checkbox); that needs a chosen member, otherwise Complete sale stays off.
 The amount must be typed: 0 puts the whole sale on the member's debt.
 
+The receipt size (80 mm or A4) is chosen in the same dialog, under the amount received, and remembered on the device.
+**Complete sale** saves the sale and opens the browser's print window straight away (since 2026-12-31; before, a second
+"Sale complete" dialog asked for the size). If printing fails or is cancelled, the sale is still saved: print it from Sales history.
 
 ## Cart quantities
 A cart line can never go above what Shop C has available. Clicking a product card adds one unit. The card is disabled once the cart holds all available units.
@@ -32,7 +35,7 @@ Cards for products in the cart have a blue border and shadow. The **×** on the 
 
 ## How to test
 `npm test`: `components/pos/__tests__/PaymentModal.spec.ts` (cash change, KHQR in riel at the exact total, no over-payment by KHQR/bank,
-debt needs a member, total − received on debt, all on debt) and `utils/__tests__/paymentMath.spec.ts`. By hand: sell to a member, pay $100
+debt needs a member, total − received on debt, all on debt, receipt size), `views/__tests__/PosView.spec.ts` (prints on the chosen size after the sale, a print failure keeps the sale) and `utils/__tests__/paymentMath.spec.ts`. By hand: sell to a member, pay $100
 of $163 in cash (the dialog says $63 goes on debt), complete it, and check the member's debt went up by $63.
 
 ## Sales history (cashier and admin)

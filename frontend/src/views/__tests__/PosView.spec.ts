@@ -7,9 +7,11 @@ import { useToast } from '@/composables/useToast'
 import { i18n } from '@/locales'
 import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
+import { saleService } from '@/services/saleService'
 import { stockService } from '@/services/stockService'
 import { useCartStore } from '@/stores/cartStore'
 import type { Location, ProductStock } from '@/types'
+import { printReceipt } from '@/utils/print'
 import PosView from '@/views/PosView.vue'
 
 vi.mock('@/services/locationService', () => ({
@@ -42,6 +44,7 @@ vi.mock('@/services/exchangeRateService', () => ({
   },
 }))
 vi.mock('@/services/saleService', () => ({ saleService: { create: vi.fn<(...args: unknown[]) => unknown>() } }))
+vi.mock('@/utils/print', () => ({ printReceipt: vi.fn<typeof printReceipt>() }))
 vi.mock('@/services/memberService', () => ({
   memberService: {
     list: vi.fn<typeof memberService.list>().mockResolvedValue({
@@ -77,11 +80,32 @@ async function mountPos() {
 type Wrapper = Awaited<ReturnType<typeof mountPos>>
 const quantityInput = (w: Wrapper) => w.get<HTMLInputElement>('input[type="number"]')
 const addProduct = 'button[aria-label="Add item: Gas stove"]'
+/** Sells one gas stove for the exact amount in cash, choosing the paper size in the payment dialog. */
+async function sell(w: Wrapper, paper: '80mm' | 'A4') {
+  vi.mocked(saleService.create).mockResolvedValueOnce({
+    receiptNo: 'R-000123',
+    createdAt: '2026-12-31T00:00:00.000Z',
+    customerName: null,
+    items: [{ productName: 'Gas stove', quantity: '1.000', unitPrice: '150.00', lineTotal: '150.00' }],
+    total: '150.00',
+    totalKhr: '610950',
+    payments: [{ direction: 'IN', currency: 'USD', amount: '150.00' }],
+    creditAmount: '0.00',
+  } as unknown as Awaited<ReturnType<typeof saleService.create>>)
+  await w.get(addProduct).trigger('click')
+  await w.findAll('button').find((b) => b.text() === i18n.global.t('pos.pay'))!.trigger('click')
+  await w.get(`[data-paper="${paper}"]`).trigger('click')
+  await w.get('[data-testid="payment-exact"]').trigger('click')
+  await w.get('[data-testid="payment-submit"]').trigger('click')
+  await flushPromises()
+}
 const lastToast = () => useToast().toasts.value.at(-1)?.message
 
 describe('PosView', () => {
   beforeEach(() => {
     useExchangeRate().rate.value = ''
+    localStorage.clear()
+    vi.mocked(printReceipt).mockReset()
     setActivePinia(createPinia())
     i18n.global.locale.value = 'en'
     for (const item of useToast().toasts.value) useToast().dismiss(item.id)
@@ -185,6 +209,37 @@ describe('PosView', () => {
       expect(pay).toBeDefined()
       await pay?.trigger('click')
       expect(wrapper.get('[data-testid="payment-total-khr"]').text()).toContain('615,000')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it.each(['80mm', 'A4'] as const)('prints on %s right after the sale, with no second dialog', async (paper) => {
+    const wrapper = await mountPos()
+    try {
+      // The receipt must already be on the page when printing starts.
+      vi.mocked(printReceipt).mockImplementation(async () => {
+        expect(wrapper.find('receipt-print-stub').exists()).toBe(true)
+      })
+      await sell(wrapper, paper)
+
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith(paper)
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(useCartStore().isEmpty).toBe(true)
+      expect(lastToast()).toBe('Sale recorded.')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps the sale and says so when the receipt does not print', async () => {
+    const wrapper = await mountPos()
+    try {
+      vi.mocked(printReceipt).mockRejectedValueOnce(new Error('no printer'))
+      await sell(wrapper, '80mm')
+
+      expect(useCartStore().isEmpty).toBe(true)
+      expect(lastToast()).toContain('The sale was saved')
     } finally {
       wrapper.unmount()
     }
