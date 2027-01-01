@@ -18,6 +18,7 @@ const PAGES = [
   'transfers',
   'members',
   'users',
+  'activity',
   'settings',
   'pos',
 ]
@@ -68,6 +69,14 @@ describe('AdminLayout sidebar', () => {
         .findAll('a')
         .map((a) => a.text()),
     ).toEqual(['Products', 'Categories', 'Units', 'Suppliers'])
+  })
+
+  it('has an Activity item under Users that highlights on its page', async () => {
+    const { wrapper } = await mountAt('/activity')
+    const labels = wrapper.findAll('nav a').map((a) => a.text())
+    expect(labels.indexOf('Activity')).toBe(labels.indexOf('Users') + 1)
+    const link = wrapper.findAll('nav a').find((a) => a.text() === 'Activity')!
+    expect(link.attributes('aria-current')).toBe('page')
   })
 
   it('has a Sales history item under Dashboard that highlights on its page', async () => {

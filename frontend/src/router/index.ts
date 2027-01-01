@@ -189,6 +189,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'nav.users' },
       },
       {
+        // The audit log: who did what, and when.
+        path: 'activity',
+        name: 'activity',
+        component: () => import('@/views/ActivityView.vue'),
+        meta: { title: 'nav.activity' },
+      },
+      {
         path: 'settings',
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),
