@@ -132,10 +132,10 @@ function saveWithoutPrinting() {
     <div class="grid gap-2 border-t border-slate-200 pt-4 sm:grid-cols-2">
       <BaseButton type="submit" :disabled="!member" :loading="saving">
         <BaseIcon name="print" class="size-5" />
-        {{ t('debts.savePrint') }}
+        {{ t('common.savePrint') }}
       </BaseButton>
       <BaseButton variant="outline" :disabled="!member || saving" @click="saveWithoutPrinting">
-        {{ t('debts.saveOnly') }}
+        {{ t('common.saveOnly') }}
       </BaseButton>
     </div>
   </form>

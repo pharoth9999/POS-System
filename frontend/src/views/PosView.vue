@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -209,8 +209,12 @@ async function createMember() {
   }
 }
 
-/** Checks out with the tender from the payment dialog; anything not paid goes on the member's debt. */
-async function pay(payments: SaleTender[]) {
+/**
+ * Checks out with the tender from the payment dialog; anything not paid goes on the member's debt.
+ * With `print` the receipt prints at once, and the Sale complete window stays for another copy or
+ * paper size.
+ */
+async function pay(payments: SaleTender[], print: boolean) {
   if (busy.value || cart.isEmpty) return
   busy.value = true
   try {
@@ -221,7 +225,7 @@ async function pay(payments: SaleTender[]) {
       payments,
     }
     const sale = await saleService.create(body)
-    receipt.value = {
+    const saved: Receipt = {
       number: sale.receiptNo,
       issuedAt: sale.createdAt,
       cashierName: auth.user?.full_name ?? '',
@@ -252,6 +256,15 @@ async function pay(payments: SaleTender[]) {
     paymentOpen.value = false
     cart.clear()
     toast.success(t('pos.saleComplete'))
+    if (print) {
+      receipt.value = saved
+      await nextTick()
+      try {
+        await printCurrentReceipt()
+      } catch {
+        // The sale is saved; the window has a Print button to try again.
+      }
+    }
     await loadProducts()
   } catch (e) {
     toast.error(errorText(e))

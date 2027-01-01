@@ -1,3 +1,4 @@
+import { AxiosError, type AxiosResponse } from 'axios'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,6 +58,7 @@ vi.mock('@/services/stockService', () => ({
       meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
     })),
     inHistoryEntry: vi.fn<typeof stockService.inHistoryEntry>(async () => DETAIL),
+    deleteStockIn: vi.fn<typeof stockService.deleteStockIn>(async () => {}),
   },
 }))
 vi.mock('@/services/supplierService', () => ({
@@ -98,15 +100,15 @@ describe('StockHistoryView', () => {
     expect(adjustment).toContain('System')
   })
 
-  it('opens a stock in as a drawer with every product line and its total', async () => {
+  it('opens a stock in from its date, in a window with every product line and its total', async () => {
     const wrapper = await mountPage()
 
     await wrapper.findAll('[data-testid="history-open"]')[0]!.trigger('click')
     await flushPromises()
 
     expect(stockService.inHistoryEntry).toHaveBeenCalledWith('20')
-    const drawer = wrapper.get('[data-testid="history-detail"]')
-    const lines = drawer.findAll('tbody tr').map((row) => row.text())
+    const detail = wrapper.get('[data-testid="history-detail"]')
+    const lines = detail.findAll('tbody tr').map((row) => row.text())
     expect(lines).toHaveLength(4)
     expect(lines[0]).toContain('Baby Fan')
     expect(lines[0]).toContain('+100')
@@ -114,7 +116,7 @@ describe('StockHistoryView', () => {
     expect(lines[0]).toContain('$1,000.00')
     expect(lines[1]).toContain('Gas stove')
     expect(lines[3]).toContain('Juicer')
-    expect(drawer.text()).toContain('China Supplier')
+    expect(detail.text()).toContain('China Supplier')
     expect(wrapper.get('[data-testid="history-detail-total"]').text()).toBe('$127,900.00')
   })
 
@@ -126,6 +128,33 @@ describe('StockHistoryView', () => {
 
     expect(stockService.inHistoryEntry).toHaveBeenCalledWith('19')
     expect(wrapper.find('[data-testid="history-detail"]').exists()).toBe(true)
+  })
+
+  it('deletes a stock in after a confirmation, and keeps the window open with why it was refused', async () => {
+    const wrapper = await mountPage()
+    const confirm = async () => {
+      await wrapper.findAll('[data-testid="history-delete"] button')[0]!.trigger('click')
+      expect(stockService.deleteStockIn).not.toHaveBeenCalled()
+      await wrapper.get('[data-testid="history-delete-confirm"]').trigger('click')
+      await flushPromises()
+    }
+
+    vi.mocked(stockService.deleteStockIn).mockRejectedValueOnce(
+      new AxiosError('Conflict', undefined, undefined, undefined, {
+        status: 409,
+        data: {},
+        headers: {},
+      } as unknown as AxiosResponse),
+    )
+    await confirm()
+    expect(wrapper.get('[role="alert"]').text()).toContain('already been sold')
+
+    vi.mocked(stockService.deleteStockIn).mockClear()
+    vi.mocked(stockService.inHistory).mockClear()
+    await confirm()
+    expect(stockService.deleteStockIn).toHaveBeenCalledWith('20')
+    expect(stockService.inHistory).toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="history-delete-confirm"]').exists()).toBe(false)
   })
 
   it('sends the type and supplier filters to the backend, back on page 1', async () => {

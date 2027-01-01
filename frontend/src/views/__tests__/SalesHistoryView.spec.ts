@@ -59,6 +59,9 @@ vi.mock('@/services/saleService', () => ({
   },
 }))
 
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Phnom_Penh' }).format(new Date())
+const todayQuery = { page: 1, limit: 20, from: today, to: today }
+
 async function mountPage() {
   setActivePinia(createPinia())
   i18n.global.locale.value = 'en'
@@ -77,7 +80,7 @@ describe('SalesHistoryView', () => {
   it('lists sales with customer, cashier, amounts and a Paid / Credit / Voided status', async () => {
     const wrapper = await mountPage()
 
-    expect(saleService.list).toHaveBeenCalledWith({ page: 1, limit: 20 })
+    expect(saleService.list).toHaveBeenCalledWith(todayQuery)
     const [paid, credit, voided] = wrapper.findAll('tbody tr').map((row) => row.text())
     expect(paid).toContain('RC-000005')
     expect(paid).toContain('General')
@@ -96,7 +99,7 @@ describe('SalesHistoryView', () => {
 
   it('shows totals for the filtered sales above the table', async () => {
     const wrapper = await mountPage()
-    expect(saleService.summary).toHaveBeenLastCalledWith({})
+    expect(saleService.summary).toHaveBeenLastCalledWith({ from: today, to: today })
     const cards = wrapper.findAll('.sales-metric').map((card) => card.text())
     expect(cards).toEqual(['Total sales$489.00', 'Paid$263.00', 'Credit$63.00', 'Transactions2'])
   })
@@ -108,18 +111,13 @@ describe('SalesHistoryView', () => {
       await wrapper.get(`[role="option"][data-value="${value}"]`).trigger('click')
       await flushPromises()
     }
+    expect(saleService.list).toHaveBeenLastCalledWith(todayQuery)
+
+    await choose('all')
     expect(saleService.list).toHaveBeenLastCalledWith({ page: 1, limit: 20 })
 
     await choose('today')
-    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Phnom_Penh' }).format(
-      new Date(),
-    )
-    expect(saleService.list).toHaveBeenLastCalledWith({
-      page: 1,
-      limit: 20,
-      from: today,
-      to: today,
-    })
+    expect(saleService.list).toHaveBeenLastCalledWith(todayQuery)
 
     await choose('custom')
     const [from, to] = wrapper.findAllComponents(WheelDatePicker)

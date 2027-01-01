@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
@@ -30,10 +31,11 @@ import { formatQuantityGrouped, unitLabel } from '@/utils/quantity'
 
 /**
  * Stock-in history (Stock → History): one row per purchase or adjustment, newest first.
- * The chevron (or the product count) opens a drawer with every product line of that stock in.
- * Paged and filtered by the backend (GET /stock/in-history, GET /stock/in-history/:id). Read-only.
+ * The date (or the product count) opens a window with every product line of that stock in.
+ * Paged and filtered by the backend (GET /stock/in-history, GET /stock/in-history/:id). The trash
+ * deletes a stock in (DELETE, after a confirmation): the backend takes its quantities back out.
  */
-type Row = StockInHistoryEntry & { source?: never; open?: never }
+type Row = StockInHistoryEntry & { source?: never; actions?: never }
 
 const { t } = useI18n()
 const toast = useToast()
@@ -47,14 +49,25 @@ const supplierId = ref('')
 const loading = ref(false)
 let request = 0
 
-/** The stock in shown in the drawer; `detail` arrives after its lines load. */
+/** The stock in shown in the window; `detail` arrives after its lines load. */
 const selected = ref<Row | null>(null)
 const detail = ref<StockInHistoryDetail | null>(null)
 const detailLoading = ref(false)
-const drawerOpen = computed({
+const detailOpen = computed({
   get: () => selected.value !== null,
   set: (open: boolean) => {
     if (!open) selected.value = null
+  },
+})
+
+/** The stock in waiting for the delete confirmation, and why the API refused it. */
+const deleting = ref<Row | null>(null)
+const deleteError = ref('')
+const deleteBusy = ref(false)
+const deleteOpen = computed({
+  get: () => deleting.value !== null,
+  set: (open: boolean) => {
+    if (!open) deleting.value = null
   },
 })
 
@@ -72,7 +85,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'products', label: t('stockHistory.products') },
   { key: 'totalCost', label: t('stockHistory.totalCost'), align: 'right' },
   { key: 'user', label: t('stockHistory.by') },
-  { key: 'open', label: '', align: 'right' },
+  { key: 'actions', label: t('stockHistory.actions'), align: 'right' },
 ])
 const lineColumns = computed<TableColumn<StockInHistoryLine>[]>(() => [
   { key: 'product', label: t('stock.product') },
@@ -130,6 +143,29 @@ async function openEntry(row: Row) {
   }
 }
 
+function askDelete(row: Row) {
+  deleteError.value = ''
+  deleting.value = row
+}
+
+async function confirmDelete() {
+  const target = deleting.value
+  if (!target || deleteBusy.value) return
+  deleteBusy.value = true
+  try {
+    await stockService.deleteStockIn(target.id)
+    deleting.value = null
+    toast.success(t('stockHistory.deleted'))
+    await load()
+  } catch (error: unknown) {
+    const { status, isNetworkError } = toApiError(error)
+    if (status === 409) deleteError.value = t('stockHistory.deleteUsed')
+    else deleteError.value = t(isNetworkError ? 'errors.network' : 'errors.unexpected')
+  } finally {
+    deleteBusy.value = false
+  }
+}
+
 watch(search, (value, _, onCleanup) => {
   const timer = setTimeout(() => {
     pager.resetToFirstPage()
@@ -151,21 +187,21 @@ onMounted(async () => {
 
 <template>
   <div class="flex h-full min-h-0 min-w-0 flex-col gap-3 sm:gap-5">
-    <header>
+    <!-- As on the member page: the back link, then one white card with the title and the list. -->
+    <div>
       <RouterLink
         :to="{ name: 'stock' }"
         class="inline-flex min-h-9 items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
       >
-        <BaseIcon name="arrow-right" class="inline size-3.5 rotate-180 align-[-0.125em]" /> {{ t('stockHistory.back') }}
+        <BaseIcon name="chevron-left" class="inline size-4 align-[-0.2em]" /> {{ t('stockHistory.back') }}
       </RouterLink>
-      <h1 class="text-2xl font-bold text-slate-900">{{ t('stockHistory.title') }}</h1>
-      <p class="mt-1 text-sm text-slate-500">{{ t('stockHistory.subtitle') }}</p>
-    </header>
+    </div>
 
-    <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+      <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
+        <h1 class="text-2xl font-bold text-slate-900">{{ t('stockHistory.title') }}</h1>
         <p class="text-sm text-slate-500" data-testid="history-count">{{ t('stockHistory.count', pager.total.value) }}</p>
-      </div>
+      </header>
       <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput
           v-model="search"
@@ -197,10 +233,19 @@ onMounted(async () => {
         fill
         nowrap
         min-width="60rem"
+        :row-class="() => 'hover:bg-brand-50'"
         :empty-text="filtered ? t('catalog.emptyFiltered') : t('stockHistory.empty')"
       >
         <template #cell-createdAt="{ row }">
-          <span class="text-slate-600">{{ dateTime(row.createdAt) }}</span>
+          <button
+            type="button"
+            class="min-h-11 -ml-2 rounded-lg px-2 font-semibold text-brand-700 hover:text-brand-600"
+            :aria-label="t('stockHistory.viewFor', { date: dateTime(row.createdAt) })"
+            data-testid="history-open"
+            @click="openEntry(row)"
+          >
+            {{ dateTime(row.createdAt) }}
+          </button>
         </template>
         <template #cell-type="{ row }">
           <span
@@ -213,7 +258,6 @@ onMounted(async () => {
         <template #cell-source="{ row }">
           <template v-if="row.supplier">
             <p class="text-slate-900">{{ row.supplier.name }}</p>
-            <p class="text-xs text-slate-500">{{ row.supplier.code }}</p>
           </template>
           <span v-else-if="row.reason" class="text-slate-700">{{ row.reason }}</span>
           <span v-else class="text-slate-400">—</span>
@@ -221,7 +265,7 @@ onMounted(async () => {
         <template #cell-products="{ row }">
           <button
             type="button"
-            class="min-h-11 max-w-72 rounded-lg px-2 text-left hover:bg-slate-100"
+            class="min-h-11 max-w-72 rounded-lg px-2 text-left"
             data-testid="history-products"
             @click="openEntry(row)"
           >
@@ -235,18 +279,25 @@ onMounted(async () => {
         <template #cell-user="{ row }">
           <span class="text-slate-700">{{ row.user?.fullName ?? t('stockHistory.system') }}</span>
         </template>
-        <template #cell-open="{ row }">
-          <BaseButton
-            variant="ghost"
-            size="sm"
-            class="!px-2"
-            :aria-label="t('stockHistory.viewFor', { date: dateTime(row.createdAt) })"
-            :title="t('stockHistory.view')"
-            data-testid="history-open"
-            @click="openEntry(row)"
-          >
-            <BaseIcon name="chevron-right" class="size-5 text-slate-500" />
-          </BaseButton>
+        <template #cell-actions="{ row }">
+          <div class="flex items-center justify-end gap-1">
+            <BaseIconButton
+              icon="eye"
+              icon-class="size-4.5"
+              :label="t('stockHistory.view')"
+              :name="dateTime(row.createdAt)"
+              data-testid="history-view"
+              @click="openEntry(row)"
+            />
+            <BaseIconButton
+              icon="trash"
+              tone="red"
+              :label="t('catalog.delete')"
+              :name="dateTime(row.createdAt)"
+              data-testid="history-delete"
+              @click="askDelete(row)"
+            />
+          </div>
         </template>
       </BaseTable>
       </div>
@@ -264,8 +315,9 @@ onMounted(async () => {
     </section>
 
     <BaseModal
-      v-model:open="drawerOpen"
-      placement="right"
+      v-model:open="detailOpen"
+      size="lg"
+      white-footer
       :title="selected ? t('stockHistory.detailTitle', { date: dateTime(selected.createdAt) }) : ''"
     >
       <template v-if="selected" #title-extra>
@@ -278,7 +330,7 @@ onMounted(async () => {
       </template>
 
       <div v-if="selected" class="space-y-4" data-testid="history-detail">
-        <dl class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm">
+        <dl class="grid grid-cols-2 gap-3 rounded-xl bg-blue-50 p-4 text-sm">
           <div>
             <dt class="text-slate-500">{{ selected.supplier ? t('stock.supplier') : t('stock.reason') }}</dt>
             <dd class="font-medium text-slate-900">
@@ -315,10 +367,28 @@ onMounted(async () => {
         <div class="flex w-full items-center justify-between gap-3">
           <p v-if="selected" class="text-base">
             <span class="text-slate-500">{{ t('stockHistory.totalCost') }}</span>
-            <strong class="ml-2 text-slate-900 tabular-nums" data-testid="history-detail-total">{{ money(selected.totalCost) }}</strong>
+            <strong class="ml-2 text-brand-600 tabular-nums" data-testid="history-detail-total">{{ money(selected.totalCost) }}</strong>
           </p>
-          <BaseButton variant="secondary" @click="drawerOpen = false">{{ t('common.close') }}</BaseButton>
+          <BaseButton variant="secondary" @click="detailOpen = false">{{ t('common.close') }}</BaseButton>
         </div>
+      </template>
+    </BaseModal>
+
+    <BaseModal v-model:open="deleteOpen" :title="t('stockHistory.deleteTitle')" size="sm">
+      <p class="leading-relaxed text-slate-700">
+        {{ t('stockHistory.confirmDelete', { date: deleting ? dateTime(deleting.createdAt) : '' }) }}
+      </p>
+      <p v-if="deleteError" role="alert" class="mt-3 text-sm text-red-600">{{ deleteError }}</p>
+      <template #footer>
+        <BaseButton variant="secondary" @click="deleting = null">{{ t('common.cancel') }}</BaseButton>
+        <BaseButton
+          variant="danger"
+          :loading="deleteBusy"
+          data-testid="history-delete-confirm"
+          @click="confirmDelete"
+        >
+          {{ t('catalog.delete') }}
+        </BaseButton>
       </template>
     </BaseModal>
   </div>

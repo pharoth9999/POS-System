@@ -519,8 +519,6 @@ function displayLastLogin(value: User['lastLoginAt']): string {
     <BaseModal
       v-model:open="dialogOpen"
       :title="dialogTitle"
-      size="lg"
-      placement="right"
     >
       <form class="flex min-h-full flex-col" @submit.prevent="submitDialog">
         <p class="mb-6 text-sm text-slate-500">{{ t('users.description') }}</p>

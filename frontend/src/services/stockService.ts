@@ -77,6 +77,11 @@ export const stockService = {
     return data
   },
 
+  /** Reverses a stock in and removes it from history: DELETE /stock/in-history/:id (409 once used). */
+  async deleteStockIn(id: string): Promise<void> {
+    await api.delete(`/stock/in-history/${id}`)
+  },
+
   async stockIn(body: StockInRequest): Promise<StockChangeResult> {
     const { data } = await api.post<StockChangeResult>('/stock/in', body)
     return data

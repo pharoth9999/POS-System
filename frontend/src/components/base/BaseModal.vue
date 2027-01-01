@@ -14,6 +14,8 @@ const props = withDefaults(
     placement?: 'center' | 'right'
     /** White header and footer for a self-contained dialog. */
     plain?: boolean
+    /** A white footer instead of the grey one, e.g. under a total. */
+    whiteFooter?: boolean
     /** Close when clicking the backdrop. Turn off for forms with unsaved input. */
     closeOnBackdrop?: boolean
   }>(),
@@ -145,7 +147,10 @@ onBeforeUnmount(() => {
                   ? 'gap-3 bg-white px-5 pb-5'
                   : plain
                     ? 'items-center gap-3 bg-white px-5 sm:px-7 sm:pb-5'
-                    : 'gap-2 border-t border-slate-200 bg-slate-50 px-3 sm:px-5'
+                    : [
+                      'gap-2 border-t border-slate-200 px-3 sm:px-5',
+                      whiteFooter ? 'bg-white' : 'bg-slate-50',
+                    ]
               "
             >
               <slot name="footer" :close="close" />

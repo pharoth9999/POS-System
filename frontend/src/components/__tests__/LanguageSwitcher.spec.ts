@@ -7,21 +7,22 @@ import { i18n } from '@/locales'
 import { useSettingsStore } from '@/stores/settingsStore'
 
 describe('LanguageSwitcher', () => {
-  it('shows one flag and switches to the other language on click', async () => {
+  it('shows KH and EN and switches to the one clicked', async () => {
     setActivePinia(createPinia())
     const settings = useSettingsStore()
     settings.setLocale('en')
     const wrapper = mount(LanguageSwitcher, { global: { plugins: [i18n] } })
+    const [km, en] = wrapper.findAll('button')
 
-    expect(wrapper.findAll('button')).toHaveLength(1)
-    expect(wrapper.findAll('svg')).toHaveLength(1)
-    expect(wrapper.get('button').attributes('lang')).toBe('en')
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['KH', 'EN'])
+    expect(en!.attributes('aria-pressed')).toBe('true')
 
-    await wrapper.get('button').trigger('click')
+    await km!.trigger('click')
     expect(settings.locale).toBe('km')
-    expect(wrapper.get('button').attributes('lang')).toBe('km')
+    expect(km!.attributes('aria-pressed')).toBe('true')
+    expect(en!.attributes('aria-pressed')).toBe('false')
 
-    await wrapper.get('button').trigger('click')
+    await en!.trigger('click')
     expect(settings.locale).toBe('en')
   })
 })

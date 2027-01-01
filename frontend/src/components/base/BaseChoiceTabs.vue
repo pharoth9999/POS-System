@@ -25,6 +25,7 @@ const model = defineModel<T>({ required: true })
         class="min-h-14"
         :class="model === option.value && '!text-brand-600 !ring-2 !ring-brand-600'"
         :aria-pressed="model === option.value"
+        :data-value="option.value"
         @click="model = option.value"
       >
         <BaseIcon v-if="option.icon" :name="option.icon" class="size-5" />

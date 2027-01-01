@@ -42,6 +42,23 @@ export interface TenderSummary {
 const USD_AMOUNT = /^\d+(\.\d{1,2})?$/
 const KHR_AMOUNT = /^\d+$/
 
+/** Round amounts a customer is likely to hand over are multiples of these. */
+const ROUND_UP = { USD: ['5', '10', '50', '100'], KHR: ['5000', '10000', '50000', '100000'] }
+
+/**
+ * The amount buttons under a cash payment: 0 (the member pays it all later), then up to three round
+ * amounts above the total. `total` is in `currency`.
+ */
+export function tenderQuickAmounts(total: string, currency: SaleCurrency): string[] {
+  if (!money(total || '0').gt(0)) return []
+  const above = ROUND_UP[currency]
+    .map((step) => money(total).div(step).ceil().times(step))
+    .filter((value) => value.gt(total))
+    .sort((a, b) => a.cmp(b))
+    .map((value) => value.toFixed(0))
+  return ['0', ...new Set(above)].slice(0, 4)
+}
+
 /**
  * One tender (method + currency + amount) against the sale total, for the payment dialog.
  * The backend recomputes everything at checkout; this only previews it.
