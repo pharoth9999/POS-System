@@ -19,7 +19,8 @@ const icon = (place?: Place) => placeIcon(place?.code)
 </script>
 
 <template>
-  <dl>
+  <!-- A row on a phone (the dialog is stacked there), a column beside the list on wider screens. -->
+  <dl class="flex items-center gap-2 sm:block">
     <div class="flex items-center gap-3">
       <span class="grid size-11 shrink-0 place-items-center rounded-full bg-white">
         <BaseIcon :name="icon(from)" class="size-5 text-brand-600" />
@@ -29,8 +30,10 @@ const icon = (place?: Place) => placeIcon(place?.code)
         <dd class="font-semibold">{{ from?.name }}</dd>
       </div>
     </div>
-    <!-- The line from the sender to the receiver, under the icons' centres. -->
-    <div class="ml-[1.3125rem] h-5 border-l-2 border-dashed border-brand-600/40" />
+    <!-- The line from the sender to the receiver (under the icons' centres in a column). -->
+    <div
+      class="min-w-4 flex-1 border-t-2 border-dashed border-brand-600/40 sm:ml-[1.3125rem] sm:h-5 sm:w-0 sm:min-w-0 sm:border-t-0 sm:border-l-2"
+    />
     <div class="flex items-center gap-3">
       <span class="grid size-11 shrink-0 place-items-center rounded-full bg-white">
         <BaseIcon :name="icon(to)" class="size-5 text-brand-600" />

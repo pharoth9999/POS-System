@@ -33,7 +33,6 @@ async function mountAt(path: string, role: 'ADMIN' | 'CASHIER' = 'CASHIER') {
             meta: { nav: 'posTransfers' },
           },
           { path: 'members', name: 'posMembers', component: page },
-          { path: 'settings', name: 'posSettings', component: page },
         ],
       },
     ],
@@ -69,20 +68,12 @@ describe('CashierLayout sidebar', () => {
       'Stock',
       'Transfers',
       'Members',
-      'Settings',
     ])
     expect(navLinks(wrapper).every((a) => a.find('svg').exists())).toBe(true)
     expect(link(wrapper, 'Sell')?.classes()).toContain('!bg-brand-50')
     expect(link(wrapper, 'Transfers')?.classes()).not.toContain('!bg-brand-50')
     expect(wrapper.get('header h1').text()).toBe('Sell')
     expect(wrapper.get('header').text()).toContain('Sell')
-  })
-
-  it('links to Settings and highlights it when open', async () => {
-    const wrapper = await mountAt('/pos/settings')
-    expect(link(wrapper, 'Settings')?.attributes('href')).toBe('/pos/settings')
-    expect(link(wrapper, 'Settings')?.classes()).toContain('!bg-brand-50')
-    expect(wrapper.get('header').text()).toContain('Settings')
   })
 
   it('keeps Transfers highlighted on the request page', async () => {

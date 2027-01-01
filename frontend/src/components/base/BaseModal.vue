@@ -103,7 +103,8 @@ onBeforeUnmount(() => {
                 ]
           "
         >
-          <!-- Optional left column: the title moves into it, above the slot. -->
+          <!-- Optional left column: the title moves into it, above the slot. Stacked on a
+               phone, where the ✕ goes to the dialog's top right corner. -->
           <div
             v-if="$slots.aside"
             class="flex shrink-0 flex-col gap-5 bg-brand-50 p-5 sm:w-72 sm:overflow-y-auto"
@@ -126,7 +127,8 @@ onBeforeUnmount(() => {
               </div>
               <button
                 type="button"
-                class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                class="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                :class="$slots.aside && 'max-sm:absolute max-sm:top-3 max-sm:right-3'"
                 :aria-label="t('common.close')"
                 @click="close"
               >

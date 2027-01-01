@@ -121,7 +121,7 @@ onMounted(load)
         </p>
       </div>
       <div
-        class="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end print:hidden"
+        class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto print:hidden"
       >
         <!-- Custom From / To sit left of Print report, which stays next to the period filter. -->
         <template v-if="period === 'custom'">

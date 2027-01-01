@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import ArrowText from '@/components/base/ArrowText.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
@@ -36,6 +37,9 @@ import { routesFor } from '@/utils/transferRules'
  * Request stock (held at the sender until sent or cancelled) or, for the admin, send without
  * a request (`?mode=send`). Left: the sender's products with their *available* stock (on hand −
  * held for other requests). Right: the chosen lines. The backend checks the same limits (409).
+ *
+ * Below `xl` they are two steps: the products with a truck button under them, then the chosen
+ * lines (`?step=review`, so the phone's Back button returns to the products).
  */
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -234,6 +238,29 @@ function remove(productId: string) {
   lines.value = lines.value.filter((line) => line.level.productId !== productId)
 }
 
+const reviewing = computed(() => route.query.step === 'review')
+const openReview = () => router.push({ query: { ...route.query, step: 'review' } })
+// Nothing to review (a reload, or the last line removed): back to the products.
+watch(
+  [reviewing, () => lines.value.length],
+  ([onReview, count]) => {
+    if (onReview && !count) void router.replace({ query: { ...route.query, step: undefined } })
+  },
+  { immediate: true },
+)
+
+/** The phone's route chooser; wider screens use the dropdown above the lines. */
+const routeOpen = ref(false)
+const routeLabel = (option: (typeof routes.value)[number]) =>
+  t('transfers.create.routeOption', {
+    from: byCode.value.get(option.from)?.name ?? option.from,
+    to: byCode.value.get(option.to)?.name ?? option.to,
+  })
+function chooseRoute(index: number) {
+  routeIndex.value = index
+  routeOpen.value = false
+}
+
 const confirmOpen = ref(false)
 
 /** Checks the form, then asks for confirmation; nothing is sent until the user confirms. */
@@ -290,7 +317,10 @@ async function send() {
   <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
     <!-- Products at the sender -->
     <!-- One screen high, so the product cards scroll on their own, as on the Sell screen. -->
-    <section class="flex h-page min-h-[28rem] min-w-0 flex-col gap-5">
+    <section
+      class="flex h-page min-h-[28rem] min-w-0 flex-col gap-5"
+      :class="reviewing && 'max-xl:hidden'"
+    >
       <RouterLink
         :to="listRoute"
         class="inline-flex min-h-9 self-start items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
@@ -300,12 +330,21 @@ async function send() {
 
       <!-- White panel for the heading and filters; the product cards sit on the page. -->
       <div class="space-y-4 rounded-xl bg-white p-4 shadow-xs sm:p-5">
-        <div>
+        <div class="flex items-center justify-between gap-3">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">
             {{
               t(mode === 'request' ? 'transfers.create.titleRequest' : 'transfers.create.titleSend')
             }}
           </h1>
+          <BaseButton
+            v-if="routes.length > 1"
+            class="shrink-0 xl:hidden"
+            :aria-label="t('transfers.create.chooseRoute')"
+            data-testid="route-button"
+            @click="routeOpen = true"
+          >
+            <BaseIcon name="map-pin" class="size-5" />
+          </BaseButton>
         </div>
 
         <!-- Where the products below come from; follows the route chosen on the right. -->
@@ -343,7 +382,7 @@ async function send() {
       <!-- p-1 leaves room for the cards' rings inside the scrolling box. -->
       <ul
         v-else
-        class="-m-1 -mr-3 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start gap-3 overflow-y-auto overscroll-contain p-1 pr-3"
+        class="-m-1 -mr-3 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start gap-3 overflow-y-auto p-1 pr-3 xl:overscroll-contain"
       >
         <li v-for="level in visible" :key="level.productId">
           <button
@@ -388,30 +427,47 @@ async function send() {
           </button>
         </li>
       </ul>
+
+      <BaseButton
+        v-if="lines.length"
+        block
+        class="mt-auto shrink-0 xl:hidden"
+        data-testid="truck-button"
+        @click="openReview"
+      >
+        <BaseIcon name="transfer" class="size-5" />
+        {{ t('transfers.create.inTruck', { count: lines.length }, lines.length) }}
+      </BaseButton>
     </section>
+
+    <!-- Outside the white box, as "Back to transfers" is on the products step. -->
+    <button
+      v-if="reviewing"
+      type="button"
+      class="-mb-3 inline-flex min-h-9 items-center gap-1 justify-self-start text-sm text-slate-500 hover:text-slate-800 xl:hidden"
+      data-testid="back-to-products"
+      @click="router.back()"
+    >
+      <BaseIcon name="chevron-left" class="size-4" /> {{ t('transfers.create.backToProducts') }}
+    </button>
 
     <!-- The transfer being built -->
     <aside
-      class="min-w-0 flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:h-page xl:min-h-[28rem]"
+      class="min-w-0 flex flex-col gap-5 rounded-xl bg-white p-4 shadow-xs sm:p-5 xl:h-page xl:min-h-[28rem]"
+      :class="!reviewing && 'max-xl:hidden'"
     >
-      <!-- The route: a dropdown when there's a choice (admin), plain text otherwise (cashier). -->
-      <BaseSelect
-        v-if="routes.length > 1"
-        v-model="routeValue"
-        :label="t('transfers.create.route')"
-      >
-        <option v-for="(option, index) in routes" :key="option.from" :value="String(index)">
-          {{
-            t('transfers.create.routeOption', {
-              from: byCode.get(option.from)?.name ?? option.from,
-              to: byCode.get(option.to)?.name ?? option.to,
-            })
-          }}
-        </option>
-      </BaseSelect>
+      <!-- The route: a dropdown when there's a choice (admin), plain text otherwise (cashier,
+           and a phone, which chooses it on the products step). -->
+      <div v-if="routes.length > 1" class="max-xl:hidden">
+        <BaseSelect v-model="routeValue" :label="t('transfers.create.route')">
+          <option v-for="(option, index) in routes" :key="option.from" :value="String(index)">
+            {{ routeLabel(option) }}
+          </option>
+        </BaseSelect>
+      </div>
       <div
-        v-else
-        class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 px-4 py-3 text-sm"
+        :class="routes.length > 1 && 'xl:hidden'"
       >
         <span class="text-slate-500">{{ t('transfers.create.from') }}</span>
         <span class="font-medium text-slate-900">{{ from?.name }}</span>
@@ -460,9 +516,11 @@ async function send() {
             :decrease-label="t('transfers.create.decrease', { name: line.level.product.nameKm })"
             :quantity-label="t('transfers.create.quantityOf', { name: line.level.product.nameKm })"
             :remove-label="t('transfers.create.remove', { name: line.level.product.nameKm })"
+            :increase-label="t('transfers.create.increase', { name: line.level.product.nameKm })"
             :invalid="showErrors && !!lineError(line)"
             text
             @decrease="decrease(line)"
+            @increase="add(line.level)"
             @input="line.quantity = $event"
             @remove="remove(line.level.productId)"
           >
@@ -484,7 +542,7 @@ async function send() {
       </ul>
 
 
-      <div class="space-y-3 border-t border-slate-100 pt-4">
+      <div class="space-y-3 xl:border-t xl:border-slate-100 xl:pt-4">
         <p class="rounded-lg bg-slate-50 px-3 py-2.5 text-center text-sm text-brand-600">
           {{
             t('transfers.create.summary', {
@@ -507,6 +565,22 @@ async function send() {
         </BaseButton>
       </div>
     </aside>
+
+    <BaseModal v-model:open="routeOpen" :title="t('transfers.create.chooseRoute')">
+      <ul class="space-y-3">
+        <li v-for="(option, index) in routes" :key="option.from">
+          <BaseButton
+            block
+            :variant="index === routeIndex ? 'primary' : 'secondary'"
+            :aria-pressed="index === routeIndex"
+            data-testid="route-option"
+            @click="chooseRoute(index)"
+          >
+            <ArrowText :text="routeLabel(option)" />
+          </BaseButton>
+        </li>
+      </ul>
+    </BaseModal>
 
     <BaseModal
       v-model:open="confirmOpen"

@@ -122,6 +122,18 @@ describe('MemberDetailView', () => {
     vi.clearAllMocks()
   })
 
+  it('moves along the row of figure cards with the arrows (phone)', async () => {
+    await mountView()
+    const previous = wrapper.get('button[aria-label="Previous"]')
+    const next = wrapper.get('button[aria-label="Next"]')
+    expect(previous.attributes('disabled')).toBeDefined()
+    await next.trigger('click')
+    await next.trigger('click')
+    // The third card is the last.
+    expect(next.attributes('disabled')).toBeDefined()
+    expect(previous.attributes('disabled')).toBeUndefined()
+  })
+
   it('displays summary cards, switches history tabs, and filters sales by receipt and status', async () => {
     await mountView(Role.CASHIER)
 

@@ -341,7 +341,7 @@ async function exportProducts(format: string) {
         <p class="text-sm text-slate-500">
           {{ location ? `${location.name} • ` : '' }}{{ t('products.count', pager.total.value) }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
           <BaseSelect
             v-model="exportFormat"
             :label="t('products.export')"
@@ -353,13 +353,14 @@ async function exportProducts(format: string) {
             <option value="xlsx">{{ t('products.exportXlsx') }}</option>
             <option value="csv">{{ t('products.exportCsv') }}</option>
           </BaseSelect>
+          <!-- A phone shows only the +; the words still name the button for screen readers. -->
           <BaseButton :disabled="!canAdd || saving" @click="openEditor()">
-            <BaseIcon name="add" class="size-4" />
-            {{ t('products.add') }}
+            <BaseIcon name="add" class="size-5 sm:size-4" />
+            <span class="sr-only sm:not-sr-only">{{ t('products.add') }}</span>
           </BaseButton>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('products.search')"

@@ -12,6 +12,9 @@ member's debt by itself, with a line saying how much (no checkbox); that needs a
 The amount must be typed: 0 puts the whole sale on the member's debt.
 
 
+## Sell screen on a phone or tablet
+Below `xl` the products and the cart are two steps. Once something is added, a bar under the products shows the item count and total; it opens the cart (member, lines, totals, Pay), with "Back to products" above it. Paying or clearing the cart returns to the products.
+
 ## Cart quantities
 A cart line can never go above what Shop C has available. Clicking a product card adds one unit. The card is disabled once the cart holds all available units.
 A typed quantity above the limit is lowered with "Only {count} in stock." Text that isn't a quantity keeps the old

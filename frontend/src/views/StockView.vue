@@ -336,32 +336,35 @@ async function saveStockOut() {
   <div class="relative flex h-full min-h-0 min-w-0 flex-col rounded-xl bg-white">
     <!-- One row: a button per location with its units on hand, then the actions on the right. -->
     <header class="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-4">
-      <button
-        v-for="location in locations"
-        :key="location.id"
-        type="button"
-        :aria-pressed="locationId === location.id"
-        class="flex min-h-11 items-center gap-3 rounded-lg border px-4 text-sm font-semibold transition-colors"
-        :class="
-          locationId === location.id
-            ? 'border-brand-600 bg-brand-600 text-white'
-            : 'border-slate-200 bg-white text-slate-900 hover:border-brand-600 hover:bg-brand-50'
-        "
-        @click="locationId = location.id"
-      >
-        <span data-testid="location-name">{{ location.name }}</span>
-        <span
-          v-if="summaries.get(location.id)"
-          class="text-base font-bold tabular-nums"
-          data-testid="location-units"
+      <!-- The location tabs: centred on their own line on a phone. -->
+      <div class="flex w-full flex-wrap justify-center gap-2 sm:w-auto">
+        <button
+          v-for="location in locations"
+          :key="location.id"
+          type="button"
+          :aria-pressed="locationId === location.id"
+          class="flex min-h-11 items-center gap-3 rounded-lg border px-4 text-sm font-semibold transition-colors"
+          :class="
+            locationId === location.id
+              ? 'border-brand-600 bg-brand-600 text-white'
+              : 'border-slate-200 bg-white text-slate-900 hover:border-brand-600 hover:bg-brand-50'
+          "
+          @click="locationId = location.id"
         >
-          {{ formatUnits(summaries.get(location.id)!.quantity) }}
-          <span class="sr-only">{{ t('stock.locationUnits') }}</span>
-        </span>
-      </button>
-      <div v-if="!readonly" class="ml-auto flex flex-wrap gap-2">
+          <span data-testid="location-name">{{ location.name }}</span>
+          <span
+            v-if="summaries.get(location.id)"
+            class="text-base font-bold tabular-nums"
+            data-testid="location-units"
+          >
+            {{ formatUnits(summaries.get(location.id)!.quantity) }}
+            <span class="sr-only">{{ t('stock.locationUnits') }}</span>
+          </span>
+        </button>
+      </div>
+      <div v-if="!readonly" class="ml-auto flex flex-wrap justify-end gap-2">
         <BaseButton variant="outline" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
-        <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-4" />{{ t('stock.stockIn') }}</BaseButton>
+        <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-5 sm:size-4" /><span class="sr-only sm:not-sr-only">{{ t('stock.stockIn') }}</span></BaseButton>
       </div>
     </header>
 
@@ -378,8 +381,8 @@ async function saveStockOut() {
     />
 
     <section class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <!-- Search on the left, filters on the right. -->
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <!-- Search on the left, filters on the right (centred on a phone). -->
+      <div class="flex shrink-0 flex-wrap items-center justify-center gap-3 p-4 sm:justify-end">
         <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full min-w-0 sm:w-72" />
         <div class="hidden flex-1 sm:block" />
         <BaseSelect v-model="category" :label="t('stock.allCategories')" class="w-full sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>

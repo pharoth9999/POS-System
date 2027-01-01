@@ -203,7 +203,7 @@ onMounted(async () => {
         >{{ t(`reports.tabs.${tab}`) }}</BaseButton
       >
     </nav>
-    <div class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+    <div class="flex flex-wrap items-end justify-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label v-if="active !== 'stock'" class="flex flex-col gap-1 text-sm text-slate-600"
         >{{ t('reports.from')
         }}<input

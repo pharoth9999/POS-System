@@ -347,13 +347,13 @@ async function runConfirm() {
           {{ t('common.total') }} •
           {{ t('transfers.list.total', { count: pager.total.value }, pager.total.value) }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
           <BaseButton v-if="isAdmin" variant="outline" @click="openForm('sendDirect')">
             {{ t('transfers.sendDirect') }}
           </BaseButton>
           <BaseButton @click="openForm('request')">
-            <BaseIcon name="add" class="size-4" />
-            {{ t('transfers.requestStock') }}
+            <BaseIcon name="add" class="size-5 sm:size-4" />
+            <span class="sr-only sm:not-sr-only">{{ t('transfers.requestStock') }}</span>
           </BaseButton>
         </div>
       </div>
@@ -368,7 +368,7 @@ async function runConfirm() {
         @click="toggleInTransitOnly"
       />
 
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('transfers.list.search')"

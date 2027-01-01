@@ -51,9 +51,12 @@ const current = `${base} bg-brand-600 font-semibold text-white shadow-xs hover:b
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-500">
-    <p aria-live="polite">{{ t('common.showing', { from, to, total }) }}</p>
-    <div v-if="showControls" class="flex flex-wrap items-center gap-2" data-testid="pagination-controls">
+  <!-- Centred on a phone: the text, "Per page", then the page numbers, each on its own line. -->
+  <div
+    class="flex flex-wrap items-center justify-center gap-3 px-4 py-3 text-sm text-slate-500 sm:justify-between"
+  >
+    <p class="w-full text-center sm:w-auto" aria-live="polite">{{ t('common.showing', { from, to, total }) }}</p>
+    <div v-if="showControls" class="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:flex-wrap" data-testid="pagination-controls">
       <div class="flex items-center gap-2">
         <span aria-hidden="true">{{ t('common.perPage') }}</span>
         <!-- Same dropdown as every BaseSelect; it opens upwards from the table footer. -->

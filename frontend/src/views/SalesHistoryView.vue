@@ -204,7 +204,7 @@ watch(
           :tone="metric.tone"
         />
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('salesHistory.search')"

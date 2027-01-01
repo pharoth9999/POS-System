@@ -77,7 +77,7 @@ function onAdd() {
   >
     <!-- shrink-0: the picture keeps its height however tight the grid is. -->
     <div
-      class="relative grid h-40 w-full shrink-0 place-items-center overflow-hidden sm:h-48"
+      class="relative grid h-28 w-full shrink-0 place-items-center overflow-hidden sm:h-48"
       :class="product.thumbnailUrl ? 'bg-white' : 'bg-slate-100'"
     >
       <img
@@ -96,16 +96,16 @@ function onAdd() {
         >{{ displayName(product.category) }}</span
       >
     </div>
-    <div class="flex min-w-0 flex-1 flex-col p-3">
+    <div class="flex min-w-0 flex-1 flex-col p-2.5 sm:p-3">
       <strong
-        class="line-clamp-2 min-h-6 text-base leading-6 font-bold text-slate-900"
+        class="line-clamp-2 min-h-6 text-sm leading-6 font-bold text-slate-900 sm:text-base"
         :title="`${displayName(product)} • ${product.code}`"
         >{{ displayName(product) }}</strong
       >
       <p class="truncate text-sm text-slate-400">{{ product.code }}</p>
-      <div class="mt-auto flex w-full items-end justify-between gap-2 pt-4">
+      <div class="mt-auto flex w-full items-end justify-between gap-2 pt-2 sm:pt-4">
         <div class="min-w-0">
-          <p class="truncate text-lg font-bold text-brand-600">
+          <p class="truncate text-base font-bold text-brand-600 sm:text-lg">
             {{ format(price)
             }}<span v-if="unit" class="text-sm font-semibold text-slate-500" data-testid="card-unit">
               / {{ unit }}</span
@@ -116,7 +116,7 @@ function onAdd() {
           </p>
         </div>
         <span
-          class="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-600 text-2xl leading-none text-white"
+          class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-600 text-xl leading-none text-white sm:size-11 sm:text-2xl"
           aria-hidden="true"
           >+</span
         >

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -352,6 +352,25 @@ onMounted(() => {
   void loadLevels()
   void loadRate()
 })
+// The phone's row of figure cards: which one is on screen, and moving to another.
+const METRIC_COUNT = 3
+const metricRow = useTemplateRef<HTMLElement>('metricRow')
+const metricIndex = ref(0)
+/** From one card's left edge to the next. */
+const metricStep = (row: HTMLElement) => {
+  const [first, second] = row.children as unknown as HTMLElement[]
+  return second!.offsetLeft - first!.offsetLeft
+}
+function onMetricScroll() {
+  const row = metricRow.value
+  if (row) metricIndex.value = Math.round(row.scrollLeft / (metricStep(row) || 1))
+}
+function showMetric(index: number) {
+  const row = metricRow.value
+  if (!row) return
+  metricIndex.value = index
+  row.scrollTo?.({ left: index * metricStep(row), behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -384,7 +403,7 @@ onMounted(() => {
     >
       <!-- Who: name, level and contact details. -->
       <div
-        class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
+        class="relative flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
         data-testid="member-profile"
       >
         <div class="flex min-w-0 items-center gap-4">
@@ -394,7 +413,7 @@ onMounted(() => {
           >
             <BaseIcon name="member" class="size-7" />
           </span>
-          <div class="min-w-0">
+          <div class="min-w-0 max-sm:pr-8">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 class="text-2xl font-bold tracking-tight break-words text-slate-900">
                 {{ member.name }}
@@ -421,18 +440,42 @@ onMounted(() => {
             </ul>
           </div>
         </div>
-        <BaseButton v-if="auth.isAdmin" variant="secondary" @click="openEdit">
-          {{ t('catalog.edit') }}
+        <!-- A phone shows only a brand pencil, no background, in the card's top right corner. -->
+        <BaseButton
+          v-if="auth.isAdmin"
+          variant="secondary"
+          class="ml-auto max-sm:absolute max-sm:top-2 max-sm:right-2 max-sm:!px-3 max-sm:!text-brand-600 max-sm:!ring-0"
+          @click="openEdit"
+        >
+          <BaseIcon name="pencil" class="size-5 sm:hidden" />
+          <span class="sr-only sm:not-sr-only">{{ t('catalog.edit') }}</span>
         </BaseButton>
       </div>
 
-      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr]">
+      <!-- A phone shows one card at a time, between ‹ and ›; it can be swiped too. -->
+      <div class="-mx-2 flex items-center gap-1 sm:mx-0 sm:block">
+        <button
+          type="button"
+          class="grid h-11 w-8 shrink-0 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 disabled:text-slate-300 sm:hidden"
+          :aria-label="t('common.previous')"
+          :disabled="metricIndex === 0"
+          @click="showMetric(metricIndex - 1)"
+        >
+          <BaseIcon name="chevron-left" class="size-6" />
+        </button>
+        <div
+          ref="metricRow"
+          class="flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible lg:grid-cols-[1fr_1fr_1.6fr]"
+          data-testid="member-metrics"
+          @scroll.passive="onMetricScroll"
+        >
         <MetricCard
           icon="dashboard"
           tone="green"
           :label="t('members.totalSpend')"
           :value="format(member.totalSpend)"
           :note="levelHint"
+          class="w-full shrink-0 snap-center sm:w-auto"
           data-testid="member-spend"
         />
         <MetricCard
@@ -441,27 +484,42 @@ onMounted(() => {
           :label="t('members.visits')"
           :value="String(member.visitCount)"
           :note="lastPurchase"
+          class="w-full shrink-0 snap-center sm:w-auto"
           data-testid="member-visits"
         />
         <MetricCard
           icon="debt"
           tone="red"
-          class="sm:col-span-2 lg:col-span-1"
+          class="w-full shrink-0 snap-center sm:col-span-2 sm:w-auto lg:col-span-1"
           :label="t('members.debtBalance')"
           :value="format(member.debtBalance)"
           :note="debtHint"
           data-testid="member-debt"
         >
           <template v-if="hasDebt" #action>
-            <BaseButton variant="danger" @click="openDebtPayment">{{ t('debts.pay') }}</BaseButton>
+            <!-- A phone shows only the money icon; the words still name the button. -->
+            <BaseButton variant="danger" class="max-sm:!px-3" @click="openDebtPayment">
+              <BaseIcon name="banknote" class="size-6 sm:hidden" />
+              <span class="sr-only sm:not-sr-only">{{ t('debts.pay') }}</span>
+            </BaseButton>
           </template>
         </MetricCard>
+        </div>
+        <button
+          type="button"
+          class="grid h-11 w-8 shrink-0 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 disabled:text-slate-300 sm:hidden"
+          :aria-label="t('common.next')"
+          :disabled="metricIndex === METRIC_COUNT - 1"
+          @click="showMetric(metricIndex + 1)"
+        >
+          <BaseIcon name="chevron-right" class="size-6" />
+        </button>
       </div>
 
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <!-- The tabs, as the All / Short filter of a transfer, then search and status filter. -->
-        <div class="flex flex-wrap items-center gap-3 p-4">
-          <div class="flex gap-2" role="tablist" :aria-label="t('members.historyTabsLabel')">
+        <div class="flex flex-wrap items-center justify-end gap-3 p-4">
+          <div class="flex w-full justify-center gap-2 sm:mr-auto sm:w-auto" role="tablist" :aria-label="t('members.historyTabsLabel')">
             <BaseButton
               v-for="tab in tabs"
               :key="tab.key"

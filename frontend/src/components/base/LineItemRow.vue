@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One chosen product in a list: "name • code", a line under it (`default` slot), then − , the
- * quantity box and the trash. The `quantity` slot replaces − and the box (UnitQuantityInput). The Sell screen's cart and Request stock use it.
+ * quantity box (and + when `increaseLabel` is given) and the trash. The `quantity` slot replaces − and the box (UnitQuantityInput). The Sell screen's cart and Request stock use it.
  */
 import BaseIcon from './BaseIcon.vue'
 
@@ -12,6 +12,8 @@ defineProps<{
   decreaseLabel: string
   quantityLabel: string
   removeLabel: string
+  /** Adds a + after the box, and names it. */
+  increaseLabel?: string
   /** A text box with a decimal keypad instead of a number input. */
   text?: boolean
   invalid?: boolean
@@ -19,6 +21,7 @@ defineProps<{
 
 const emit = defineEmits<{
   decrease: []
+  increase: []
   remove: []
   /** Every keystroke. */
   input: [value: string]
@@ -62,6 +65,15 @@ const element = (event: Event) => event.target as HTMLInputElement
         @input="emit('input', element($event).value)"
         @change="emit('change', element($event).value, element($event))"
       />
+      <button
+        v-if="increaseLabel"
+        type="button"
+        class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+        :aria-label="increaseLabel"
+        @click="emit('increase')"
+      >
+        +
+      </button>
       </slot>
       <button
         type="button"

@@ -122,7 +122,8 @@ const xLabel = (point: Point) =>
 const showLabel = (index: number) => {
   const n = points.value.length
   const every = hourly.value ? 3 : n <= 7 ? 1 : Math.ceil((n - 1) / 6)
-  return index % every === 0 || index === n - 1
+  // The last point always has one, so a regular label crowding it (21:00 beside 23:00) goes.
+  return index === n - 1 || (index % every === 0 && (n - 1 - index) * 4 >= every * 3)
 }
 // Tooltip title: "12 November 2026" (+ " · 14:00" by hour).
 const longDate = (period: string) =>

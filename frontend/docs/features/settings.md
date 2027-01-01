@@ -6,7 +6,7 @@ The existing password change form remains available on the same page. Labels and
 
 ## Exchange rate
 
-In **Settings** on either the POS or back office, enter the number of riel per US dollar and select **Set rate**. Cashiers and admins can both save the rate. The shared `ExchangeRateCard` uses `khrRate` to validate the input and `exchangeRateService.set()` to save it. The Sell page fetches the saved rate when opened.
+In the back office **Settings**, enter the number of riel per US dollar and select **Set rate**. The cashier screen has no Settings page (removed 2027-01-01); cashiers change the rate with the pencil on the rate in the top bar. The shared `ExchangeRateCard` uses `khrRate` to validate the input and `exchangeRateService.set()` to save it. The Sell page fetches the saved rate when opened.
 
 Tests: `components/settings/__tests__/ExchangeRateCard.spec.ts`.
 

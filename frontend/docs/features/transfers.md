@@ -18,6 +18,7 @@ The rules are in `backend/docs/features/transfers.md`.
 
 ## How it works
 - **Request page** `views/TransferCreateView.vue`: **Request stock** opens it at `/transfers/new` (admin) or `/pos/transfers/new` (cashier). **Send without request** opens it with `?mode=send` (admin only).
+- **Request page on a phone or tablet** (below `xl`): two steps. The products step has a route button (a window to pick the route, admin only) and, once something is added, a truck button "N products in the truck". It opens the chosen lines (`?step=review`, so Back returns to the products), each with −, quantity, + and remove. Removing the last line, or reloading, returns to the products.
   - **Left:**
     - a line naming the sender ("ផលិតផលនៅ **ឃ្លាំងពូជា** · ស្តុកបង្ហាញគឺចំនួនដែលអាចផ្ទេរបាន"), which follows the route dropdown;
     - a search box and the shared category picker (`CategoryPicker`, the same one as the cashier's Sell screen), whose list shows only the categories with a product matching the current search (chips replaced 2026-12-10);
