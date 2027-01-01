@@ -49,31 +49,31 @@ Keep this file at the root of the repository (or in `docs/`) and update it every
 ## 3. Sprint 1 (weeks 3–4, 2026-12-07 to 2026-12-18)
 
 - [ ] Sprint 1 planning and backlog · 2026-12-07 · THY PHAROTH
-- [ ] Sign-in, admin and cashier roles, user management · 2026-12-08 to 2026-12-18 · SAM NANGALEX
-- [ ] Products, categories and units (backend): create, list, edit, delete, with buy and sell prices · 2026-12-08 to 2026-12-18 · PENG SEYHA
-- [ ] Products, categories and units (frontend): list, form and delete screens · 2026-12-08 to 2026-12-18 · OUN RITHI
-- [ ] Stock locations (Warehouse A, B, Shop C) and stock in/out at Warehouse A · 2026-12-08 to 2026-12-18 · ROM TOLA
+- [x] Sign-in, admin and cashier roles, user management · 2026-12-08 to 2026-12-18 · SAM NANGALEX
+- [x] Products, categories and units (backend): create, list, edit, delete, with buy and sell prices · 2026-12-08 to 2026-12-18 · PENG SEYHA
+- [x] Products, categories and units (frontend): list, form and delete screens · 2026-12-08 to 2026-12-18 · OUN RITHI
+- [x] Stock locations (Warehouse A, B, Shop C) and stock in/out at Warehouse A · 2026-12-08 to 2026-12-18 · ROM TOLA
 - [ ] **Milestone: Sprint 1 review** · 2026-12-18
 
 ## 4. Sprint 2 (weeks 5–7, 2026-12-21 to 2027-01-04)
 
 - [ ] Sprint 2 planning and backlog · 2026-12-21 · THY PHAROTH
-- [ ] Sale screen: cart, % discount only (no price edits), payment, stock taken from Shop C (frontend) · 2026-12-21 to 2026-12-31 · OUN RITHI
-- [ ] Receipt printing on 80mm and A4 · 2026-12-21 to 2026-12-25 · SAM NANGALEX
-- [ ] Stock transfers A → B → C: pending until the receiver confirms, received quantity can be adjusted, both amounts kept · 2026-12-21 to 2026-12-31 · THY PHAROTH
-- [ ] Members: cashier adds members, visit count and total spend updated on each sale · 2026-12-21 to 2026-12-31 · SAM NANGALEX
-- [ ] Telegram bot sends every receipt · 2026-12-28 to 2026-12-31 · ROM TOLA
-- [ ] Unit and integration tests for sales, stock and transfers · 2026-12-21 to 2026-12-31 · ROM TOLA
+- [x] Sale screen: cart, % discount only (no price edits), payment, stock taken from Shop C (frontend) · 2026-12-21 to 2026-12-31 · OUN RITHI
+- [x] Receipt printing on 80mm and A4 · 2026-12-21 to 2026-12-25 · SAM NANGALEX
+- [x] Stock transfers A → B → C: pending until the receiver confirms, received quantity can be adjusted, both amounts kept · 2026-12-21 to 2026-12-31 · THY PHAROTH
+- [x] Members: cashier adds members, visit count and total spend updated on each sale · 2026-12-21 to 2026-12-31 · SAM NANGALEX
+- [x] Telegram bot sends every receipt · 2026-12-28 to 2026-12-31 · ROM TOLA
+- [x] Unit and integration tests for sales, stock and transfers · 2026-12-21 to 2026-12-31 · ROM TOLA
 - [ ] **Milestone: Midterm demo** · 2027-01-04
 
 ## 5. Sprint 3 (weeks 7–8, 2027-01-04 to 2027-01-15)
 
 - [ ] Sprint 3 planning and backlog · 2027-01-04 · THY PHAROTH
-- [ ] Member levels Silver, Gold, Diamond: thresholds set by the admin, level updated automatically · 2027-01-04 to 2027-01-15 · SAM NANGALEX
-- [ ] Credit sales for members (no limit), debt payments and payment history · 2027-01-04 to 2027-01-15 · THY PHAROTH
-- [ ] Low-stock alerts to Telegram: one global threshold, checked per location · 2027-01-04 to 2027-01-15 · ROM TOLA
-- [ ] Dashboard and reports: sales, profit, stock per location, debts, members · 2027-01-04 to 2027-01-15 · SAM NANGALEX
-- [ ] Frontend: product search, cashier view of stock in all 3 locations, settings screens, UI polish · 2027-01-04 to 2027-01-15 · OUN RITHI
+- [x] Member levels Silver, Gold, Diamond: thresholds set by the admin, level updated automatically · 2027-01-04 to 2027-01-15 · SAM NANGALEX
+- [x] Credit sales for members (no limit), debt payments and payment history · 2027-01-04 to 2027-01-15 · THY PHAROTH
+- [x] Low-stock alerts to Telegram: one global threshold, checked per location · 2027-01-04 to 2027-01-15 · ROM TOLA
+- [x] Dashboard and reports: sales, profit, stock per location, debts, members · 2027-01-04 to 2027-01-15 · SAM NANGALEX
+- [x] Frontend: product search, cashier view of stock in all 3 locations, settings screens, UI polish · 2027-01-04 to 2027-01-15 · OUN RITHI
 - [ ] **Milestone: Sprint 3 review** · 2027-01-15
 
 ## 6. Testing and release (weeks 9–10, 2027-01-18 to 2027-01-29)
