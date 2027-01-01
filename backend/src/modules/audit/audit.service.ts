@@ -1,8 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import type { DataSource, EntityManager, Repository } from 'typeorm';
-import { type Paginated, paginate } from '../../common/dto/pagination.dto.js';
-import { AUDIT_AREAS, withoutSecrets } from './audit-areas.js';
+import type {
+  DataSource,
+  EntityManager,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import {
+  type Paginated,
+  type PaginationQueryDto,
+  paginate,
+} from '../../common/dto/pagination.dto.js';
+import { AUDIT_AREAS, type AuditArea, withoutSecrets } from './audit-areas.js';
+import type { ActivityQueryDto } from './dto/activity-query.dto.js';
 import type {
   AuditActorDto,
   AuditEntryDto,
@@ -23,7 +33,7 @@ export interface AuditEntry {
 /**
  * A readable name per audited entity: SQL taking the entity ids ($1) and returning
  * id, code, name, nameEn. Read-only lookups for display; deleted rows are still found
- * (users are soft-deleted). Entities not listed here (auth, transfer) get no target.
+ * (users are soft-deleted). Entities not listed here (auth) get no target.
  */
 const TARGET_SQL: Record<string, string> = {
   product: `SELECT id::text AS id, code, name_km AS name, name_en AS "nameEn" FROM products WHERE id = ANY($1::bigint[])`,
@@ -35,6 +45,12 @@ const TARGET_SQL: Record<string, string> = {
   // A purchase is named by its supplier.
   purchase: `SELECT pu.id::text AS id, s.code, s.name, NULL AS "nameEn"
              FROM purchases pu LEFT JOIN suppliers s ON s.id = pu.supplier_id WHERE pu.id = ANY($1::bigint[])`,
+  // The same number the transfer screens show (frontend transferCode()): TRF-<shop year>-<id>.
+  transfer: `SELECT id::text AS id,
+                    'TRF-' || to_char(created_at AT TIME ZONE 'Asia/Phnom_Penh', 'YYYY') || '-'
+                      || lpad(id::text, GREATEST(4, length(id::text)), '0') AS code,
+                    NULL AS name, NULL AS "nameEn"
+             FROM transfers WHERE id = ANY($1::bigint[])`,
   // Stock in/out and transfer lines are named by their (first) product.
   stock_movement: `SELECT m.id::text AS id, p.code, p.name_km AS name, p.name_en AS "nameEn"
                    FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE m.id = ANY($1::bigint[])`,
@@ -68,24 +84,54 @@ export class AuditService {
     userId: string,
     query: UserActivityQueryDto,
   ): Promise<Paginated<AuditEntryDto>> {
-    const qb = this.logs
-      .createQueryBuilder('a')
-      .orderBy('a.createdAt', 'DESC')
-      .addOrderBy('a.id', 'DESC')
-      .skip(query.skip)
-      .take(query.limit);
+    const qb = this.logs.createQueryBuilder('a');
     if (query.direction === 'on')
       qb.where('a.entity = :entity AND a.entityId = :userId', {
         entity: 'user',
         userId,
       });
     else qb.where('a.userId = :userId', { userId });
-    if (query.area)
-      qb.andWhere('a.entity IN (:...entities)', {
-        entities: [...AUDIT_AREAS[query.area]],
-      });
+    if (query.area) this.inArea(qb, query.area);
     if (query.from) qb.andWhere('a.createdAt >= :from', { from: query.from });
-    const [logs, total] = await qb.getManyAndCount();
+    return this.page(qb, query);
+  }
+
+  /** Everyone's audit trail, newest first, filtered by person, area and Cambodia calendar days. */
+  async findAll(query: ActivityQueryDto): Promise<Paginated<AuditEntryDto>> {
+    const qb = this.logs.createQueryBuilder('a');
+    if (query.userId)
+      qb.andWhere('a.userId = :userId', { userId: query.userId });
+    if (query.area) this.inArea(qb, query.area);
+    if (query.from)
+      qb.andWhere('a.createdAt >= :fromStart', {
+        fromStart: new Date(`${query.from}T00:00:00+07:00`),
+      });
+    if (query.to)
+      qb.andWhere('a.createdAt < :toEnd', {
+        toEnd: new Date(
+          new Date(`${query.to}T00:00:00+07:00`).getTime() + 86_400_000,
+        ),
+      });
+    return this.page(qb, query);
+  }
+
+  private inArea(qb: SelectQueryBuilder<AuditLog>, area: AuditArea): void {
+    qb.andWhere('a.entity IN (:...entities)', {
+      entities: [...AUDIT_AREAS[area]],
+    });
+  }
+
+  /** One page of the filtered entries, newest first, with actors, target names and no secrets. */
+  private async page(
+    qb: SelectQueryBuilder<AuditLog>,
+    query: PaginationQueryDto,
+  ): Promise<Paginated<AuditEntryDto>> {
+    const [logs, total] = await qb
+      .orderBy('a.createdAt', 'DESC')
+      .addOrderBy('a.id', 'DESC')
+      .skip(query.skip)
+      .take(query.limit)
+      .getManyAndCount();
 
     const [actors, targets] = await Promise.all([
       this.actors(logs),
@@ -114,7 +160,7 @@ export class AuditService {
     ];
     if (!ids.length) return new Map();
     const rows = (await this.dataSource.query(
-      `SELECT id::text AS id, username, full_name AS "fullName" FROM users WHERE id = ANY($1::bigint[])`,
+      `SELECT id::text AS id, username, full_name AS "fullName", role FROM users WHERE id = ANY($1::bigint[])`,
       [ids],
     )) as AuditActorDto[];
     return new Map(rows.map((row) => [row.id, row]));

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsISO8601 } from 'class-validator';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
+import { Role } from '../../../common/enums/role.enum.js';
 import { AUDIT_AREAS, type AuditArea } from '../audit-areas.js';
 
 export const ACTIVITY_DIRECTIONS = ['by', 'on'] as const;
@@ -47,6 +48,9 @@ export class AuditActorDto {
 
   @ApiProperty({ example: 'Administrator' })
   fullName: string;
+
+  @ApiProperty({ enum: Role, description: 'Their role now' })
+  role: Role;
 }
 
 /** A readable name for the record an entry is about, looked up now (it may have changed since). */
@@ -61,7 +65,7 @@ export class AuditTargetDto {
   nameEn: string | null;
 }
 
-/** One row of GET /users/:id/activity. */
+/** One row of GET /activity and GET /users/:id/activity. */
 export class AuditEntryDto {
   @ApiProperty({ example: '512' })
   id: string;

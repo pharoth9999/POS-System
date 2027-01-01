@@ -1,6 +1,6 @@
 /**
  * The audit_log `entity` values, grouped into the areas a person filters by
- * (GET /users/:id/activity?area=). Add a new entity here when a module starts auditing it.
+ * (`?area=` of GET /activity and GET /users/:id/activity). Add a new entity here when a module starts auditing it.
  */
 export const AUDIT_AREAS = {
   products: ['product'],
