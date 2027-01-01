@@ -46,7 +46,7 @@ describe('PosProductCard', () => {
     expect(w.emitted('add')).toBeUndefined()
   })
 
-  it('offers the case and the can at their own prices when it has a mini unit', async () => {
+  it('shows the price of the unit picked and adds that one', async () => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'en'
     const juice = {
@@ -61,15 +61,20 @@ describe('PosProductCard', () => {
       global: { plugins: [i18n] },
     })
     expect(w.text()).toContain('Stock: 3 Case + 21 Can')
-    expect(w.get('[data-testid="add-mini"]').text()).toContain('$0.50')
-    await w.get('[data-testid="add-main"]').trigger('click')
-    await w.get('[data-testid="add-mini"]').trigger('click')
+    expect(w.text()).toContain('$15.00')
+    expect(w.get('[data-testid="card-unit"]').text()).toBe('/ Case')
+    await w.trigger('click')
+    await w.setProps({ mini: true })
+    expect(w.text()).toContain('$0.50')
+    expect(w.get('[data-testid="card-unit"]').text()).toBe('/ Can')
+    await w.trigger('click')
     expect(w.emitted('add')).toEqual([[false], [true]])
 
     // Fewer than one case left: only cans.
     await w.setProps({ remaining: '23' })
-    expect(w.get('[data-testid="add-main"]').attributes('disabled')).toBeDefined()
-    expect(w.get('[data-testid="add-mini"]').attributes('disabled')).toBeUndefined()
+    expect(w.attributes('disabled')).toBeUndefined()
+    await w.setProps({ mini: false })
+    expect(w.attributes('disabled')).toBeDefined()
   })
 
   it('rings the card when it is in the cart', () => {

@@ -428,7 +428,10 @@
     "stock": "ស្តុក: {count}",
     "paymentHint": "សូមជ្រើសរើសវិធីបង់ប្រាក់ ហើយបញ្ចូលចំនួនប្រាក់ដែលបានបង់។",
     "totalToPay": "ប្រាក់ត្រូវទូទាត់",
-    "exactAmount": "គ្រប់ចំនួន"
+    "exactAmount": "គ្រប់ចំនួន",
+    "sellUnit": "លក់តាមឯកតា",
+    "unitMain": "លក់ដុំ",
+    "unitMini": "លក់រាយ"
   },
   "common": {
     "showThem": "មើលទំនិញ",

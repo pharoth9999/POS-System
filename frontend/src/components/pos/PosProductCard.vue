@@ -10,14 +10,16 @@ import { quantityGreaterThan, quantityLessThan, stockLabel, unitName } from '@/u
  * One product on the Sell screen: image with its category badge, name, SKU, price, the stock still
  * free to sell (`remaining` = shop stock minus what is in the cart) and a "+" tile. The whole card is
  * one button that emits `add`; it is disabled when nothing is left, and rings when it is in the cart.
- * A product with a mini unit gets two buttons instead, each with its unit and price: the case, and
- * the can (`add` with true). The case is off when fewer than one case is left.
+ * A product with a mini unit shows the price and unit the Sell screen's toggle picks (`mini`: the
+ * can, else the case) and emits `add` with it. As a case it is off when fewer than one case is left.
  */
 const props = defineProps<{
   product: Product
   /** Stock still free to sell: the shop's stock minus the cart's quantity. */
   remaining: QuantityString
   inCart?: boolean
+  /** Sell by the smaller unit, where the product has one. */
+  mini?: boolean
 }>()
 const emit = defineEmits<{ add: [mini: boolean] }>()
 
@@ -29,26 +31,28 @@ const displayName = (item: { nameKm: string; nameEn: string | null }) =>
 const hasStock = () => quantityGreaterThan(props.remaining, '0')
 
 const hasMini = computed(() => !!props.product.miniPerUnit && !!props.product.miniSellPrice)
-const choices = computed(() => [
-  {
-    mini: false,
-    unit: unitName(props.product.unit, locale.value),
-    price: props.product.sellPrice,
-    disabled: quantityLessThan(props.remaining, String(props.product.miniPerUnit ?? 1)),
-  },
-  {
-    mini: true,
-    unit: unitName(props.product.miniUnit, locale.value),
-    price: props.product.miniSellPrice ?? '0',
-    disabled: !hasStock(),
-  },
-])
+const sellsMini = computed(() => hasMini.value && !!props.mini)
+const price = computed(() =>
+  sellsMini.value ? (props.product.miniSellPrice ?? '0') : props.product.sellPrice,
+)
+/** The unit the price is for; '' for a product with only one. */
+const unit = computed(() =>
+  hasMini.value
+    ? unitName(sellsMini.value ? props.product.miniUnit : props.product.unit, locale.value)
+    : '',
+)
+/** A case needs a whole case in stock; anything else, some stock. */
+const sellable = computed(() =>
+  hasMini.value && !sellsMini.value
+    ? !quantityLessThan(props.remaining, String(props.product.miniPerUnit))
+    : hasStock(),
+)
 
 /** Plays the "added" pop; restarts it when the card is tapped again before it ends. */
 const card = ref<HTMLElement | null>(null)
 const popping = ref(false)
-function onAdd(mini = false) {
-  emit('add', mini)
+function onAdd() {
+  emit('add', sellsMini.value)
   popping.value = false
   void card.value?.offsetWidth // reflow, so the same animation can start again
   popping.value = true
@@ -56,21 +60,19 @@ function onAdd(mini = false) {
 </script>
 
 <template>
-  <component
-    :is="hasMini ? 'div' : 'button'"
+  <button
     ref="card"
-    :type="hasMini ? undefined : 'button'"
+    type="button"
     class="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl bg-white text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 enabled:hover:border-brand-600 enabled:hover:bg-brand-50 enabled:hover:shadow-md enabled:hover:ring-2 enabled:hover:ring-brand-600 disabled:opacity-60 shadow-sm"
     :class="[
       inCart
         ? 'border-brand-600 shadow-lg ring-2 shadow-brand-600/40 ring-brand-600'
         : 'border-slate-200',
       popping && 'motion-safe:animate-card-pop',
-      hasMini && !hasStock() && 'opacity-60',
     ]"
-    :aria-label="hasMini ? undefined : `${t('pos.addItem')}: ${displayName(product)}`"
-    :disabled="hasMini ? undefined : !hasStock()"
-    @click="!hasMini && onAdd()"
+    :aria-label="`${t('pos.addItem')}: ${displayName(product)}${unit ? `, ${unit}` : ''}`"
+    :disabled="!sellable"
+    @click="onAdd"
     @animationend.self="popping = false"
   >
     <!-- shrink-0: the picture keeps its height however tight the grid is. -->
@@ -101,37 +103,15 @@ function onAdd(mini = false) {
         >{{ displayName(product) }}</strong
       >
       <p class="truncate text-sm text-slate-400">{{ product.code }}</p>
-      <div v-if="hasMini" class="mt-auto pt-2">
-        <p
-          class="mb-2 text-xs"
-          :class="hasStock() ? 'text-slate-500' : 'font-semibold text-red-600'"
-        >
-          {{ t('pos.stock', { count: stockLabel(remaining, product, locale) }) }}
-        </p>
-        <div class="space-y-1.5">
-          <button
-            v-for="choice in choices"
-            :key="String(choice.mini)"
-            type="button"
-            class="flex min-h-11 w-full items-center gap-2 rounded-lg border border-brand-600 px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 enabled:hover:bg-brand-600 enabled:hover:text-white disabled:border-slate-200 disabled:text-slate-400"
-            :class="!choice.disabled && 'text-brand-600'"
-            :disabled="choice.disabled"
-            :aria-label="`${t('pos.addItem')}: ${displayName(product)}, ${choice.unit}`"
-            :data-testid="choice.mini ? 'add-mini' : 'add-main'"
-            @click="onAdd(choice.mini)"
-          >
-            <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ choice.unit }}</span>
-            <span class="shrink-0 font-bold tabular-nums">{{ format(choice.price) }}</span>
-          </button>
-        </div>
-      </div>
-      <div v-else class="mt-auto flex w-full items-end justify-between gap-2 pt-4">
+      <div class="mt-auto flex w-full items-end justify-between gap-2 pt-4">
         <div class="min-w-0">
-          <p class="truncate text-lg font-bold text-brand-600">{{ format(product.sellPrice) }}</p>
-          <p
-            class="truncate text-xs"
-            :class="hasStock() ? 'text-slate-500' : 'font-semibold text-red-600'"
-          >
+          <p class="truncate text-lg font-bold text-brand-600">
+            {{ format(price)
+            }}<span v-if="unit" class="text-sm font-semibold text-slate-500" data-testid="card-unit">
+              / {{ unit }}</span
+            >
+          </p>
+          <p class="text-xs" :class="sellable ? 'text-slate-500' : 'font-semibold text-red-600'">
             {{ t('pos.stock', { count: stockLabel(remaining, product, locale) }) }}
           </p>
         </div>
@@ -142,5 +122,5 @@ function onAdd(mini = false) {
         >
       </div>
     </div>
-  </component>
+  </button>
 </template>

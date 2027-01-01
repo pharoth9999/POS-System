@@ -428,7 +428,10 @@
     "stock": "Stock: {count}",
     "paymentHint": "Choose a payment method and enter the amount paid.",
     "totalToPay": "Total to pay",
-    "exactAmount": "Exact"
+    "exactAmount": "Exact",
+    "sellUnit": "Sell by unit",
+    "unitMain": "Wholesale",
+    "unitMini": "Retail"
   },
   "common": {
     "showThem": "Show them",

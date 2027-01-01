@@ -281,27 +281,31 @@ describe('PosView', () => {
     vi.mocked(stockService.allProducts).mockResolvedValue([juice])
     const cart = useCartStore()
     const w = await mountPos()
-    const main = () => w.get<HTMLButtonElement>('[data-testid="add-main"]')
-    const mini = () => w.get<HTMLButtonElement>('[data-testid="add-mini"]')
+    const card = () => w.get<HTMLButtonElement>('button[aria-label^="Add item: Juice"]')
+    const pick = (unit: 'main' | 'mini') =>
+      w.get(`[data-testid="sell-unit"] [data-value="${unit}"]`).trigger('click')
     try {
-      await main().trigger('click')
-      await mini().trigger('click')
-      await mini().trigger('click')
+      await card().trigger('click')
+      await pick('mini')
+      await card().trigger('click')
+      await card().trigger('click')
       expect(cart.lines.map((line) => [!!line.mini, line.quantity])).toEqual([
         [false, '1'],
         [true, '2'],
       ])
       expect(cart.total).toBe('10.60')
       // 23 cans are left: not enough for a second case.
-      expect(main().element.disabled).toBe(true)
-      expect(mini().element.disabled).toBe(false)
+      expect(card().element.disabled).toBe(false)
+      await pick('main')
+      expect(card().element.disabled).toBe(true)
+      await pick('mini')
 
       // The can line may not take the cans that the case line already uses.
       const input = w.findAll<HTMLInputElement>('input[type="number"]')[1]!
       await input.setValue('40')
       await input.trigger('change')
       expect(cart.lines[1]!.quantity).toBe('25')
-      expect(mini().element.disabled).toBe(true)
+      expect(card().element.disabled).toBe(true)
     } finally {
       w.unmount()
     }
