@@ -522,7 +522,7 @@ describe('Products (e2e)', () => {
       const text = (response.body as Buffer).toString('utf8');
       expect(
         text.startsWith(
-          '\uFEFFcode,name_km,name_en,category,unit,buy_price,sell_price,is_active,image_url\r\n',
+          '\uFEFFcode,name_km,name_en,category,unit,buy_price,sell_price,is_active,image_url,mini_unit,mini_per_unit,mini_sell_price\r\n',
         ),
       ).toBe(true);
       const lines = text.trim().split('\r\n');
@@ -532,7 +532,7 @@ describe('Products (e2e)', () => {
       expect(text).toContain(
         `${code('formula')},ផលិតផល formula,"'=HYPERLINK(""http://x"")",ប្រភេទ ${run},`,
       );
-      expect(text).toContain(',1.00,3.50,true,\r\n');
+      expect(text).toContain(',1.00,3.50,true,,,,\r\n');
     });
 
     it('applies the search and isActive filters', async () => {

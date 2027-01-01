@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsISO8601,
   IsObject,
@@ -18,6 +19,19 @@ import { CurrencyCode } from '../../../common/enums/currency-code.enum.js';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum.js';
 import { IsDecimalString } from '../../../common/validators/decimal-string.validator.js';
 import { IsId } from '../../../common/validators/is-id.validator.js';
+
+export class SaleLineDto extends ProductQuantityDto {
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'true = sold by the mini unit at its own price (the quantity counts mini units). A product may appear once per unit.',
+  })
+  @Optional()
+  // Keep the raw JSON value: implicit conversion would turn "false" into true.
+  @Transform(({ obj }: { obj: { mini: unknown } }) => obj.mini)
+  @IsBoolean()
+  mini?: boolean;
+}
 
 export class TenderDto {
   @ApiProperty({ enum: PaymentMethod })
@@ -68,14 +82,14 @@ export class CreateSaleDto {
   @CatalogText(30)
   customer_phone?: string;
 
-  @ApiProperty({ type: [ProductQuantityDto] })
+  @ApiProperty({ type: [SaleLineDto] })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(500)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
-  @Type(() => ProductQuantityDto)
-  lines: ProductQuantityDto[];
+  @Type(() => SaleLineDto)
+  lines: SaleLineDto[];
 
   @ApiProperty({
     type: [TenderDto],

@@ -14,7 +14,8 @@ export interface SaleCreateRequest {
   memberId?: string
   customerName?: string
   customerPhone?: string
-  lines: { productId: string; quantity: string }[]
+  /** `mini`: sold by the mini unit. A product may appear once per unit. */
+  lines: { productId: string; quantity: string; mini?: boolean }[]
   payments: SaleTender[]
 }
 
@@ -36,7 +37,14 @@ export interface SaleReceipt {
   roundingUsd: MoneyString
   status: 'COMPLETED' | 'VOIDED'
   createdAt: IsoDateString
-  items: { productName: string; quantity: string; unitPrice: MoneyString; lineTotal: MoneyString }[]
+  items: {
+    productName: string
+    quantity: string
+    /** The sold unit's Khmer name, only for a product with a mini unit. */
+    unitName?: string | null
+    unitPrice: MoneyString
+    lineTotal: MoneyString
+  }[]
   payments: {
     direction: 'IN' | 'CHANGE'
     currency: SaleCurrency
@@ -63,6 +71,7 @@ export interface SaleDetail {
     productName: string
     productCode: string
     quantity: string
+    unitName?: string | null
     unitPrice: string
     lineTotal: string
   }>

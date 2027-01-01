@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One chosen product in a list: "name • code", a line under it (`default` slot), then − , the
- * quantity box and the trash. The Sell screen's cart and Request stock use it.
+ * quantity box and the trash. The `quantity` slot replaces − and the box (UnitQuantityInput). The Sell screen's cart and Request stock use it.
  */
 import BaseIcon from './BaseIcon.vue'
 
@@ -41,6 +41,7 @@ const element = (event: Event) => event.target as HTMLInputElement
       </div>
     </div>
     <div class="flex items-center gap-1">
+      <slot name="quantity">
       <button
         type="button"
         class="size-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
@@ -61,6 +62,7 @@ const element = (event: Event) => event.target as HTMLInputElement
         @input="emit('input', element($event).value)"
         @change="emit('change', element($event).value, element($event))"
       />
+      </slot>
       <button
         type="button"
         class="size-9 rounded-lg text-lg text-red-600 hover:bg-red-50"

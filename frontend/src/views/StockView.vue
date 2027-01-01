@@ -14,7 +14,9 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import UnitQuantityInput from '@/components/base/UnitQuantityInput.vue'
 import ProductEditorModal from '@/components/products/ProductEditorModal.vue'
+import RequiredMark from '@/components/base/RequiredMark.vue'
 import StockStatusBadge from '@/components/products/StockStatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -30,7 +32,7 @@ import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
 import { moneyAtLeast } from '@/utils/money'
 import { fetchAllPages } from '@/utils/pagination'
-import { formatQuantityGrouped, isQuantity } from '@/utils/quantity'
+import { formatQuantityGrouped, isQuantity, stockLabel, unitName } from '@/utils/quantity'
 
 type StockRow = ProductStock & { stockUpdatedAt: string; actions: string }
 type Dialog = 'stockIn' | 'stockOut' | null
@@ -77,6 +79,9 @@ const stockInReason = ref('')
 const lines = ref<StockInLineRequest[]>([])
 const outProductId = ref('')
 const outQuantity = ref('')
+const outProduct = computed(() => items.value.find((item) => item.id === outProductId.value))
+// The units differ between products, so an amount typed for one means nothing for another.
+watch(outProductId, () => { outQuantity.value = '' })
 const outReason = ref<StockOutReason | ''>('')
 const outNote = ref('')
 let loadVersion = 0
@@ -136,6 +141,10 @@ async function loadSummaries() {
 /** "6,240": grouped digits, up to 3 decimals. */
 function formatUnits(units: string) {
   return formatQuantityGrouped(units, settings.intlLocale)
+}
+/** "3 Case + 21 Can" for a product with a mini unit, else the grouped number. */
+function stockText(item: ProductStock, quantity: string) {
+  return stockLabel(quantity, item, locale.value, settings.intlLocale)
 }
 function productName(item: ProductStock) { return locale.value === 'km' ? item.nameKm : item.nameEn || item.nameKm }
 function productCategory(item: ProductStock) { return locale.value === 'km' ? item.category.nameKm : item.category.nameEn || item.category.nameKm }
@@ -254,9 +263,14 @@ async function chooseCreatedProduct(product: Product) {
   }
   if (!line) return
   line.productId = product.id
-  updateCost(line)
+  chooseProduct(line)
 }
 function updateCost(line: StockInLineRequest) { line.unitCost = stockInProducts.value.find((item) => item.id === line.productId)?.buyPrice ?? '' }
+/** A new product on the line: its cost, and one main unit (a case is 24 cans). */
+function chooseProduct(line: StockInLineRequest) {
+  updateCost(line)
+  line.quantity = String(lineProduct(line)?.miniPerUnit ?? 1)
+}
 function validStockIn() {
   return canEditStock.value && locationId.value && lines.value.length > 0 &&
     (stockType.value !== 'PURCHASE' || supplierId.value) &&
@@ -391,7 +405,10 @@ async function saveStockOut() {
           </div>
         </template>
         <template #cell-category="{ row }">{{ productCategory(row) }}</template>
-        <template #cell-unit="{ row }">{{ locale === 'en' ? row.unit.nameEn || row.unit.nameKm : row.unit.nameKm }}</template>
+        <template #cell-unit="{ row }">
+          {{ unitName(row.unit, locale) }}
+          <span v-if="row.miniPerUnit" class="block text-xs text-slate-500">{{ t('products.mini.contains', { count: row.miniPerUnit, unit: unitName(row.miniUnit, locale) }) }}</span>
+        </template>
         <template #cell-lastSupplier="{ row }">
           <template v-if="row.lastSupplier">
             <p class="text-slate-900">{{ row.lastSupplier.name }}</p>
@@ -399,10 +416,18 @@ async function saveStockOut() {
           <span v-else class="text-slate-400" :title="t('stock.noSupplier')">—</span>
         </template>
         <template #cell-buyPrice="{ row }">{{ formatMoney(row.buyPrice, { locale: settings.intlLocale }) }}</template>
-        <template #cell-sellPrice="{ row }">{{ formatMoney(row.sellPrice, { locale: settings.intlLocale }) }}</template>
+        <template #cell-sellPrice="{ row }">
+          {{ formatMoney(row.sellPrice, { locale: settings.intlLocale }) }}
+          <span
+            v-if="row.miniSellPrice"
+            class="block text-xs font-normal text-slate-500"
+            data-testid="mini-price"
+            >{{ formatMoney(row.miniSellPrice, { locale: settings.intlLocale }) }} / {{ unitName(row.miniUnit, locale) }}</span
+          >
+        </template>
         <template #cell-quantity="{ row }">
-          <span :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ formatUnits(row.quantity) }}</span>
-          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">{{ t('products.availableQty', { qty: formatUnits(row.available) }) }}</span>
+          <span :class="row.stockStatus === StockStatus.OUT ? 'text-red-600' : 'text-slate-900'">{{ stockText(row, row.quantity) }}</span>
+          <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">{{ t('products.availableQty', { qty: stockText(row, row.available) }) }}</span>
         </template>
         <template #cell-stockUpdatedAt="{ row }"><span class="text-slate-500">{{ formatDate(row.stockUpdatedAt, 'date', settings.intlLocale) }}</span></template>
         <template #cell-stockStatus="{ row }"><StockStatusBadge :status="row.stockStatus" /></template>
@@ -434,9 +459,14 @@ async function saveStockOut() {
         <BaseInput v-if="stockType === 'ADJUSTMENT'" v-model="stockInReason" :label="t('stock.adjustmentReason')" required />
         <div class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold">{{ t('stock.productLines') }}</h3><BaseButton type="button" size="sm" variant="secondary" @click="addLine"><BaseIcon name="add" class="size-4" />{{ t('stock.addLine') }}</BaseButton></div>
           <div v-for="(line, index) in lines" :key="index" class="grid items-end gap-3 rounded-lg border border-slate-200 p-3" :class="stockType === 'PURCHASE' ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'">
-            <BaseSelect v-model="line.productId" :label="t('stock.product')" required :add-label="t('stock.createProduct')" @add="createProductFor(line)" @update:model-value="updateCost(line)"><option disabled value="">{{ t('stock.selectProduct') }}</option><option v-for="product in stockInProducts" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }}</option></BaseSelect>
+            <BaseSelect v-model="line.productId" :label="t('stock.product')" required :add-label="t('stock.createProduct')" @add="createProductFor(line)" @update:model-value="chooseProduct(line)"><option disabled value="">{{ t('stock.selectProduct') }}</option><option v-for="product in stockInProducts" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }}</option></BaseSelect>
             <BaseInput v-model="line.unitCost" type="text" inputmode="decimal" grouped v-if="stockType === 'PURCHASE'" :label="t('stock.unitCost')" :placeholder="t('stock.unitCostPlaceholder')" required />
-            <BaseInput v-model="line.quantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
+            <div v-if="lineProduct(line)?.miniPerUnit" class="flex flex-col gap-1.5 sm:col-span-full">
+              <p class="text-sm font-medium text-slate-700">{{ t('stock.quantity') }} <RequiredMark /></p>
+              <UnitQuantityInput v-model="line.quantity" :product="lineProduct(line)!" :label="t('stock.quantity')" />
+              <p v-if="stockType === 'PURCHASE'" class="text-sm text-slate-500">{{ t('products.mini.costPer', { unit: unitName(lineProduct(line)!.unit, locale) }) }}</p>
+            </div>
+            <BaseInput v-else v-model="line.quantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" required />
             <p v-if="costWarning(line)" class="text-sm text-amber-700 sm:col-span-full" data-testid="cost-warning">{{ costWarning(line) }}</p>
             <div v-if="lines.length > 1" class="flex justify-end sm:col-span-full"><BaseButton type="button" variant="ghost-danger" @click="lines.splice(index, 1)">{{ t('stock.removeLine') }}</BaseButton></div>
           </div>
@@ -455,8 +485,12 @@ async function saveStockOut() {
         </div>
       </form>
       <form v-else class="space-y-4" @submit.prevent="saveStockOut">
-        <BaseSelect v-model="outProductId" :label="t('stock.product')" required><option v-for="product in items" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }} · {{ formatUnits(product.quantity) }}</option></BaseSelect>
-        <BaseInput v-model="outQuantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" :placeholder="t('stock.quantityPlaceholder')" required />
+        <BaseSelect v-model="outProductId" :label="t('stock.product')" required><option v-for="product in items" :key="product.id" :value="product.id">{{ productName(product) }} · {{ product.code }} · {{ stockText(product, product.quantity) }}</option></BaseSelect>
+        <div v-if="outProduct?.miniPerUnit" class="flex flex-col gap-1.5">
+          <p class="text-sm font-medium text-slate-700">{{ t('stock.quantity') }} <RequiredMark /></p>
+          <UnitQuantityInput :key="outProduct.id" v-model="outQuantity" :product="outProduct" :label="t('stock.quantity')" />
+        </div>
+        <BaseInput v-else v-model="outQuantity" type="text" inputmode="decimal" grouped :label="t('stock.quantity')" :placeholder="t('stock.quantityPlaceholder')" required />
         <BaseSelect v-model="outReason" :label="t('stock.reason')" required><option value="" disabled>{{ t('stock.selectReason') }}</option><option value="DAMAGED">{{ t('stock.reasonDamaged') }}</option><option value="LOST">{{ t('stock.reasonLost') }}</option><option value="OTHER">{{ t('stock.reasonOther') }}</option></BaseSelect>
         <BaseInput v-model="outNote" :label="t('stock.note')" :required="outReason === 'OTHER'" :optional="outReason !== 'OTHER'" :placeholder="t('stock.notePlaceholder')" />
       </form>

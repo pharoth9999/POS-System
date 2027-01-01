@@ -264,4 +264,46 @@ describe('PosView', () => {
       wrapper.unmount()
     }
   })
+
+  it('sells cases and cans of one product from the same stock', async () => {
+    const juice = {
+      ...gasStove,
+      id: '9',
+      nameEn: 'Juice',
+      sellPrice: '9.60',
+      unit: { id: '2', nameKm: 'កេស', nameEn: 'Case', abbreviation: null, isActive: true },
+      miniUnit: { id: '3', nameKm: 'កំប៉ុង', nameEn: 'Can', abbreviation: null, isActive: true },
+      miniPerUnit: 24,
+      miniSellPrice: '0.50',
+      available: '49.000',
+      quantity: '49.000',
+    } as unknown as ProductStock
+    vi.mocked(stockService.allProducts).mockResolvedValue([juice])
+    const cart = useCartStore()
+    const w = await mountPos()
+    const main = () => w.get<HTMLButtonElement>('[data-testid="add-main"]')
+    const mini = () => w.get<HTMLButtonElement>('[data-testid="add-mini"]')
+    try {
+      await main().trigger('click')
+      await mini().trigger('click')
+      await mini().trigger('click')
+      expect(cart.lines.map((line) => [!!line.mini, line.quantity])).toEqual([
+        [false, '1'],
+        [true, '2'],
+      ])
+      expect(cart.total).toBe('10.60')
+      // 23 cans are left: not enough for a second case.
+      expect(main().element.disabled).toBe(true)
+      expect(mini().element.disabled).toBe(false)
+
+      // The can line may not take the cans that the case line already uses.
+      const input = w.findAll<HTMLInputElement>('input[type="number"]')[1]!
+      await input.setValue('40')
+      await input.trigger('change')
+      expect(cart.lines[1]!.quantity).toBe('25')
+      expect(mini().element.disabled).toBe(true)
+    } finally {
+      w.unmount()
+    }
+  })
 })

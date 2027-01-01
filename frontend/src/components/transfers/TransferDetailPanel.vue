@@ -19,7 +19,7 @@ import { lineOver } from '@/utils/transferRules'
 const props = defineProps<{ transfer: Transfer }>()
 
 const { t } = useI18n()
-const { unit } = useTransferDetail()
+const { unit, amount } = useTransferDetail()
 
 type Row = TransferLine & { name: string }
 const isOver = (line: TransferLine) => quantityGreaterThan(lineOver(line), '0')
@@ -153,26 +153,26 @@ const viewerOpen = computed({
               class="mt-1 font-semibold text-amber-700"
               data-testid="detail-line-over"
             >
-              {{ t('transfers.receive.extra', { qty: formatQuantity(lineOver(row)) }) }}
+              {{ t('transfers.receive.extra', { qty: amount(row, lineOver(row)) }) }}
             </p>
           </div>
         </div>
       </template>
       <template #cell-qtyRequested="{ row }">
-        <span class="font-semibold">{{ formatQuantity(row.qtyRequested) }}</span
+        <span class="font-semibold">{{ amount(row, row.qtyRequested) }}</span
         ><span v-if="row.qtyRequested !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
       </template>
       <template #cell-qtySent="{ row }">
-        <span class="font-semibold">{{ formatQuantity(row.qtySent) }}</span
+        <span class="font-semibold">{{ amount(row, row.qtySent) }}</span
         ><span v-if="row.qtySent !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
       </template>
       <template #cell-qtyReceived="{ row }">
-        <span class="font-semibold">{{ formatQuantity(row.qtyReceived) }}</span
+        <span class="font-semibold">{{ amount(row, row.qtyReceived) }}</span
         ><span v-if="row.qtyReceived !== null" class="text-slate-500">{{ ` ${unit(row)}` }}</span>
       </template>
       <template #cell-qtyShort="{ row }">
         <template v-if="row.reason">
-          <span class="font-semibold text-red-700">{{ formatQuantity(row.qtyShort) }}</span
+          <span class="font-semibold text-red-700">{{ amount(row, row.qtyShort) }}</span
           ><span class="text-red-700">{{ ` ${unit(row)}` }}</span>
         </template>
         <!-- An extra is a negative shortage in the database: nothing is short. -->

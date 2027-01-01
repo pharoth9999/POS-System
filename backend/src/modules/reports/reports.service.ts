@@ -40,6 +40,20 @@ function isValidDate(value: string): boolean {
   );
 }
 
+export interface UnitNames {
+  nameKm: string;
+  nameEn: string | null;
+  abbreviation: string | null;
+}
+
+/** A quantity's units: it counts mini units when `miniPerUnit` is set (products as `p`). */
+const UNIT_COLUMNS = `p.mini_per_unit AS "miniPerUnit",
+  json_build_object('nameKm', u.name_km, 'nameEn', u.name_en, 'abbreviation', u.abbreviation) AS unit,
+  CASE WHEN mu.id IS NULL THEN NULL
+       ELSE json_build_object('nameKm', mu.name_km, 'nameEn', mu.name_en, 'abbreviation', mu.abbreviation)
+  END AS "miniUnit"`;
+const UNIT_JOINS = `JOIN units u ON u.id = p.unit_id LEFT JOIN units mu ON mu.id = p.mini_unit_id`;
+
 @Injectable()
 export class ReportsService {
   constructor(
@@ -80,7 +94,7 @@ export class ReportsService {
       }>
     >(
       `WITH costs AS (
-         SELECT s.id, s.created_at, s.total, coalesce(sum(i.quantity * i.unit_cost), 0) AS cost
+         SELECT s.id, s.created_at, s.total, coalesce(sum(i.quantity * i.unit_cost / coalesce(i.mini_per_unit, 1)), 0) AS cost
          FROM sales s LEFT JOIN sale_items i ON i.sale_id = s.id
          WHERE s.status = 'COMPLETED' AND ${IN_RANGE} GROUP BY s.id
        )
@@ -106,13 +120,16 @@ export class ReportsService {
         nameKm: string;
         nameEn: string | null;
         quantity: string;
+        miniPerUnit: number | null;
+        unit: UnitNames;
+        miniUnit: UnitNames | null;
       }>
     >(
       `SELECT l.id || ':' || p.id AS id, l.id AS "locationId", l.code AS "locationCode",
               l.name AS "locationName", p.id AS "productId", p.code,
               p.name_km AS "nameKm", p.name_en AS "nameEn",
-              coalesce(sl.quantity, 0.000)::text AS quantity
-       FROM locations l CROSS JOIN products p
+              coalesce(sl.quantity, 0.000)::text AS quantity, ${UNIT_COLUMNS}
+       FROM locations l CROSS JOIN products p ${UNIT_JOINS}
        LEFT JOIN stock_levels sl ON sl.location_id = l.id AND sl.product_id = p.id
        WHERE l.type <> 'TRANSIT' AND ($1::bigint IS NULL OR l.id = $1)
          AND (p.is_active OR sl.quantity > 0)
@@ -122,7 +139,7 @@ export class ReportsService {
     return {
       rows: rows.map((row) => ({
         ...row,
-        status: stockStatusOf(row.quantity, threshold),
+        status: stockStatusOf(row.quantity, threshold, row.miniPerUnit),
       })),
     };
   }
@@ -228,7 +245,7 @@ export class ReportsService {
         `WITH daily_sales AS (
            SELECT s.id, s.total, s.paid_amount, s.credit_amount FROM sales s WHERE s.status = 'COMPLETED' AND ${IN_RANGE}
          ), costs AS (
-           SELECT coalesce(sum(i.quantity * i.unit_cost), 0) AS cost
+           SELECT coalesce(sum(i.quantity * i.unit_cost / coalesce(i.mini_per_unit, 1)), 0) AS cost
            FROM sale_items i JOIN daily_sales d ON d.id = i.sale_id
          )
          , repayments AS (
@@ -262,14 +279,19 @@ export class ReportsService {
           nameKm: string;
           nameEn: string | null;
           quantity: string;
+          miniPerUnit: number | null;
+          unit: UnitNames;
+          miniUnit: UnitNames | null;
           salesUsd: string;
         }>
       >(
         `SELECT p.id, p.name_km AS "nameKm", p.name_en AS "nameEn",
-                sum(i.quantity)::text AS quantity, sum(i.line_total)::text AS "salesUsd"
-         FROM sales s JOIN sale_items i ON i.sale_id = s.id JOIN products p ON p.id = i.product_id
+                -- In stock units: cases sold count as 24 cans, next to cans sold alone.
+                sum(i.quantity * CASE WHEN i.mini_per_unit IS NULL THEN coalesce(p.mini_per_unit, 1) ELSE 1 END)::text AS quantity,
+                ${UNIT_COLUMNS}, sum(i.line_total)::text AS "salesUsd"
+         FROM sales s JOIN sale_items i ON i.sale_id = s.id JOIN products p ON p.id = i.product_id ${UNIT_JOINS}
          WHERE s.status = 'COMPLETED' AND ${IN_RANGE}
-         GROUP BY p.id ORDER BY sum(i.line_total) DESC, p.id LIMIT 5`,
+         GROUP BY p.id, u.id, mu.id ORDER BY sum(i.line_total) DESC, p.id LIMIT 5`,
         [range.from, range.to],
       );
       const customers = await manager.query<
@@ -314,7 +336,7 @@ export class ReportsService {
           SELECT generate_series($1::date - 6, $1::date, interval '1 day')::date AS day
         ), receipts AS (
           SELECT s.id, (s.created_at AT TIME ZONE 'Asia/Phnom_Penh')::date AS day, s.total,
-                 coalesce(sum(i.quantity * i.unit_cost), 0) AS cost
+                 coalesce(sum(i.quantity * i.unit_cost / coalesce(i.mini_per_unit, 1)), 0) AS cost
           FROM sales s LEFT JOIN sale_items i ON i.sale_id = s.id
           WHERE s.status = 'COMPLETED'
             AND s.created_at >= (($1::date - 6)::timestamp AT TIME ZONE 'Asia/Phnom_Penh')

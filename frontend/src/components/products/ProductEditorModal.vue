@@ -53,8 +53,14 @@ function displayName(item: Pick<Product, 'nameKm' | 'nameEn'>) {
 }
 
 /** Active entries, plus the product's own one if it was deactivated since. */
-function formOptions(items: Array<Category | Unit>, current?: Category | Unit) {
-  const available = items.filter((item) => item.isActive || item.id === current?.id)
+function formOptions(
+  items: Array<Category | Unit>,
+  current?: Category | Unit,
+  other?: Unit,
+) {
+  const available = items.filter(
+    (item) => item.isActive || item.id === current?.id || item.id === other?.id,
+  )
   if (current && !available.some((item) => item.id === current.id)) available.push(current)
   return available.map((item) => ({
     id: item.id,
@@ -64,7 +70,12 @@ function formOptions(items: Array<Category | Unit>, current?: Category | Unit) {
   }))
 }
 const categoryOptions = computed(() => formOptions(categories.value, props.product?.category))
-const unitOptions = computed(() => formOptions(units.value, props.product?.unit))
+const unitOptions = computed(() => {
+  const { unit, miniUnit } = props.product ?? {}
+  // Keep a deactivated mini unit in the list too, as the main one.
+  const all = miniUnit && !units.value.some((item) => item.id === miniUnit.id) ? [...units.value, miniUnit] : units.value
+  return formOptions(all, unit, miniUnit ?? undefined)
+})
 
 function close(isOpen = false) {
   if (!isOpen && !saving.value) open.value = false
@@ -80,8 +91,17 @@ async function save(body: CreateProductRequest, image: ImageChange) {
   const changes: UpdateProductRequest = {}
   if (current) {
     for (const key of Object.keys(body) as (keyof CreateProductRequest)[]) {
-      if (body[key] !== current[key]) changes[key] = body[key]
+      if (key !== 'mini' && body[key] !== current[key]) Object.assign(changes, { [key]: body[key] })
     }
+    const { mini } = body
+    if (
+      mini === null ||
+      (mini &&
+        (mini.unitId !== current.miniUnitId ||
+          mini.perUnit !== current.miniPerUnit ||
+          mini.sellPrice !== current.miniSellPrice))
+    )
+      changes.mini = mini
     if (!Object.keys(changes).length && image === undefined) {
       close()
       return

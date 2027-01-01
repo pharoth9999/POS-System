@@ -38,7 +38,8 @@ export class StockInLineDto {
 
   @ApiProperty({
     example: '24',
-    description: 'Decimal string > 0, up to 3 decimals',
+    description:
+      "Decimal string > 0, up to 3 decimals, in the product's smallest unit: mini units when it has one (5 cases of 24 = 120)",
   })
   @IsQuantity()
   quantity: string;
@@ -46,7 +47,7 @@ export class StockInLineDto {
   @ApiPropertyOptional({
     example: '0.85',
     description:
-      'Cost per unit. PURCHASE: required, in the purchase currency. ADJUSTMENT: optional, USD (defaults to the product buy price).',
+      'Cost per main unit (per case, also when the quantity counts cans). PURCHASE: required, in the purchase currency. ADJUSTMENT: optional, USD (defaults to the product buy price).',
   })
   @Optional()
   @IsMoneyAmount(12)

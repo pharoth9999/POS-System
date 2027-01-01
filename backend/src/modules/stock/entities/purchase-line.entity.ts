@@ -26,6 +26,11 @@ export class PurchaseLine {
   @QuantityColumn()
   quantity: string;
 
+  /** Set = the quantities count mini units, this many per main unit; null = main units. */
+  @Column({ type: 'int', nullable: true })
+  miniPerUnit: number | null;
+
+  /** Per main unit. */
   @MoneyColumn()
   unitCostUsd: string;
 }

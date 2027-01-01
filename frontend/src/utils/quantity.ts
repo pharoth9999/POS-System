@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js'
 
-import type { QuantityString } from '@/types'
+import type { MiniUnitProduct, QuantityString } from '@/types'
 
 /**
  * Quantities are decimal(12,3) strings ("30.000"), like money: never Number() them.
@@ -75,4 +75,68 @@ export function formatQuantityGrouped(
 /** "30.000" → "30", "2.500" → "2.5". For display, and for prefilling an input (no grouping). */
 export function formatQuantity(value: QuantityString | null | undefined): string {
   return value == null ? '–' : new Decimal(value).toString()
+}
+
+type UnitNames = { nameKm: string; nameEn: string | null }
+
+/** A unit's full name: Khmer in Khmer, English when it has one ("Case", not "cs"). */
+export function unitName(unit: UnitNames | null | undefined, locale: string): string {
+  if (!unit) return ''
+  return locale === 'en' ? unit.nameEn || unit.nameKm : unit.nameKm
+}
+
+/** 93 cans at 24 per case → 3 cases and 21 cans. Null when the text isn't a quantity. */
+export function splitStock(
+  quantity: string,
+  perUnit: number,
+): { main: QuantityString; mini: QuantityString } | null {
+  if (!isQuantity(quantity, { allowZero: true })) return null
+  const total = new Decimal(quantity.trim())
+  const main = total.divToInt(perUnit)
+  return { main: main.toString(), mini: total.minus(main.times(perUnit)).toString() }
+}
+
+/** 3 cases and 21 cans at 24 per case → 93 cans. An empty box is 0; null when one isn't a quantity. */
+export function joinStock(main: string, mini: string, perUnit: number): QuantityString | null {
+  const parts = [main.trim() || '0', mini.trim() || '0']
+  if (!parts.every((part) => isQuantity(part, { allowZero: true }))) return null
+  return new Decimal(parts[0]!).times(perUnit).plus(parts[1]!).toString()
+}
+
+/** A quantity sold by the case (or the can, `mini`) in the units stock is counted in. */
+export function inStockUnits(
+  quantity: QuantityString,
+  perUnit: number | null | undefined,
+  mini: boolean | undefined,
+): QuantityString {
+  return mini || !perUnit ? quantity : new Decimal(quantity).times(perUnit).toString()
+}
+
+/** How many whole cases a stock of cans makes. */
+export function wholeUnits(quantity: QuantityString, perUnit: number): QuantityString {
+  return new Decimal(quantity).divToInt(perUnit).toString()
+}
+
+/**
+ * Stock as people count it: "3 Case + 21 Can" for a product with a mini unit, otherwise only the
+ * number, as `formatQuantity()`. Pass `intlLocale` for grouped digits.
+ */
+export function stockLabel(
+  quantity: QuantityString | null | undefined,
+  product: MiniUnitProduct,
+  locale: string,
+  intlLocale?: string,
+): string {
+  const number = (value: string) =>
+    intlLocale ? formatQuantityGrouped(value, intlLocale) : formatQuantity(value)
+  const parts =
+    quantity != null && product.miniPerUnit && product.miniUnit
+      ? splitStock(formatQuantity(quantity), product.miniPerUnit)
+      : null
+  if (!parts) return quantity == null ? '–' : number(quantity)
+  const shown = []
+  if (parts.main !== '0') shown.push(`${number(parts.main)} ${unitName(product.unit, locale)}`)
+  if (parts.mini !== '0' || parts.main === '0')
+    shown.push(`${number(parts.mini)} ${unitName(product.miniUnit, locale)}`)
+  return shown.join(' + ')
 }

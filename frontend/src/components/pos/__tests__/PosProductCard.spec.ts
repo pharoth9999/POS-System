@@ -46,6 +46,32 @@ describe('PosProductCard', () => {
     expect(w.emitted('add')).toBeUndefined()
   })
 
+  it('offers the case and the can at their own prices when it has a mini unit', async () => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'en'
+    const juice = {
+      ...product,
+      unit: { nameKm: 'កេស', nameEn: 'Case', abbreviation: 'cs' },
+      miniUnit: { nameKm: 'កំប៉ុង', nameEn: 'Can', abbreviation: null },
+      miniPerUnit: 24,
+      miniSellPrice: '0.50',
+    } as unknown as Product
+    const w = mount(PosProductCard, {
+      props: { product: juice, remaining: '93.000' },
+      global: { plugins: [i18n] },
+    })
+    expect(w.text()).toContain('Stock: 3 Case + 21 Can')
+    expect(w.get('[data-testid="add-mini"]').text()).toContain('$0.50')
+    await w.get('[data-testid="add-main"]').trigger('click')
+    await w.get('[data-testid="add-mini"]').trigger('click')
+    expect(w.emitted('add')).toEqual([[false], [true]])
+
+    // Fewer than one case left: only cans.
+    await w.setProps({ remaining: '23' })
+    expect(w.get('[data-testid="add-main"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="add-mini"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('rings the card when it is in the cart', () => {
     expect(mountCard({ remaining: '5', inCart: true }).classes()).toContain('border-brand-600')
     expect(mountCard({ remaining: '5' }).classes()).toContain('border-slate-200')

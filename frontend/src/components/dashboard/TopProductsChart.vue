@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Dashboard } from '@/services/reportService'
 import { formatMoney } from '@/utils/formatMoney'
 import { money } from '@/utils/money'
-import { formatQuantity } from '@/utils/quantity'
+import { stockLabel } from '@/utils/quantity'
 
 /**
  * Dashboard "Top-selling products": the period's best sellers by sales amount (the dashboard
@@ -52,7 +52,7 @@ const amount = (value: string) =>
               amount(row.salesUsd)
             }}</strong>
             <span class="ml-1.5 text-xs text-slate-500">{{
-              t('dashboard.quantitySold', { quantity: formatQuantity(row.quantity) })
+              t('dashboard.quantitySold', { quantity: stockLabel(row.quantity, row, locale) })
             }}</span>
           </span>
         </div>

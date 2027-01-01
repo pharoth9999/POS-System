@@ -2,9 +2,13 @@ import { toApiError } from '@/services/api'
 
 /** i18n key for a failed product request (list, save, delete). */
 export function productErrorKey(error: unknown): string {
-  const { status, isNetworkError } = toApiError(error)
+  const { status, isNetworkError, messages } = toApiError(error)
   if (status === 400) return 'products.invalid'
   if (status === 404) return 'products.notFound'
+  if (status === 409 && messages.some((text) => text.includes('open transfer')))
+    return 'products.mini.openTransfer'
+  if (status === 409 && messages.some((text) => text.includes('mini unit')))
+    return 'products.mini.fixed'
   if (status === 409) return 'products.duplicateSku'
   return isNetworkError ? 'errors.network' : 'errors.unexpected'
 }

@@ -15,11 +15,15 @@ import {
   sumMoney,
   toMoneyString,
 } from '../../common/money/money.js';
+import { stockPerUnit, stockText, toStockQuantity } from '../../common/mini-unit.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { Location } from '../locations/entities/location.entity.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { Product } from '../products/entities/product.entity.js';
-import { ProductsService } from '../products/products.service.js';
+import {
+  ProductsService,
+  UNIT_CONVERSION_REF,
+} from '../products/products.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { type StockInDto, StockInType } from './dto/stock-in.dto.js';
@@ -89,12 +93,15 @@ const NOT_DELETED_SQL = `NOT EXISTS (
   SELECT 1 FROM "stock_movements" v
   WHERE v."ref_type" = 'stock_movement' AND v."ref_id" = m."id" AND v."type" = 'VOID')`;
 
+/** Recounting stock in a new mini unit isn't a stock in (ProductsService.changeMiniPerUnit). */
+const NOT_CONVERSION_SQL = `m."ref_type" IS DISTINCT FROM '${UNIT_CONVERSION_REF}'`;
+
 /** The columns of a grouped stock in (`ids` is added by each query). */
 const STOCK_IN_GROUP_COLUMNS = `
   MIN(m."id")::text AS "id", m."type", m."location_id"::text AS "location_id", m."created_at",
   m."user_id"::text AS "user_id", m."ref_id"::text AS "ref_id", m."note",
   COUNT(*)::int AS "line_count",
-  SUM(m."qty_change" * m."unit_cost")::text AS "total_cost"`;
+  SUM(m."qty_change" * m."unit_cost" / COALESCE(m."mini_per_unit", 1))::text AS "total_cost"`;
 
 /** A grouped stock-in row as Postgres returns it. */
 interface StockInGroupRow {
@@ -115,7 +122,9 @@ interface StockInGroupRow {
 interface MovementLine {
   productId: string;
   quantity: string;
+  /** Per main unit. */
   unitCostUsd: string | null;
+  miniPerUnit: number | null;
 }
 
 /** The response body; the class is the Swagger model. */
@@ -132,7 +141,7 @@ export interface AvailableStock {
 
 /** One ledger row for `StockService.move()`. */
 export interface StockMove {
-  product: Pick<Product, 'id' | 'code' | 'buyPrice'>;
+  product: Pick<Product, 'id' | 'code' | 'buyPrice' | 'miniPerUnit'>;
   locationId: string;
   /** Signed decimal string: + in, − out. */
   qtyChange: string;
@@ -156,7 +165,8 @@ const HELD_SQL = `
   GROUP BY l."product_id"`;
 
 /**
- * Per active location: products with a stock row and the units on hand. One grouped query
+ * Per active location: products with a stock row and the units on hand (mini units for a product
+ * that has one). One grouped query
  * (the LEFT JOIN keeps a location with no rows, at 0), so the stock page doesn't download
  * every balance to count them.
  */
@@ -216,6 +226,7 @@ export class StockService {
       .createQueryBuilder('level')
       .innerJoinAndSelect('level.product', 'product')
       .innerJoinAndSelect('product.unit', 'unit')
+      .leftJoinAndSelect('product.miniUnit', 'miniUnit')
       .innerJoinAndSelect('level.location', 'location')
       .orderBy('product.nameKm', 'ASC')
       .addOrderBy('location.id', 'ASC')
@@ -278,7 +289,11 @@ export class StockService {
       );
     if (query.stockStatus)
       qb.andWhere(
-        stockStatusSql('COALESCE(sl.quantity, 0)', query.stockStatus),
+        stockStatusSql(
+          'COALESCE(sl.quantity, 0)',
+          'p.miniPerUnit',
+          query.stockStatus,
+        ),
         { threshold },
       );
     if (query.supplierId)
@@ -330,7 +345,11 @@ export class StockService {
         quantity: quantity.toFixed(3),
         held: reserved.toFixed(3),
         available: quantity.minus(reserved).toFixed(3),
-        stockStatus: stockStatusOf(quantity.toFixed(), threshold),
+        stockStatus: stockStatusOf(
+          quantity.toFixed(),
+          threshold,
+          product.miniPerUnit,
+        ),
         usage: usage.get(product.id) ?? { ...NO_USAGE },
         lastSupplier: lastSupplier.get(product.id) ?? null,
       });
@@ -350,7 +369,11 @@ export class StockService {
         ? [STOCK_IN_MOVEMENT[query.type]]
         : Object.values(STOCK_IN_MOVEMENT),
     ];
-    const where = [`m."type" = ANY($1::movement_type[])`, NOT_DELETED_SQL];
+    const where = [
+      `m."type" = ANY($1::movement_type[])`,
+      NOT_DELETED_SQL,
+      NOT_CONVERSION_SQL,
+    ];
     if (query.locationId) {
       params.push(query.locationId);
       where.push(`m."location_id" = $${params.length}`);
@@ -407,6 +430,7 @@ export class StockService {
       .createQueryBuilder('m')
       .innerJoinAndSelect('m.product', 'product')
       .innerJoinAndSelect('product.unit', 'unit')
+      .leftJoinAndSelect('product.miniUnit', 'miniUnit')
       .where('m.id IN (:...ids)', { ids: row.ids })
       .orderBy('m.id', 'ASC')
       .getMany();
@@ -418,10 +442,16 @@ export class StockService {
         nameKm: m.product.nameKm,
         nameEn: m.product.nameEn,
         unit: m.product.unit,
+        miniUnit: m.product.miniUnit,
       },
+      miniPerUnit: m.miniPerUnit,
       quantity: toQuantityString(m.qtyChange),
       unitCost: m.unitCost ?? '0.00',
-      lineTotal: toMoneyString(lineTotal(m.unitCost ?? '0', m.qtyChange)),
+      lineTotal: toMoneyString(
+        lineTotal(m.unitCost ?? '0', m.qtyChange).dividedBy(
+          m.miniPerUnit ?? 1,
+        ),
+      ),
     }));
     const [entry] = await this.toHistoryEntries([row]);
     return {
@@ -456,11 +486,14 @@ export class StockService {
       );
       // Read again now that the rows are locked: another request may have just deleted it.
       await this.stockInGroup(manager, id);
+      // In today's stock units: the product may have got its mini unit after this stock in.
+      const cameIn = (m: StockMovement) =>
+        toStockQuantity(m.qtyChange, m.miniPerUnit, m.product);
       for (const m of movements) {
         const { available } = stock.get(m.productId)!;
-        if (new Decimal(available).lt(m.qtyChange))
+        if (new Decimal(available).lt(cameIn(m)))
           throw new ConflictException(
-            `Some of this stock has already been used: ${m.product.code} has ${available} available, ${toQuantityString(m.qtyChange)} came in`,
+            `Some of this stock has already been used: ${m.product.code} has ${available} available, ${toQuantityString(cameIn(m))} came in`,
           );
       }
 
@@ -470,9 +503,10 @@ export class StockService {
             id: m.productId,
             code: m.product.code,
             buyPrice: m.unitCost ?? m.product.buyPrice,
+            miniPerUnit: m.product.miniPerUnit,
           },
           locationId: found.location_id,
-          qtyChange: new Decimal(m.qtyChange).negated().toFixed(),
+          qtyChange: new Decimal(cameIn(m)).negated().toFixed(),
           type: MovementType.VOID,
           refType: 'stock_movement',
           refId: m.id,
@@ -499,6 +533,7 @@ export class StockService {
           lines: movements.map((m) => ({
             productId: m.productId,
             quantity: toQuantityString(m.qtyChange),
+            miniPerUnit: m.miniPerUnit,
             unitCost: m.unitCost,
           })),
         },
@@ -524,7 +559,7 @@ export class StockService {
          AND m."user_id" IS NOT DISTINCT FROM a."user_id"
          AND m."ref_id" IS NOT DISTINCT FROM a."ref_id"
          AND m."note" IS NOT DISTINCT FROM a."note"
-       WHERE ${NOT_DELETED_SQL}
+       WHERE ${NOT_DELETED_SQL} AND ${NOT_CONVERSION_SQL}
        GROUP BY ${STOCK_IN_GROUP}`,
       [id, Object.values(STOCK_IN_MOVEMENT)],
     )) as StockInGroupRow[];
@@ -663,6 +698,7 @@ export class StockService {
       productId: move.product.id,
       locationId: move.locationId,
       qtyChange: move.qtyChange,
+      miniPerUnit: move.product.miniPerUnit,
       type: move.type,
       refType: move.refType,
       refId: move.refId,
@@ -710,6 +746,7 @@ export class StockService {
         dto.locationId,
       );
       assertStockEntryLocation(location, 'in');
+      await this.lockAvailable(manager, location.id, productIds);
       const products = await this.products.findForStockChange(
         manager,
         productIds,
@@ -717,11 +754,17 @@ export class StockService {
       );
 
       if (dto.type === StockInType.PURCHASE) {
-        const purchase = await this.createPurchase(manager, dto, actorId);
+        const purchase = await this.createPurchase(
+          manager,
+          dto,
+          products,
+          actorId,
+        );
         const lines = purchase.lines.map((line) => ({
           productId: line.productId,
           quantity: line.quantity,
           unitCostUsd: line.unitCostUsd,
+          miniPerUnit: line.miniPerUnit,
         }));
         const movements = await this.applyIn(
           manager,
@@ -776,6 +819,7 @@ export class StockService {
         productId: line.productId,
         quantity: line.quantity,
         unitCostUsd: line.unitCost ?? products.get(line.productId)!.buyPrice,
+        miniPerUnit: products.get(line.productId)!.miniPerUnit,
       }));
       const movements = await this.applyIn(
         manager,
@@ -819,15 +863,14 @@ export class StockService {
         dto.locationId,
       );
       assertStockEntryLocation(location, 'out');
+      // Stock held for transfer requests can't be written off (docs/features/transfers.md).
+      const stock = await this.lockAvailable(manager, location.id, productIds);
       // Inactive products may still be written off.
       const products = await this.products.findForStockChange(
         manager,
         productIds,
         { activeOnly: false },
       );
-
-      // Stock held for transfer requests can't be written off (docs/features/transfers.md).
-      const stock = await this.lockAvailable(manager, location.id, productIds);
       for (const line of dto.lines) {
         const { onHand, held, available } = stock.get(line.productId)!;
         if (new Decimal(available).lt(line.quantity))
@@ -850,6 +893,7 @@ export class StockService {
             productId: line.productId,
             locationId: location.id,
             qtyChange: new Decimal(line.quantity).negated().toFixed(),
+            miniPerUnit: product.miniPerUnit,
             type: MovementType.STOCK_OUT,
             reason: dto.reason,
             unitCost: product.buyPrice,
@@ -894,6 +938,7 @@ export class StockService {
   private async createPurchase(
     manager: EntityManager,
     dto: StockInDto,
+    products: Map<string, Product>,
     actorId: string,
   ): Promise<Purchase & { lines: PurchaseLine[] }> {
     const missingCost = dto.lines
@@ -918,7 +963,12 @@ export class StockService {
       currency === CurrencyCode.USD ? amount : amount.dividedBy(rate.rate);
 
     const total = sumMoney(
-      dto.lines.map((line) => lineTotal(line.unitCost!, line.quantity)),
+      dto.lines.map((line) =>
+        // The cost is per main unit, the quantity in mini units when the product has one.
+        lineTotal(line.unitCost!, line.quantity).dividedBy(
+          stockPerUnit(products.get(line.productId)!),
+        ),
+      ),
     );
     const purchase = await manager.save(
       manager.create(Purchase, {
@@ -938,6 +988,7 @@ export class StockService {
           purchaseId: purchase.id,
           productId: line.productId,
           quantity: line.quantity,
+          miniPerUnit: products.get(line.productId)!.miniPerUnit,
           unitCostUsd: toMoneyString(toUsd(money(line.unitCost!))),
         }),
       ),
@@ -965,6 +1016,7 @@ export class StockService {
           productId: line.productId,
           locationId,
           qtyChange: line.quantity,
+          miniPerUnit: line.miniPerUnit,
           type: movement.type,
           refType: movement.refType,
           refId: movement.refId,
@@ -1034,8 +1086,11 @@ export class StockService {
   ): Promise<void> {
     const [context] = (await manager.query(
       `SELECT l."code" AS "locationCode", l."name" AS "locationName", p."code" AS "productCode",
-              p."name_km" AS "productName"
+              p."name_km" AS "productName", p."mini_per_unit" AS "miniPerUnit",
+              u."name_km" AS "unitName", mu."name_km" AS "miniUnitName"
        FROM "locations" l CROSS JOIN "products" p
+       JOIN "units" u ON u."id" = p."unit_id"
+       LEFT JOIN "units" mu ON mu."id" = p."mini_unit_id"
        WHERE l."id" = $1 AND p."id" = $2`,
       [locationId, productId],
     )) as Array<{
@@ -1043,11 +1098,16 @@ export class StockService {
       locationName: string;
       productCode: string;
       productName: string;
+      miniPerUnit: number | null;
+      unitName: string;
+      miniUnitName: string | null;
     }>;
     if (!context || context.locationCode === 'IN_TRANSIT') return;
 
     const threshold = await this.settings.getLowStockThreshold(manager);
-    if (stockStatusOf(quantity, threshold) === 'IN_STOCK') {
+    if (
+      stockStatusOf(quantity, threshold, context.miniPerUnit) === 'IN_STOCK'
+    ) {
       await manager.query(
         `UPDATE "low_stock_alerts" SET "cleared_at" = now()
          WHERE "location_id" = $1 AND "product_id" = $2 AND "cleared_at" IS NULL`,
@@ -1071,6 +1131,16 @@ export class StockService {
         product: context.productName,
         code: context.productCode,
         quantity,
+        ...(context.miniUnitName
+          ? {
+              quantityText: stockText(
+                quantity,
+                context.miniPerUnit,
+                { nameKm: context.unitName },
+                { nameKm: context.miniUnitName },
+              ),
+            }
+          : {}),
         threshold,
         time: new Date().toISOString(),
       });

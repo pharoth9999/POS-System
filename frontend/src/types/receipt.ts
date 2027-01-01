@@ -10,6 +10,8 @@ export interface ReceiptLine {
   code?: string
   name: string
   quantity: string
+  /** The sold unit, only for a product sold in two units. */
+  unit?: string
   unitPrice: MoneyString
   lineTotal: MoneyString
 }

@@ -8,8 +8,10 @@ import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import UnitQuantityInput from '@/components/base/UnitQuantityInput.vue'
 import RequiredMark from '@/components/base/RequiredMark.vue'
 import { toApiError } from '@/services/api'
+import { useTransferDetail } from '@/composables/useTransferDetail'
 import { transferService } from '@/services/transferService'
 import {
   NOTE_REQUIRED_REASONS,
@@ -47,6 +49,7 @@ interface Row {
 }
 
 const { t } = useI18n()
+const { amount } = useTransferDetail()
 const rows = ref<Row[]>([])
 const saving = ref(false)
 const formError = ref('')
@@ -122,7 +125,7 @@ const tableRows = computed<TableRow[]>(() =>
 const columns = computed<TableColumn<TableRow>[]>(() => [
   { key: 'line', label: t('transfers.columns.product') },
   { key: 'id', label: t('transfers.columns.sent'), align: 'right' },
-  { key: 'qtyReceived', label: t('transfers.columns.received'), align: 'center', width: '11rem' },
+  { key: 'qtyReceived', label: t('transfers.columns.received'), align: 'center', width: props.transfer?.lines.some((line) => line.miniPerUnit) ? '14rem' : '11rem' },
 ])
 const valid = computed(() =>
   rows.value.every((row) => !quantityError(row) && !reasonError(row) && !noteError(row)),
@@ -211,10 +214,19 @@ async function submit() {
             </div>
           </template>
           <template #cell-id="{ row }">
-            <span data-testid="receive-line-sent">{{ formatQuantity(row.line.qtySent) }}</span>
+            <span data-testid="receive-line-sent">{{ amount(row.line, row.line.qtySent) }}</span>
           </template>
           <template #cell-qtyReceived="{ row }">
+            <UnitQuantityInput
+              v-if="row.line.miniPerUnit"
+              v-model="row.qtyReceived"
+              class="w-52"
+              :product="{ ...row.line.product, miniPerUnit: row.line.miniPerUnit }"
+              :label="`${t('transfers.columns.received')}: ${row.line.product.nameKm}`"
+              :invalid="!!quantityError(row)"
+            />
             <div
+              v-else
               class="mx-auto flex w-32 items-center rounded-lg border bg-white"
               :class="quantityError(row) ? 'border-red-500' : 'border-slate-300'"
             >
@@ -283,7 +295,7 @@ async function submit() {
               <p class="flex items-start justify-between gap-2 text-sm">
                 <span class="min-w-0 font-medium">{{ row.line.product.nameKm }}</span>
                 <span class="shrink-0 font-semibold text-red-700">
-                  {{ t('transfers.receive.short', { qty: missing(row) }) }}
+                  {{ t('transfers.receive.short', { qty: amount(row.line, missing(row)) }) }}
                 </span>
               </p>
               <BaseSelect
@@ -322,7 +334,7 @@ async function submit() {
               >
                 <span class="min-w-0 font-medium">{{ row.line.product.nameKm }}</span>
                 <span class="shrink-0 font-semibold text-amber-700">
-                  {{ t('transfers.receive.extra', { qty: extra(row) }) }}
+                  {{ t('transfers.receive.extra', { qty: amount(row.line, extra(row)) }) }}
                 </span>
               </p>
               <p class="text-slate-600">

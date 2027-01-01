@@ -9,6 +9,7 @@ import BaseModal from '@/components/base/BaseModal.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import LineItemRow from '@/components/base/LineItemRow.vue'
+import UnitQuantityInput from '@/components/base/UnitQuantityInput.vue'
 import CategoryPicker, { type CategoryPickerOption } from '@/components/catalog/CategoryPicker.vue'
 import TransferLineList from '@/components/transfers/TransferLineList.vue'
 import TransferSummary from '@/components/transfers/TransferSummary.vue'
@@ -26,6 +27,7 @@ import {
   isQuantity,
   quantityGreaterThan,
   quantityLessThan,
+  stockLabel,
   sumQuantities,
 } from '@/utils/quantity'
 import { routesFor } from '@/utils/transferRules'
@@ -35,7 +37,7 @@ import { routesFor } from '@/utils/transferRules'
  * a request (`?mode=send`). Left: the sender's products with their *available* stock (on hand −
  * held for other requests). Right: the chosen lines. The backend checks the same limits (409).
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -119,12 +121,15 @@ const totalUnits = computed(() =>
   ),
 )
 
+/** "3 Case + 21 Can" for a product with a mini unit, else the number. */
+const stockOf = (level: StockLevel) => stockLabel(level.available, level.product, locale.value)
+
 function lineError(line: Line): string | null {
   if (!isQuantity(line.quantity)) return t('transfers.create.invalidQuantity')
   if (quantityGreaterThan(line.quantity.trim(), line.level.available))
     return t('transfers.create.overAvailable', {
       location: from.value?.name ?? '',
-      available: formatQuantity(line.level.available),
+      available: stockOf(line.level),
     })
   return null
 }
@@ -177,16 +182,23 @@ watch(routeIndex, () => {
 
 const canAdd = (level: StockLevel) => quantityGreaterThan(level.available, '0')
 
+const oneUnit = (level: StockLevel) => String(level.product.miniPerUnit ?? 1)
+
 function add(level: StockLevel) {
   const line = lineByProduct.value.get(level.productId)
   if (line) {
-    if (isQuantity(line.quantity) && !quantityLessThan(line.quantity.trim(), level.available))
-      return
-    step(line, '1')
+    // One more main unit (a case is 24 cans), or what is left.
+    const current = isQuantity(line.quantity, { allowZero: true }) ? line.quantity.trim() : '0'
+    const next = addQuantity(current, oneUnit(level))
+    if (!quantityGreaterThan(next, level.available)) line.quantity = next
+    else if (level.product.miniPerUnit && quantityLessThan(current, level.available))
+      line.quantity = formatQuantity(level.available)
   } else if (canAdd(level)) {
     lines.value.push({
       level,
-      quantity: quantityLessThan(level.available, '1') ? formatQuantity(level.available) : '1',
+      quantity: quantityLessThan(level.available, oneUnit(level))
+        ? formatQuantity(level.available)
+        : oneUnit(level),
     })
   }
 }
@@ -369,7 +381,7 @@ async function send() {
             <span class="mt-0.5 text-xs text-slate-500">
               {{
                 canAdd(level)
-                  ? t('transfers.create.stock', { qty: formatQuantity(level.available) })
+                  ? t('transfers.create.stock', { qty: stockOf(level) })
                   : t('transfers.create.outOfStock')
               }}
             </span>
@@ -455,7 +467,16 @@ async function send() {
             @input="line.quantity = $event"
             @remove="remove(line.level.productId)"
           >
-            {{ t('transfers.create.stock', { qty: formatQuantity(line.level.available) }) }}
+            <template v-if="line.level.product.miniPerUnit" #quantity>
+              <UnitQuantityInput
+                v-model="line.quantity"
+                class="w-44"
+                :product="line.level.product"
+                :label="t('transfers.create.quantityOf', { name: line.level.product.nameKm })"
+                :invalid="showErrors && !!lineError(line)"
+              />
+            </template>
+            {{ t('transfers.create.stock', { qty: stockOf(line.level) }) }}
             <p v-if="(showErrors || line.quantity) && lineError(line)" class="text-sm text-red-600">
               {{ lineError(line) }}
             </p>
@@ -525,6 +546,7 @@ async function send() {
             name: level.product.nameKm,
             code: level.product.code,
             quantity: quantity.trim(),
+            product: level.product,
           }))
         "
       />

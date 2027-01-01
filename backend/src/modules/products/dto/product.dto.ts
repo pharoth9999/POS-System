@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { IsIn, IsString, MaxLength } from 'class-validator';
-import { Transform } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsObject,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { BooleanQuery } from '../../../common/decorators/boolean-query.decorator.js';
 import { CatalogText } from '../../../common/decorators/catalog-text.decorator.js';
 import { Optional } from '../../../common/decorators/optional.decorator.js';
@@ -12,6 +22,38 @@ const PRICE_DOC = {
   example: '12.50',
   description:
     'USD as a string, >= 0, at most 2 decimals. JSON numbers are rejected.',
+};
+
+/** The smaller unit a product is also sold in. */
+export class MiniUnitDto {
+  @ApiProperty({ example: '2', description: 'An active unit, not the main one' })
+  @IsId()
+  unitId: string;
+
+  @ApiProperty({
+    example: 24,
+    minimum: 2,
+    maximum: 100000,
+    description:
+      'Mini units in one main unit. Fixed once the product has stock or sales.',
+  })
+  // Keep the raw JSON value: implicit conversion would turn "24" into 24.
+  @Transform(({ obj }: { obj: { perUnit: unknown } }) => obj.perUnit)
+  @IsInt()
+  @Min(2)
+  @Max(100_000)
+  perUnit: number;
+
+  @ApiProperty({ ...PRICE_DOC, example: '0.50' })
+  @IsMoneyAmount()
+  sellPrice: string;
+}
+
+const MINI_DOC = {
+  type: () => MiniUnitDto,
+  nullable: true,
+  description:
+    'The smaller unit it is also sold in. null or left out on create = none; null on update removes it (only while the product is unused).',
 };
 
 export class CreateProductDto {
@@ -47,6 +89,13 @@ export class CreateProductDto {
   @ApiProperty(PRICE_DOC)
   @IsMoneyAmount()
   sellPrice: string;
+
+  @ApiPropertyOptional(MINI_DOC)
+  @ValidateIf((dto: CreateProductDto) => dto.mini !== undefined && dto.mini !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MiniUnitDto)
+  mini?: MiniUnitDto | null;
 
   @ApiPropertyOptional({ maxLength: 500, example: 'Keep chilled' })
   @Optional()
@@ -92,6 +141,13 @@ export class UpdateProductDto {
   @Optional()
   @IsMoneyAmount()
   sellPrice?: string;
+
+  @ApiPropertyOptional(MINI_DOC)
+  @ValidateIf((dto: UpdateProductDto) => dto.mini !== undefined && dto.mini !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MiniUnitDto)
+  mini?: MiniUnitDto | null;
 
   @ApiPropertyOptional({ maxLength: 500 })
   @Optional()

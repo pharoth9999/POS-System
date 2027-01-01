@@ -1,5 +1,6 @@
 import type { IsoDateString, MoneyString, PaginationQuery, QuantityString } from './api'
 import type { Location } from './location'
+import type { MiniUnitProduct } from './product'
 
 /** backend: modules/stock/dto/stock-response.dto.ts (LocationStockSummaryDto), GET /stock/summary */
 export interface LocationStockSummary {
@@ -27,6 +28,8 @@ export interface StockLevelProduct {
   imageUrl: string | null
   thumbnailUrl: string | null
   unit: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null }
+  miniUnit?: MiniUnitProduct['miniUnit']
+  miniPerUnit?: number | null
 }
 
 /** backend: modules/stock/dto/stock-response.dto.ts (StockLevelDto) */
@@ -47,7 +50,9 @@ export interface StockLevel {
 /** backend: modules/stock/dto/stock-in.dto.ts */
 export interface StockInLineRequest {
   productId: string
+  /** In the smallest unit: cans when the product is sold by the case and the can. */
   quantity: QuantityString
+  /** Per main unit (the case). */
   unitCost?: MoneyString
 }
 
@@ -129,9 +134,12 @@ export interface StockInHistoryLine {
   id: string
   product: StockInHistoryProduct & {
     unit: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null }
+    miniUnit?: MiniUnitProduct['miniUnit']
   }
   quantity: QuantityString
-  /** USD per unit. */
+  /** Set = the quantity counts mini units; null = main units (also from before it had one). */
+  miniPerUnit?: number | null
+  /** USD per main unit. */
   unitCost: MoneyString
   /** quantity × unitCost in USD, computed by the backend. */
   lineTotal: MoneyString

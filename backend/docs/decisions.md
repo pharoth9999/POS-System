@@ -2,6 +2,11 @@
 
 Project-wide decisions, newest first. Each entry has the date, the decision and the reason.
 
+## 2027-01-01: One stock count in the smallest unit for products with a mini unit
+**Decision:** a product may have one smaller unit with its own price. Its stock is a single count in that smaller unit; costs stay per main unit. See `docs/features/mini-units.md`.
+**Reason:** the shop sells the same product by the case and by the can. Fractions of a case drift with three decimals (1/24), separate case and can stocks need staff to record every opened case, and two products aren't linked.
+**Cost:** the size (24 per case) is locked once the product is used, and raw quantity sums across products mix units. A third level would need a table of units per product.
+
 ## 2026-12-10: A purchase updates the product's cost (last purchase cost)
 **Decision:** a `PURCHASE` stock in sets each product's `buy_price` to the line's USD unit cost (`purchase_lines.unit_cost_usd`, so a KHR purchase uses the converted price), unless the request sends `updateCost: false`. It runs in the purchase's transaction through `ProductsService.applyPurchaseCosts()`: the product row is locked FOR UPDATE, and each real change writes a `product_price_history` row and a `CHANGE_PRICE` audit row that names the purchase. Sell prices, adjustments, transfers and stock out never change the cost. The response lists the changes in `costUpdates`.
 **Reason:** sales snapshot `buy_price` as their cost for profit, so a stale cost made every sale's profit wrong, and the tables kept showing the old cost. The owner chose "last purchase cost" over a weighted average: what you type is what the tables show, and the history keeps every price.

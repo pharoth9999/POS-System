@@ -25,7 +25,7 @@ export class ProductImageUrlsDto {
 
 /** A product as every /products route returns it: its columns, category, unit and image URLs. */
 export class ProductResponseDto extends IntersectionType(
-  OmitType(Product, ['category', 'unit', 'imageKey'] as const),
+  OmitType(Product, ['category', 'unit', 'miniUnit', 'imageKey'] as const),
   ProductImageUrlsDto,
 ) {
   @ApiProperty({ type: () => Category })
@@ -33,4 +33,7 @@ export class ProductResponseDto extends IntersectionType(
 
   @ApiProperty({ type: () => Unit })
   unit: Unit;
+
+  @ApiProperty({ type: () => Unit, nullable: true })
+  miniUnit: Unit | null;
 }

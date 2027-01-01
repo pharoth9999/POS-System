@@ -15,6 +15,7 @@ import {
   sumMoney,
   toMoneyString,
 } from '../../common/money/money.js';
+import { toStockQuantity } from '../../common/mini-unit.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { LocationsService } from '../locations/locations.service.js';
@@ -22,12 +23,16 @@ import { MembersService } from '../members/members.service.js';
 import { ProductsService } from '../products/products.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { MovementType } from '../stock/entities/stock-movement.entity.js';
-import { StockService, uniqueProductIds } from '../stock/stock.service.js';
+import { StockService } from '../stock/stock.service.js';
 import { OutboxKind } from '../telegram/entities/telegram-outbox.entity.js';
 import type { ReceiptPayload } from '../telegram/telegram-messages.js';
 import { TelegramService } from '../telegram/telegram.service.js';
 import { allocateCents, settle } from './checkout.js';
-import type { CreateSaleDto, SalesQueryDto } from './dto/sale.dto.js';
+import type {
+  CreateSaleDto,
+  SaleLineDto,
+  SalesQueryDto,
+} from './dto/sale.dto.js';
 import { SaleItem } from './entities/sale-item.entity.js';
 import { SalePayment } from './entities/sale-payment.entity.js';
 import {
@@ -39,6 +44,17 @@ import {
 /** A sale as the API returns it: the cashier's name instead of the joined user row (no password hash). */
 function withCashierName({ cashier, ...sale }: Sale) {
   return { ...sale, cashierName: cashier.fullName };
+}
+
+/** Each product once per unit (a case line and a can line); returns the product ids, unrepeated. */
+function saleProductIds(lines: SaleLineDto[]): string[] {
+  const keys = lines.map((line) => `${line.productId}:${line.mini === true}`);
+  const repeated = lines.filter((_, i) => keys.indexOf(keys[i]!) !== i);
+  if (repeated.length)
+    throw new BadRequestException(
+      `Each product may appear once per unit; repeated: ${[...new Set(repeated.map((line) => line.productId))].join(', ')}`,
+    );
+  return [...new Set(lines.map((line) => line.productId))];
 }
 
 @Injectable()
@@ -55,7 +71,7 @@ export class SalesService {
   ) {}
 
   create(dto: CreateSaleDto, cashier: AuthUser) {
-    const ids = uniqueProductIds(dto.lines);
+    const ids = saleProductIds(dto.lines);
     const memberId = dto.memberId ?? dto.member_id;
     const customerName = dto.customerName ?? dto.customer_name;
     const customerPhone = dto.customerPhone ?? dto.customer_phone;
@@ -77,19 +93,42 @@ export class SalesService {
       );
       if (!location.canSell)
         throw new BadRequestException('This location cannot sell');
+      const stock = await this.stock.lockAvailable(manager, location.id, ids);
       const products = await this.products.findForStockChange(manager, ids, {
         activeOnly: true,
       });
-      const stock = await this.stock.lockAvailable(manager, location.id, ids);
-      for (const line of dto.lines) {
-        if (money(stock.get(line.productId)!.available).lt(line.quantity))
+      const lines = dto.lines.map((line) => {
+        const product = products.get(line.productId)!;
+        if (line.mini && product.miniPerUnit === null)
+          throw new BadRequestException(
+            `${product.code} has no mini unit to sell by`,
+          );
+        const miniPerUnit = line.mini ? product.miniPerUnit : null;
+        return {
+          productId: product.id,
+          product,
+          quantity: line.quantity,
+          miniPerUnit,
+          unitPrice: line.mini ? product.miniSellPrice! : product.sellPrice,
+          /** What leaves the shelf, in the unit stock is counted in. */
+          stockQuantity: toStockQuantity(line.quantity, miniPerUnit, product),
+        };
+      });
+      // A case line and a can line of one product share the same stock.
+      for (const id of ids) {
+        const wanted = sumMoney(
+          lines
+            .filter((line) => line.productId === id)
+            .map((line) => line.stockQuantity),
+        );
+        if (money(stock.get(id)!.available).lt(wanted))
           throw new ConflictException(
-            `Not enough available stock for ${products.get(line.productId)!.code}`,
+            `Not enough available stock for ${products.get(id)!.code}`,
           );
       }
 
-      const lineAmounts = dto.lines.map((line) =>
-        lineTotal(products.get(line.productId)!.sellPrice, line.quantity),
+      const lineAmounts = lines.map((line) =>
+        lineTotal(line.unitPrice, line.quantity),
       );
       const total = toMoneyString(sumMoney(lineAmounts));
       const lineTotals = allocateCents(lineAmounts);
@@ -127,29 +166,31 @@ export class SalesService {
           ...rateSnapshot,
         }),
       );
-      const items = dto.lines.map((line, i) => {
-        const product = products.get(line.productId)!;
-        return {
-          saleId: sale.id,
-          productId: line.productId,
-          quantity: line.quantity,
-          productName: product.nameKm,
-          unitCost: product.buyPrice,
-          unitPrice: product.sellPrice,
-          lineTotal: lineTotals[i]!,
-        };
-      });
+      const items = lines.map(({ product, ...line }, i) => ({
+        saleId: sale.id,
+        productId: line.productId,
+        quantity: line.quantity,
+        miniPerUnit: line.miniPerUnit,
+        // The unit only matters on a receipt when there are two to tell apart.
+        unitName: product.miniUnit
+          ? (line.miniPerUnit ? product.miniUnit : product.unit).nameKm
+          : null,
+        productName: product.nameKm,
+        unitCost: product.buyPrice,
+        unitPrice: line.unitPrice,
+        lineTotal: lineTotals[i]!,
+      }));
       await manager.insert(SaleItem, items);
       if (payments.length)
         await manager.insert(
           SalePayment,
           payments.map((p) => ({ ...p, ...rateSnapshot, saleId: sale.id })),
         );
-      for (const item of items) {
+      for (const line of lines) {
         await this.stock.move(manager, {
           locationId: location.id,
-          product: products.get(item.productId)!,
-          qtyChange: `-${item.quantity}`,
+          product: line.product,
+          qtyChange: `-${line.stockQuantity}`,
           type: MovementType.SALE,
           refType: 'sale',
           refId: sale.id,
@@ -174,6 +215,7 @@ export class SalesService {
         lines: items.map((i) => ({
           name: i.productName,
           qty: i.quantity,
+          ...(i.unitName ? { unit: i.unitName } : {}),
           amount: i.lineTotal,
         })),
         time: sale.createdAt.toISOString(),
@@ -290,20 +332,22 @@ export class SalesService {
         where: { saleId: id },
         order: { productId: 'ASC' },
       });
-      const products = await this.products.findForStockChange(
-        manager,
-        items.map((i) => i.productId),
-        { activeOnly: false },
-      );
+      const ids = [...new Set(items.map((i) => i.productId))];
+      await this.stock.lockAvailable(manager, sale.locationId, ids);
+      const products = await this.products.findForStockChange(manager, ids, {
+        activeOnly: false,
+      });
       for (const item of items) {
+        const product = products.get(item.productId)!;
         await this.stock.move(manager, {
           locationId: sale.locationId,
           product: {
             id: item.productId,
-            code: products.get(item.productId)!.code,
+            code: product.code,
             buyPrice: item.unitCost,
+            miniPerUnit: product.miniPerUnit,
           },
-          qtyChange: item.quantity,
+          qtyChange: toStockQuantity(item.quantity, item.miniPerUnit, product),
           type: MovementType.VOID,
           refType: 'sale',
           refId: id,

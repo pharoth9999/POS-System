@@ -38,7 +38,7 @@ import {
   type Unit,
 } from '@/types'
 import { saveFile } from '@/utils/download'
-import { formatQuantity } from '@/utils/quantity'
+import { stockLabel, unitName } from '@/utils/quantity'
 import { useSettingsStore } from '@/stores/settingsStore'
 
 type Row = ProductStock & { actions?: never }
@@ -435,17 +435,30 @@ async function exportProducts(format: string) {
             </div>
           </template>
           <template #cell-category="{ row }">{{ displayName(row.category) }}</template>
-          <template #cell-unit="{ row }">{{ displayName(row.unit) }}</template>
+          <template #cell-unit="{ row }">
+            {{ displayName(row.unit) }}
+            <span v-if="row.miniPerUnit" class="block text-xs text-slate-500">{{
+              t('products.mini.contains', { count: row.miniPerUnit, unit: unitName(row.miniUnit, locale) })
+            }}</span>
+          </template>
           <template #cell-buyPrice="{ row }">{{ format(row.buyPrice) }}</template>
-          <template #cell-sellPrice="{ row }">{{ format(row.sellPrice) }}</template>
+          <template #cell-sellPrice="{ row }">
+            {{ format(row.sellPrice) }}
+            <span
+              v-if="row.miniSellPrice"
+              class="block text-xs font-normal text-slate-500"
+              data-testid="mini-price"
+              >{{ format(row.miniSellPrice) }} / {{ unitName(row.miniUnit, locale) }}</span
+            >
+          </template>
           <template #cell-quantity="{ row }">
             <span
               :class="row.stockStatus === StockStatus.IN_STOCK ? 'text-slate-900' : 'text-red-600'"
             >
-              {{ formatQuantity(row.quantity) }}
+              {{ stockLabel(row.quantity, row, locale) }}
             </span>
             <span v-if="row.held !== '0.000'" class="block text-xs font-normal text-slate-500">
-              {{ t('products.availableQty', { qty: formatQuantity(row.available) }) }}
+              {{ t('products.availableQty', { qty: stockLabel(row.available, row, locale) }) }}
             </span>
           </template>
           <template #cell-isActive="{ row }">

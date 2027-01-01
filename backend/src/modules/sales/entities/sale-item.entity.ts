@@ -37,14 +37,23 @@ export class SaleItem {
   @Column({ type: 'varchar', length: 200 })
   productName: string;
 
+  /** In the unit it was sold in. */
   @QuantityColumn()
   quantity: string;
 
-  /** Snapshot of sell_price. */
+  /** Set = sold by the mini unit, this many per main unit; null = sold by the main unit. */
+  @Column({ type: 'int', nullable: true })
+  miniPerUnit: number | null;
+
+  /** Snapshot of the sold unit's Khmer name. Null when the product had only one unit. */
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  unitName: string | null;
+
+  /** Snapshot of the sell price of the sold unit (sell_price or mini_sell_price). */
   @MoneyColumn()
   unitPrice: string;
 
-  /** Snapshot of buy_price, for profit. */
+  /** Snapshot of buy_price (per main unit), for profit. */
   @MoneyColumn()
   unitCost: string;
 

@@ -27,7 +27,7 @@ import type {
 } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 import { formatMoney } from '@/utils/formatMoney'
-import { formatQuantityGrouped, unitLabel } from '@/utils/quantity'
+import { stockLabel, unitLabel } from '@/utils/quantity'
 
 /**
  * Stock-in history (Stock → History): one row per purchase or adjustment, newest first.
@@ -97,7 +97,11 @@ const lineColumns = computed<TableColumn<StockInHistoryLine>[]>(() => [
 function productName(product: StockInHistoryProduct) {
   return settings.locale === 'en' ? product.nameEn || product.nameKm : product.nameKm
 }
-const unitName = (line: StockInHistoryLine) => unitLabel(line.product.unit, settings.locale)
+/** With a mini unit the amount already names its units ("5 Case + 6 Can"). */
+const unitName = (line: StockInHistoryLine) =>
+  line.miniPerUnit ? '' : unitLabel(line.product.unit, settings.locale)
+const lineQuantity = (line: StockInHistoryLine) =>
+  stockLabel(line.quantity, { ...line.product, miniPerUnit: line.miniPerUnit }, settings.locale, settings.intlLocale)
 function preview(row: Row) {
   const names = row.products.map(productName).join(', ')
   const rest = row.lineCount - row.products.length
@@ -355,7 +359,7 @@ onMounted(async () => {
             <p class="text-xs text-slate-500">{{ row.product.code }}</p>
           </template>
           <template #cell-quantity="{ row }">
-            <span class="font-bold text-emerald-700 tabular-nums">+{{ formatQuantityGrouped(row.quantity, settings.intlLocale) }}</span>
+            <span class="font-bold text-emerald-700 tabular-nums">+{{ lineQuantity(row) }}</span>
             <span class="ml-1 text-xs text-slate-500">{{ unitName(row) }}</span>
           </template>
           <template #cell-unitCost="{ row }"><span class="tabular-nums">{{ money(row.unitCost) }}</span></template>
