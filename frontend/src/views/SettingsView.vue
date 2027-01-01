@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 import ChangePasswordForm from '@/components/auth/ChangePasswordForm.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import ExchangeRateCard from '@/components/settings/ExchangeRateCard.vue'
 import MemberLevelsForm from '@/components/settings/MemberLevelsForm.vue'
 import { useToast } from '@/composables/useToast'
@@ -66,13 +68,19 @@ async function saveThreshold() {
           <p class="mt-1 text-sm text-slate-500">{{ t('settings.lowStockDescription') }}</p>
         </div>
         <form class="space-y-4" @submit.prevent="saveThreshold">
+          <!-- Not the default number: it may not be the saved one. -->
+          <SkeletonGroup v-if="loadingThreshold" class="space-y-2">
+            <BaseSkeleton class="h-4 w-40" />
+            <BaseSkeleton class="h-11" />
+          </SkeletonGroup>
           <BaseInput
+            v-else
             v-model="threshold"
             type="text"
             inputmode="decimal"
             :label="t('settings.lowStockThreshold')"
             :hint="t('settings.lowStockDefault')"
-            :disabled="loadingThreshold || savingThreshold"
+            :disabled="savingThreshold"
             required
           />
           <div class="flex justify-end pt-2">

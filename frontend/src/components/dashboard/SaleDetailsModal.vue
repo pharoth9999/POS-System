@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import SaleStatusBadge from '@/components/dashboard/SaleStatusBadge.vue'
 import ReceiptPrint from '@/components/receipt/ReceiptPrint.vue'
 import { saleService } from '@/services/saleService'
@@ -50,7 +52,11 @@ const reprint = () => printReceipt(settings.receiptPaperSize)
 
 <template>
   <BaseModal :open="!!id" :title="t('salesHistory.detail.title')" plain @update:open="id = null">
-    <p v-if="loading" role="status">{{ t('common.loading') }}</p>
+    <SkeletonGroup v-if="loading" class="mt-2 space-y-4">
+      <BaseSkeleton class="h-28" />
+      <BaseSkeleton v-for="n in 3" :key="n" class="h-14" />
+      <BaseSkeleton class="ml-auto h-8 w-32" />
+    </SkeletonGroup>
     <div v-else-if="error">
       <p role="alert">{{ t('reports.loadFailed') }}</p>
       <BaseButton variant="secondary" @click="load">{{ t('dashboard.retry') }}</BaseButton>

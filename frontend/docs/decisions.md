@@ -69,3 +69,9 @@ the backend enforces roles on every request.
 `formatDate()` always writes the date day first (28/12/2026), in English and Khmer. It used to follow the locale, and
 since Chrome has no Khmer date data both languages came out in the US order (12/28/2026). The time still follows the
 locale (03:45 PM). Short dates written out ("28 Dec 2026") are unchanged.
+
+## 2027-01-01: loading states are skeletons
+**Decision:** Tables, card grids and detail pages show `BaseSkeleton` blocks in the shape of the content while they load.
+Short "Loading…" text stays only in small spots: the member search dropdowns and the exchange rate in the top bar.
+**Reason:** The Sell screen showed "No data" until the products arrived, which looks like an empty shop. A skeleton says
+"still coming", and the page doesn't jump when the data lands. The pulse stops when the device asks for reduced motion.

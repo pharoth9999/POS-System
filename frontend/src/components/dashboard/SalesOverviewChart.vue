@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClickOutside } from '@/composables/useClickOutside'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import { reportService, type SalesReportRow } from '@/services/reportService'
 import { cambodiaToday, monthKey, revenueGeometry, smoothPath } from '@/utils/dashboard'
 import { formatMoney } from '@/utils/formatMoney'
@@ -190,9 +192,9 @@ const hitWidth = computed(() => (right.value - LEFT) / Math.max(1, points.value.
   <div class="sales-overview flex flex-col gap-3">
     <h2 class="font-semibold text-xl text-slate-900">{{ t('dashboard.salesOverview') }}</h2>
 
-    <p v-if="loading && !points.length" role="status" class="text-sm text-slate-500">
-      {{ t('common.loading') }}
-    </p>
+    <SkeletonGroup v-if="loading && !points.length">
+      <BaseSkeleton class="h-52" />
+    </SkeletonGroup>
     <p v-else-if="failed" role="alert" class="text-sm text-red-700">
       {{ t('reports.loadFailed') }}
       <BaseButton variant="ghost" @click="load">{{ t('dashboard.retry') }}</BaseButton>

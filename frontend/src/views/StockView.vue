@@ -65,7 +65,8 @@ const viewerOpen = computed({
 })
 const page = ref(1)
 const limit = ref(10)
-const loading = ref(false)
+/** True from the start: the table must not say "no products" while the locations load. */
+const loading = ref(true)
 const dialog = ref<Dialog>(null)
 const dialogOpen = computed({
   get: () => dialog.value !== null,
@@ -195,8 +196,10 @@ onMounted(async () => {
     suppliers.value = nextSuppliers
     const home = readonly.value ? 'SHOP_C' : 'WH_A'
     locationId.value = nextLocations.find((location) => location.code === home && location.isActive)?.id ?? nextLocations.find((location) => location.isActive && location.code !== 'IN_TRANSIT')?.id ?? ''
+    if (!locationId.value) loading.value = false
     void loadSummaries()
   } catch (error) {
+    loading.value = false
     locationLoadError(error)
   }
 })

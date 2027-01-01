@@ -12,6 +12,8 @@ import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import MetricCard from '@/components/base/MetricCard.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import DebtPaymentModal from '@/components/debts/DebtPaymentModal.vue'
 import { useExchangeRate } from '@/composables/useExchangeRate'
@@ -321,9 +323,25 @@ function showMetric(index: number) {
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div v-else-if="loading && !member" class="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-      {{ t('common.loading') }}
-    </div>
+    <!-- The profile, the three figures and the history, in the shape of the page below. -->
+    <SkeletonGroup
+      v-else-if="loading && !member"
+      class="min-w-0 flex-1 space-y-5 rounded-xl bg-white p-4 shadow-xs sm:p-5"
+    >
+      <div class="flex items-center gap-4 rounded-xl border border-slate-200 p-5">
+        <BaseSkeleton class="size-16 shrink-0 !rounded-full" />
+        <div class="min-w-0 flex-1 space-y-3">
+          <BaseSkeleton class="h-6 w-48 max-w-full" />
+          <BaseSkeleton class="h-4 w-80 max-w-full" />
+        </div>
+      </div>
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr]">
+        <BaseSkeleton class="h-28" />
+        <BaseSkeleton class="h-28 max-sm:hidden" />
+        <BaseSkeleton class="h-28 max-sm:hidden sm:col-span-2 lg:col-span-1" />
+      </div>
+      <BaseSkeleton class="h-72" />
+    </SkeletonGroup>
 
     <div
       v-else-if="member"

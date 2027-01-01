@@ -5,6 +5,8 @@ import { useRoute } from 'vue-router'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import TransferDetailPanel from '@/components/transfers/TransferDetailPanel.vue'
 import { useTransferDetail } from '@/composables/useTransferDetail'
 import { toApiError } from '@/services/api'
@@ -69,9 +71,14 @@ watch(id, () => void load(), { immediate: true })
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div v-else-if="loading && !transfer" class="rounded-xl bg-white p-6 text-sm text-slate-500">
-      {{ t('common.loading') }}
-    </div>
+    <SkeletonGroup
+      v-else-if="loading && !transfer"
+      class="min-h-0 flex-1 space-y-4 overflow-hidden rounded-xl bg-white p-4 shadow-xs"
+    >
+      <BaseSkeleton class="h-7 w-48 max-w-full" />
+      <BaseSkeleton class="h-28" />
+      <BaseSkeleton v-for="n in 5" :key="n" class="h-14" />
+    </SkeletonGroup>
 
     <div
       v-else-if="transfer"

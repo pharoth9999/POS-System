@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/locales'
+import { locationService } from '@/services/locationService'
 import { stockService } from '@/services/stockService'
 import { supplierService } from '@/services/supplierService'
 import { useToast } from '@/composables/useToast'
@@ -114,6 +115,21 @@ async function mountPage(locale: 'en' | 'km' = 'en') {
 
 const cards = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
   wrapper.findAll('button[aria-pressed]:not([data-testid="low-stock-banner"])')
+
+describe('StockView while the locations load', () => {
+  it('shows skeleton rows, not "no products"', async () => {
+    vi.mocked(locationService.list).mockReturnValueOnce(new Promise(() => undefined))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="skeleton-row"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('No products found.')
+  })
+
+  it('stops loading when they fail', async () => {
+    vi.mocked(locationService.list).mockRejectedValueOnce(new Error('down'))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="skeleton-row"]').exists()).toBe(false)
+  })
+})
 
 describe('StockView in the POS (view only)', () => {
   beforeEach(() => {

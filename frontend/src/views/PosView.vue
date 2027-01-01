@@ -7,6 +7,8 @@ import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import LineItemRow from '@/components/base/LineItemRow.vue'
 import PillToggle from '@/components/base/PillToggle.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
+import PosProductCardSkeleton from '@/components/pos/PosProductCardSkeleton.vue'
 import CategoryPicker from '@/components/catalog/CategoryPicker.vue'
 import PosProductCard from '@/components/pos/PosProductCard.vue'
 import MemberFields from '@/components/members/MemberFields.vue'
@@ -77,6 +79,8 @@ const memberPhone = ref('')
 const memberSaving = ref(false)
 const memberError = ref('')
 const error = ref('')
+/** Only the first load: after a sale the products refresh in place. */
+const loading = ref(true)
 const busy = ref(false)
 const paymentOpen = ref(false)
 const receipt = ref<Receipt | null>(null)
@@ -169,6 +173,8 @@ async function loadProducts() {
     if (lowered) toast.error(t('pos.cartLowered'))
   } catch (e) {
     error.value = errorText(e)
+  } finally {
+    loading.value = false
   }
 }
 /**
@@ -345,6 +351,10 @@ async function pay(payments: SaleTender[], print: boolean) {
         <div
           class="grid min-h-0 min-w-0 flex-1 auto-rows-max content-start grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto p-1"
         >
+          <!-- contents: the cards sit in the grid itself, like the real ones. -->
+          <SkeletonGroup v-if="loading" class="contents">
+            <PosProductCardSkeleton v-for="n in 12" :key="n" />
+          </SkeletonGroup>
           <PosProductCard
             v-for="p in visibleProducts"
             :key="p.id"
@@ -356,7 +366,7 @@ async function pay(payments: SaleTender[], print: boolean) {
             @add="(mini) => add(p, mini)"
           />
           <p
-            v-if="!visibleProducts.length && !error"
+            v-if="!loading && !visibleProducts.length && !error"
             class="col-span-full py-10 text-center text-sm text-slate-500"
           >
             {{ t('common.noData') }}

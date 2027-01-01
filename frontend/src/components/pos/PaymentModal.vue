@@ -81,8 +81,11 @@ watch(method, () => {
   if (!cash.value) exact()
 })
 
+/** Which button was pressed: only that one shows the spinner. */
+const printing = ref(true)
 function submit(print: boolean) {
   if (props.busy || problem.value) return
+  printing.value = print
   emit('submit', summary.value.payments, print)
 }
 </script>
@@ -182,16 +185,17 @@ function submit(print: boolean) {
     <template #footer>
       <div class="grid w-full gap-2 py-1 sm:grid-cols-2">
         <BaseButton
-          :loading="busy"
-          :disabled="Boolean(problem)"
+          :loading="busy && printing"
+          :disabled="busy || Boolean(problem)"
           data-testid="payment-submit"
           @click="submit(true)"
         >
-          <BaseIcon name="print" class="size-5" />
+          <BaseIcon v-if="!(busy && printing)" name="print" class="size-5" />
           {{ t('common.savePrint') }}
         </BaseButton>
         <BaseButton
           variant="outline"
+          :loading="busy && !printing"
           :disabled="busy || Boolean(problem)"
           data-testid="payment-submit-only"
           @click="submit(false)"

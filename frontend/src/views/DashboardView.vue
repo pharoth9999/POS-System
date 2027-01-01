@@ -18,6 +18,8 @@ import {
   type DashboardPeriod,
 } from '@/utils/dashboard'
 import MetricCard from '@/components/base/MetricCard.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import { formatMoney } from '@/utils/formatMoney'
 import { printPage } from '@/utils/print'
 
@@ -159,14 +161,13 @@ onMounted(load)
     <p v-if="invalidRange" role="alert" class="text-sm text-red-600">
       {{ t('reports.invalidRange') }}
     </p>
-    <div v-else-if="loading" role="status" class="space-y-4">
-      <span class="sr-only">{{ t('common.loading') }}</span>
-      <div class="h-28 animate-pulse rounded-lg bg-slate-200/60" />
+    <SkeletonGroup v-else-if="loading" class="space-y-4">
+      <BaseSkeleton class="h-28" />
       <div class="grid grid-cols-3 gap-4">
-        <div class="col-span-2 h-52 animate-pulse rounded-lg bg-slate-200/60" />
-        <div class="h-52 animate-pulse rounded-lg bg-slate-200/60" />
+        <BaseSkeleton class="col-span-2 h-52" />
+        <BaseSkeleton class="h-52" />
       </div>
-    </div>
+    </SkeletonGroup>
     <div v-else-if="failed" class="rounded-lg border border-red-200 bg-white p-5">
       <p role="alert" class="mb-2 text-sm text-red-600">{{ t('reports.loadFailed') }}</p>
       <BaseButton variant="secondary" @click="load">{{ t('dashboard.retry') }}</BaseButton>
