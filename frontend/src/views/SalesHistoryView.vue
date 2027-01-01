@@ -233,7 +233,6 @@ watch(
         <BaseSelect
           v-model="period"
           :label="t('dashboard.filterPeriod')"
-          hide-label
           icon="calendar"
           class="w-56 font-semibold"
           data-testid="sales-period"

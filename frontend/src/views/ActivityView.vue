@@ -151,7 +151,10 @@ onMounted(async () => {
     <section
       class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
     >
-      <div class="grid shrink-0 grid-cols-2 gap-3 p-4 md:flex md:flex-wrap md:items-end">
+      <div class="grid shrink-0 grid-cols-2 gap-3 p-4 md:flex md:flex-wrap md:items-end md:justify-end">
+        <p class="col-span-2 text-sm text-slate-500 md:mr-auto md:self-center">
+          {{ t('common.total') }} • {{ t('activity.count', pager.total.value) }}
+        </p>
         <div class="min-w-0 md:w-50">
           <BaseSelect v-model="userId" :label="t('activity.person')" data-testid="activity-person">
             <option value="">{{ t('activity.allPeople') }}</option>

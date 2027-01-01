@@ -60,7 +60,6 @@ const current = `${base} bg-brand-600 font-semibold text-white shadow-xs hover:b
         <BaseSelect
           :model-value="String(limit)"
           :label="t('common.perPage')"
-          hide-label
           placement="top"
           size="sm"
           :disabled="disabled"

@@ -2,19 +2,18 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
-import TransferRouteCards from '@/components/transfers/TransferRouteCards.vue'
+import TransferOverview from '@/components/transfers/TransferOverview.vue'
 import { useTransferDetail } from '@/composables/useTransferDetail'
 import type { TableColumn, Transfer, TransferLine } from '@/types'
 import { formatQuantity, quantityGreaterThan } from '@/utils/quantity'
 import { lineOver } from '@/utils/transferRules'
 
 /**
- * One transfer, read only: the From / To cards, the note and the product lines. The body of
- * the transfer page (received transfers).
+ * One transfer, read only: the overview with its timeline, the note and the product lines. The body
+ * of the transfer page (received transfers). The default slot is the button beside the overview.
  */
 const props = defineProps<{ transfer: Transfer }>()
 
@@ -23,7 +22,7 @@ const { unit, amount } = useTransferDetail()
 
 type Row = TransferLine & { name: string }
 const isOver = (line: TransferLine) => quantityGreaterThan(lineOver(line), '0')
-/** The filter above the table: every product, or only those that arrived short or over. */
+/** Every product, or only those that arrived short or over: picked in the overview. */
 type Filter = 'all' | 'short' | 'over'
 const MATCHES: Record<Filter, (line: TransferLine) => boolean> = {
   all: () => true,
@@ -35,19 +34,6 @@ const rows = computed<Row[]>(() =>
   props.transfer.lines
     .filter(MATCHES[filter.value])
     .map((line) => ({ ...line, name: line.product.nameKm })),
-)
-/** Short and Over show only when there are such lines; without either there is no filter. */
-const filters = computed(() =>
-  [
-    { key: 'all' as const, label: t('transfers.detail.allProducts') },
-    { key: 'short' as const, label: t('transfers.columns.short') },
-    { key: 'over' as const, label: t('transfers.detail.over') },
-  ]
-    .map((option) => ({
-      ...option,
-      count: props.transfer.lines.filter(MATCHES[option.key]).length,
-    }))
-    .filter((option) => option.key === 'all' || option.count),
 )
 const rowClass = (row: Row) =>
   row.reason ? 'bg-red-50/50' : isOver(row) ? 'bg-amber-50/50' : undefined
@@ -84,26 +70,12 @@ const viewerOpen = computed({
 
 <template>
   <div class="flex min-w-0 flex-col gap-4 break-words">
-    <TransferRouteCards :transfer="transfer" />
+    <TransferOverview v-model:filter="filter" :transfer="transfer" code-tag="h1" filterable>
+      <slot />
+    </TransferOverview>
     <p v-if="transfer.note" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
       {{ transfer.note }}
     </p>
-    <div
-      v-if="filters.length > 1"
-      class="flex shrink-0 justify-end gap-2"
-      data-testid="line-filter"
-    >
-      <BaseButton
-        v-for="option in filters"
-        :key="option.key"
-        size="sm"
-        :variant="filter === option.key ? 'primary' : 'secondary'"
-        :aria-pressed="filter === option.key"
-        @click="filter = option.key"
-      >
-        {{ option.label }} <span class="tabular-nums">{{ option.count }}</span>
-      </BaseButton>
-    </div>
     <BaseTable
       fill
       :columns="columns"

@@ -5,6 +5,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import LineItemRow from '@/components/base/LineItemRow.vue'
+import PillToggle from '@/components/base/PillToggle.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import CategoryPicker from '@/components/catalog/CategoryPicker.vue'
 import PosProductCard from '@/components/pos/PosProductCard.vue'
@@ -58,6 +59,9 @@ const available = ref<Record<string, string>>({})
 const locationId = ref('')
 const search = ref('')
 const selectedCategory = ref('')
+/** Which unit the cards sell, for products that have two. */
+const sellUnit = ref<'main' | 'mini'>('main')
+const hasMiniProducts = computed(() => products.value.some((p) => p.miniPerUnit))
 const selectedMember = ref<Member | null>(null)
 const memberCreateOpen = ref(false)
 const memberName = ref('')
@@ -339,6 +343,16 @@ async function pay(payments: SaleTender[], print: boolean) {
             :label="t('pos.search')"
             class="min-w-48 flex-1"
           />
+          <PillToggle
+            v-if="hasMiniProducts"
+            v-model="sellUnit"
+            :label="t('pos.sellUnit')"
+            :options="[
+              { value: 'main', label: t('pos.unitMain') },
+              { value: 'mini', label: t('pos.unitMini') },
+            ]"
+            data-testid="sell-unit"
+          />
           <CategoryPicker v-model="selectedCategory" :options="categoryOptions" class="ml-auto" />
         </div>
         <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
@@ -351,6 +365,7 @@ async function pay(payments: SaleTender[], print: boolean) {
             :product="p"
             :remaining="remainingStock(p.id)"
             :in-cart="cartQuantityByProductId.has(p.id)"
+            :mini="sellUnit === 'mini'"
             class="min-w-0"
             @add="(mini) => add(p, mini)"
           />

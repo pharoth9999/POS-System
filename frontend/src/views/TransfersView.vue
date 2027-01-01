@@ -379,7 +379,6 @@ async function runConfirm() {
         <BaseSelect
           v-model="routeFilter"
           :label="t('transfers.columns.route')"
-          hide-label
           class="sm:!w-39"
         >
           <option value="">{{ t('transfers.list.allRoutes') }}</option>
@@ -390,7 +389,6 @@ async function runConfirm() {
         <BaseSelect
           v-model="status"
           :label="t('transfers.columns.status')"
-          hide-label
           class="sm:!w-40"
         >
           <option value="">{{ t('transfers.list.allStatuses') }}</option>

@@ -399,7 +399,6 @@ async function send() {
         v-if="routes.length > 1"
         v-model="routeValue"
         :label="t('transfers.create.route')"
-        hide-label
       >
         <option v-for="(option, index) in routes" :key="option.from" :value="String(index)">
           {{

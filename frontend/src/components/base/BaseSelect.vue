@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RequiredMark from '@/components/base/RequiredMark.vue'
 import {
   computed,
   Fragment,
@@ -28,9 +27,8 @@ defineOptions({ inheritAttrs: false })
 
 const model = defineModel<string>({ default: '' })
 const props = defineProps<{
+  /** Not shown: names the box for screen readers. */
   label: string
-  /** Keep the label for screen readers only, e.g. a filter in a toolbar. */
-  hideLabel?: boolean
   error?: string | null
   required?: boolean
   disabled?: boolean
@@ -235,13 +233,11 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-1.5">
-    <label :for="id" class="text-sm font-medium text-slate-700" :class="hideLabel && 'sr-only'">
-      {{ label }} <RequiredMark v-if="required" />
-    </label>
     <button
       :id="id"
       ref="trigger"
       type="button"
+      :aria-label="label"
       v-bind="$attrs"
       role="combobox"
       aria-haspopup="listbox"

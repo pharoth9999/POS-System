@@ -16,6 +16,8 @@ const props = withDefaults(
     plain?: boolean
     /** A white footer instead of the grey one, e.g. under a total. */
     whiteFooter?: boolean
+    /** With `#aside`: the title is only for screen readers, the slot shows its own. */
+    hideAsideTitle?: boolean
     /** Close when clicking the backdrop. Turn off for forms with unsaved input. */
     closeOnBackdrop?: boolean
   }>(),
@@ -106,7 +108,9 @@ onBeforeUnmount(() => {
             v-if="$slots.aside"
             class="flex shrink-0 flex-col gap-5 bg-brand-50 p-5 sm:w-72 sm:overflow-y-auto"
           >
-            <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
+            <h2 :id="titleId" class="text-lg font-semibold" :class="hideAsideTitle && 'sr-only'">
+              {{ title }}
+            </h2>
             <slot name="aside" />
           </div>
           <div :class="$slots.aside ? 'flex min-w-0 flex-col sm:min-h-0 sm:flex-1' : 'contents'">

@@ -214,12 +214,12 @@ onMounted(async () => {
           class="w-full min-w-0 sm:w-72"
         />
         <div class="hidden flex-1 sm:block"></div>
-        <BaseSelect v-model="type" :label="t('stockHistory.type')" hide-label class="w-full sm:!w-44">
+        <BaseSelect v-model="type" :label="t('stockHistory.type')" class="w-full sm:!w-44">
           <option value="">{{ t('stockHistory.allTypes') }}</option>
           <option value="PURCHASE">{{ t('stock.purchase') }}</option>
           <option value="ADJUSTMENT">{{ t('stock.adjustment') }}</option>
         </BaseSelect>
-        <BaseSelect v-model="supplierId" :label="t('stock.supplier')" hide-label class="w-full sm:!w-52">
+        <BaseSelect v-model="supplierId" :label="t('stock.supplier')" class="w-full sm:!w-52">
           <option value="">{{ t('stock.allSuppliers') }}</option>
           <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
             {{ supplier.code }} · {{ supplier.name }}

@@ -59,7 +59,6 @@ export interface CreateProductRequest {
   sellPrice: MoneyString
   /** null = none (on update: remove it, only while the product is unused). */
   mini?: MiniUnitRequest | null
-  note?: string
 }
 
 /** backend: modules/products/dto/product.dto.ts (UpdateProductDto) */
