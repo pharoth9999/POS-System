@@ -908,6 +908,7 @@
     "done": "Done"
   },
   "activity": {
+    "count": "{count} activity | {count} activities",
     "person": "Person",
     "allPeople": "All people",
     "type": "Type",

@@ -908,6 +908,7 @@
     "done": "រួចរាល់"
   },
   "activity": {
+    "count": "{count} សកម្មភាព | {count} សកម្មភាព",
     "person": "អ្នកធ្វើ",
     "allPeople": "អ្នកទាំងអស់",
     "type": "ប្រភេទ",
