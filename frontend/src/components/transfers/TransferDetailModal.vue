@@ -6,24 +6,23 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import TransferLineList from '@/components/transfers/TransferLineList.vue'
-import TransferStatusBadge from '@/components/transfers/TransferStatusBadge.vue'
-import TransferSummary from '@/components/transfers/TransferSummary.vue'
+import TransferOverview from '@/components/transfers/TransferOverview.vue'
 import { useTransferDetail } from '@/composables/useTransferDetail'
 import type { Transfer } from '@/types'
-import { sumQuantities } from '@/utils/quantity'
+import { formatQuantity, sumQuantities } from '@/utils/quantity'
 
 import { transferCode } from '@/utils/transferRules'
 
 /**
  * One transfer in a dialog (not yet received; received ones open TransferDetailView), laid out like
- * the send confirmation: route, total and who did what on the left, the products, Save as image and
- * the action slot on the right.
+ * the send confirmation: the overview with its timeline and the total on the left, the products,
+ * Save as image and the action slot on the right.
  */
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ transfer: Transfer | null }>()
 
 const { t } = useI18n()
-const { steps, lineAmounts, exporting, exportPng } = useTransferDetail()
+const { lineAmounts, exporting, exportPng } = useTransferDetail()
 const amounts = computed(() => (props.transfer ? lineAmounts(props.transfer) : []))
 const lines = computed(() =>
   (props.transfer?.lines ?? []).map((line, index) => ({
@@ -37,23 +36,26 @@ const lines = computed(() =>
 </script>
 
 <template>
-  <BaseModal v-model:open="open" :title="transfer ? transferCode(transfer) : ''" size="lg">
+  <BaseModal
+    v-model:open="open"
+    :title="transfer ? transferCode(transfer) : ''"
+    size="lg"
+    hide-aside-title
+  >
     <template v-if="transfer" #aside>
-      <TransferStatusBadge :status="transfer.status" class="-mt-2 self-start" />
-      <TransferSummary
-        :from="transfer.fromLocation"
-        :to="transfer.toLocation"
-        :units="sumQuantities(amounts)"
-      />
+      <TransferOverview :transfer="transfer" />
       <p
         v-if="transfer.note"
         class="rounded-lg bg-white px-3 py-2 text-sm break-words text-slate-700"
       >
         {{ transfer.note }}
       </p>
-      <ul class="space-y-2 text-sm leading-relaxed text-slate-600">
-        <li v-for="step in steps(transfer)" :key="step.key">{{ step.text }}</li>
-      </ul>
+      <div class="border-t border-brand-600/20 pt-5">
+        <p class="text-sm text-slate-500">{{ t('transfers.create.confirmTotal') }}</p>
+        <p class="text-3xl font-bold text-brand-600 tabular-nums">
+          {{ t('transfers.create.units', { units: formatQuantity(sumQuantities(amounts)) }) }}
+        </p>
+      </div>
     </template>
     <template v-if="transfer" #heading>
       {{ t('transfers.create.productCount', { count: lines.length }, lines.length) }}

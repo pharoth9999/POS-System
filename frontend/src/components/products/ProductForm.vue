@@ -43,7 +43,6 @@ const form = ref({
   unitId: props.product?.unitId ?? '',
   buyPrice: props.product?.buyPrice ?? '',
   sellPrice: props.product?.sellPrice ?? '',
-  note: props.product?.note ?? '',
   hasMini: !!props.product?.miniPerUnit,
   miniUnitId: props.product?.miniUnitId ?? '',
   miniPerUnit: String(props.product?.miniPerUnit ?? ''),
@@ -78,7 +77,6 @@ const values = computed(() => ({
   nameEn: form.value.nameEn.trim(),
   buyPrice: form.value.buyPrice.trim(),
   sellPrice: form.value.sellPrice.trim(),
-  note: form.value.note.trim(),
   miniPerUnit: form.value.miniPerUnit.trim(),
   miniSellPrice: form.value.miniSellPrice.trim(),
 }))
@@ -162,7 +160,7 @@ function fieldError(field: keyof typeof errors.value) {
 function submit() {
   submitted.value = true
   if (props.saving || Object.values(errors.value).some(Boolean)) return
-  const { nameEn, note, hasMini, miniUnitId, miniPerUnit, miniSellPrice, ...body } = values.value
+  const { nameEn, hasMini, miniUnitId, miniPerUnit, miniSellPrice, ...body } = values.value
   emit(
     'save',
     {
@@ -173,7 +171,6 @@ function submit() {
         : props.product?.miniPerUnit
           ? { mini: null }
           : {}),
-      ...(note || props.product?.note ? { note } : {}),
     },
     image.value,
   )
@@ -352,14 +349,6 @@ function submit() {
           </p>
         </div>
       </fieldset>
-      <BaseInput
-        v-model="form.note"
-        name="note"
-        :label="t('products.note')" optional
-        :placeholder="t('products.notePlaceholder')"
-        :disabled="saving"
-        maxlength="500"
-      />
       <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
     </div>
     <div

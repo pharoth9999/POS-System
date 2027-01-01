@@ -8,7 +8,7 @@ import { formatQuantity } from '@/utils/quantity'
 
 /**
  * From → To with place icons, then the total units: the left column (`#aside`) of the send
- * confirmation and of the transfer details window.
+ * confirmation.
  */
 type Place = Pick<Location, 'code' | 'name'>
 defineProps<{ from?: Place; to?: Place; units: QuantityString }>()

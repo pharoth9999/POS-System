@@ -70,10 +70,11 @@ async function mountOpen(shown: Transfer = transfer) {
 describe('TransferDetailModal', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('is laid out like the send confirmation: route, total and steps, then the products', async () => {
+  it('shows the timeline, total and who asked, then the products', async () => {
     const wrapper = await mountOpen()
     expect(wrapper.get('h2').text()).toMatch(/^TRF-\d{4}-0004$/)
-    expect(wrapper.findAll('dd').map((dd) => dd.text())).toEqual(['Warehouse A', 'Warehouse B'])
+    expect(wrapper.get('[data-testid="route-from"]').text()).toContain('Warehouse A')
+    expect(wrapper.get('[data-testid="route-to"]').text()).toBe('Warehouse B')
     expect(wrapper.text()).toContain('Requested') // status
     expect(wrapper.text()).toContain('3 units')
     expect(wrapper.text()).toContain('For the weekend')
