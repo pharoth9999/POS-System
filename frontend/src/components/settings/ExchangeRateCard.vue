@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 import ArrowText from '@/components/base/ArrowText.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { exchangeRateService } from '@/services/exchangeRateService'
@@ -94,7 +96,10 @@ onMounted(load)
           }}
         </p>
       </div>
-      <p v-else class="text-sm text-slate-500">{{ t('common.loading') }}</p>
+      <SkeletonGroup v-else class="space-y-2">
+        <BaseSkeleton class="h-7 w-40" />
+        <BaseSkeleton v-if="!embedded" class="h-4 w-56 max-w-full" />
+      </SkeletonGroup>
     </div>
 
     <form

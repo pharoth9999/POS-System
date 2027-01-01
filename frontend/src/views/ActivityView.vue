@@ -11,6 +11,7 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import WheelDatePicker from '@/components/base/WheelDatePicker.vue'
+import SkeletonCardList from '@/components/base/SkeletonCardList.vue'
 import { useAuditText } from '@/composables/useAuditText'
 import { usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
@@ -192,9 +193,7 @@ onMounted(async () => {
 
       <!-- Phone: one card per entry, as on Users. -->
       <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:hidden" :aria-busy="loading">
-        <p v-if="loading" class="py-8 text-center text-sm text-slate-500">
-          {{ t('common.loading') }}
-        </p>
+        <SkeletonCardList v-if="loading" />
         <div v-else-if="rows.length === 0" class="py-8 text-center text-sm text-slate-500">
           <p>{{ t(filtered ? 'activity.emptyFiltered' : 'activity.empty') }}</p>
           <p v-if="filtered">{{ t('activity.emptyHint') }}</p>

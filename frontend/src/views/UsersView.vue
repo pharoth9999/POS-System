@@ -16,6 +16,7 @@ import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
+import SkeletonCardList from '@/components/base/SkeletonCardList.vue'
 import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
@@ -363,7 +364,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
 
       <!-- Mobile cards keep the same user details and actions as the desktop table. -->
       <div class="min-h-0 flex-1 overflow-y-auto p-4 md:hidden" :aria-busy="loading">
-        <p v-if="loading" class="py-8 text-center text-sm text-slate-500">{{ t('common.loading') }}</p>
+        <SkeletonCardList v-if="loading" />
         <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-slate-500">
           {{ t(search ? 'users.noSearchResults' : 'users.noUsers') }}
         </p>

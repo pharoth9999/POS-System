@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { i18n } from '@/locales'
+import { locationService } from '@/services/locationService'
 import { stockService } from '@/services/stockService'
 import { transferService } from '@/services/transferService'
 import { useAuthStore } from '@/stores/authStore'
@@ -108,6 +109,20 @@ describe('TransferCreateView', () => {
       level('11', 'Hanuman', '5', '85.000'),
       level('12', 'Coca-Cola', '6', '0.000'),
     ])
+  })
+
+  it('shows skeleton cards while the locations load, not "no products"', async () => {
+    vi.mocked(locationService.list).mockReturnValueOnce(new Promise(() => undefined))
+    const { wrapper } = await mountPage()
+    expect(wrapper.find('[data-testid="skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('No products to transfer here.')
+  })
+
+  it('removes the skeleton when they fail', async () => {
+    vi.mocked(locationService.list).mockRejectedValueOnce(new Error('down'))
+    const { wrapper } = await mountPage()
+    expect(wrapper.find('[data-testid="skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
   it("lists the sender's products with available stock and their categories", async () => {

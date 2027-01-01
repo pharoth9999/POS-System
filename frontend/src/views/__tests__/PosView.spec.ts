@@ -91,6 +91,28 @@ describe('PosView', () => {
     vi.mocked(stockService.allProducts).mockResolvedValue([gasStove])
   })
 
+  it('shows skeleton cards while the products load, never "No data"', async () => {
+    let finish!: (products: ProductStock[]) => void
+    vi.mocked(stockService.allProducts).mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    )
+    const w = await mountPos()
+    expect(w.find('[data-testid="skeleton"]').exists()).toBe(true)
+    expect(w.text()).not.toContain('No data')
+
+    finish([gasStove])
+    await flushPromises()
+    expect(w.find('[data-testid="skeleton"]').exists()).toBe(false)
+    expect(w.find(addProduct).exists()).toBe(true)
+  })
+
+  it('removes the skeleton and shows the error when the products fail to load', async () => {
+    vi.mocked(stockService.allProducts).mockRejectedValue(new Error('down'))
+    const w = await mountPos()
+    expect(w.find('[data-testid="skeleton"]').exists()).toBe(false)
+    expect(w.find('[role="alert"]').exists()).toBe(true)
+  })
+
   it('does not let a typed quantity go over the stock', async () => {
     const cart = useCartStore()
     cart.addItem({ productId: '7', name: 'ចង្ក្រានហ្គាស', unitPrice: '150.00' }, '2')

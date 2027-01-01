@@ -11,6 +11,8 @@ import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import LineItemRow from '@/components/base/LineItemRow.vue'
 import UnitQuantityInput from '@/components/base/UnitQuantityInput.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import CategoryPicker, { type CategoryPickerOption } from '@/components/catalog/CategoryPicker.vue'
 import TransferLineList from '@/components/transfers/TransferLineList.vue'
 import TransferSummary from '@/components/transfers/TransferSummary.vue'
@@ -68,7 +70,8 @@ const search = ref('')
 /** '' = all categories. */
 const categoryId = ref('')
 const lines = ref<Line[]>([])
-const loading = ref(false)
+/** True from the start: the page must not say "no products" while the locations load. */
+const loading = ref(true)
 const saving = ref(false)
 const showErrors = ref(false)
 const pageError = ref('')
@@ -139,7 +142,10 @@ function lineError(line: Line): string | null {
 }
 
 async function loadStock() {
-  if (!from.value) return
+  if (!from.value) {
+    loading.value = false
+    return
+  }
   const current = ++loadSequence
   loading.value = true
   pageError.value = ''
@@ -171,6 +177,7 @@ onMounted(async () => {
     categories.value = categoryPage.items
   } catch (error: unknown) {
     pageError.value = t(toApiError(error).isNetworkError ? 'errors.network' : 'errors.unexpected')
+    loading.value = false
     return
   }
   await loadStock()
@@ -374,7 +381,21 @@ async function send() {
           {{ t('common.retry') }}
         </button>
       </p>
-      <p v-else-if="loading" class="py-10 text-center text-slate-500">{{ t('common.loading') }}</p>
+      <SkeletonGroup
+        v-else-if="loading"
+        class="-m-1 -mr-3 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start gap-3 overflow-hidden p-1 pr-3"
+      >
+        <div
+          v-for="n in 12"
+          :key="n"
+          class="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm"
+        >
+          <BaseSkeleton class="mb-3 aspect-square w-full" />
+          <BaseSkeleton class="h-4 w-4/5" />
+          <BaseSkeleton class="mt-2 h-3 w-1/2" />
+          <BaseSkeleton class="mt-2 h-3 w-2/3" />
+        </div>
+      </SkeletonGroup>
       <p v-else-if="!visible.length" class="py-10 text-center text-slate-500">
         {{ t('transfers.create.noProducts') }}
       </p>

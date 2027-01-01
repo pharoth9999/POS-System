@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="T extends object">
 import { useI18n } from 'vue-i18n'
 
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import type { TableColumn } from '@/types'
 
 withDefaults(
@@ -8,6 +10,7 @@ withDefaults(
     columns: TableColumn<T>[]
     rows: T[]
     rowKey: keyof T & string
+    /** Shows skeleton rows: as many as the table had, so paging doesn't make it jump. */
     loading?: boolean
     emptyText?: string
     /** Minimum table width, useful for dense tables that should scroll horizontally. */
@@ -45,6 +48,10 @@ defineSlots<
 const { t } = useI18n()
 
 const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-center' }
+
+/** Skeleton rows on the first load, when there are no rows to match. */
+const SKELETON_ROWS = 8
+const SKELETON_ALIGN = { left: '', right: 'ml-auto', center: 'mx-auto' }
 </script>
 
 <template>
@@ -85,11 +92,25 @@ const ALIGN = { left: 'text-left', right: 'text-right tabular', center: 'text-ce
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-300">
-        <tr v-if="loading">
-          <td :colspan="columns.length" class="px-4 py-8 text-center text-slate-500">
-            {{ t('common.loading') }}
-          </td>
-        </tr>
+        <template v-if="loading">
+          <tr v-for="n in rows.length || SKELETON_ROWS" :key="n" data-testid="skeleton-row">
+            <td
+              v-for="(column, index) in columns"
+              :key="column.key"
+              class="px-4 py-3"
+              :class="column.class"
+            >
+              <SkeletonGroup v-if="n === 1 && index === 0">
+                <BaseSkeleton class="h-6 w-3/4 min-w-12" />
+              </SkeletonGroup>
+              <BaseSkeleton
+                v-else
+                class="h-6 w-3/4 min-w-12"
+                :class="SKELETON_ALIGN[column.align ?? 'left']"
+              />
+            </td>
+          </tr>
+        </template>
         <tr v-else-if="rows.length === 0">
           <td :colspan="columns.length" class="px-4 py-8 text-center text-slate-500">
             <slot name="empty">{{ emptyText || t('common.noData') }}</slot>

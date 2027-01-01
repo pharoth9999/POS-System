@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import BaseSkeleton from '@/components/base/BaseSkeleton.vue'
+import SkeletonGroup from '@/components/base/SkeletonGroup.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -104,7 +106,15 @@ async function submit() {
 </script>
 
 <template>
-  <p v-if="loading" class="text-sm text-slate-500">{{ t('common.loading') }}</p>
+  <SkeletonGroup v-if="loading" class="space-y-4">
+    <div v-for="n in 3" :key="n" class="flex items-end gap-4">
+      <BaseSkeleton class="mb-2 h-7 w-24 shrink-0" />
+      <div class="min-w-0 flex-1 space-y-2">
+        <BaseSkeleton class="h-4 w-1/2" />
+        <BaseSkeleton class="h-11" />
+      </div>
+    </div>
+  </SkeletonGroup>
 
   <p v-else-if="loadError" role="alert" class="text-sm text-red-600">
     {{ loadError }}

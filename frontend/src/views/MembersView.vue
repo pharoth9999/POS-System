@@ -17,6 +17,7 @@ import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
+import SkeletonCardList from '@/components/base/SkeletonCardList.vue'
 import DebtPaymentModal from '@/components/debts/DebtPaymentModal.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
 import { useExchangeRate } from '@/composables/useExchangeRate'
@@ -391,7 +392,7 @@ async function confirmDelete() {
       </p>
 
       <div class="min-h-0 flex-1 overflow-y-auto p-4 md:hidden" :aria-busy="loading">
-        <p v-if="loading" class="py-8 text-center text-sm text-slate-500">{{ t('common.loading') }}</p>
+        <SkeletonCardList v-if="loading" />
         <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-slate-500">
           {{ search ? t('members.emptyFiltered') : t('members.empty') }}
         </p>
