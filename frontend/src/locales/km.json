@@ -42,7 +42,6 @@
     "transfers": "ការផ្ទេរស្តុក",
     "pos": "លក់",
     "members": "សមាជិក",
-    "reports": "របាយការណ៍",
     "users": "អ្នកប្រើប្រាស់",
     "activity": "សកម្មភាព",
     "settings": "ការកំណត់",
@@ -671,7 +670,6 @@
     "visits": "ចំនួនដង",
     "totalSpend": "ចំណាយសរុប",
     "debtBalance": "បំណុល",
-    "createdAt": "ថ្ងៃចុះឈ្មោះ",
     "actions": "សកម្មភាព",
     "delete": "លុបសមាជិក",
     "hasDebtCannotDelete": "មិនអាចលុបសមាជិកដែលនៅមានបំណុលបានទេ។",
@@ -789,60 +787,10 @@
     "topSelling": "ទំនិញលក់ដាច់ជាងគេ"
   },
   "reports": {
-    "title": "របាយការណ៍",
-    "exportCsv": "នាំចេញ CSV",
     "loadFailed": "មិនអាចផ្ទុករបាយការណ៍បានទេ។",
-    "exportFailed": "មិនអាចនាំចេញរបាយការណ៍បានទេ។",
     "invalidRange": "កាលបរិច្ឆេទចាប់ផ្តើមត្រូវតែមុន ឬត្រូវនឹងកាលបរិច្ឆេទបញ្ចប់។",
-    "chartTitle": "និន្នាការ",
-    "byLevel": "សមាជិកតាមកម្រិត",
-    "topSpenders": "សមាជិកចំណាយច្រើន",
-    "unassigned": "មិនទាន់មានកម្រិត",
     "from": "ចាប់ពី",
-    "to": "ដល់",
-    "groupBy": "បែងចែកតាម",
-    "day": "ថ្ងៃ",
-    "month": "ខែ",
-    "location": "ទីតាំង",
-    "allLocations": "គ្រប់ទីតាំង",
-    "tabs": {
-      "sales": "ការលក់",
-      "profit": "ចំណេញ",
-      "stock": "ស្តុក",
-      "debts": "បំណុល",
-      "members": "សមាជិក"
-    },
-    "columns": {
-      "name": "អតិថិជន",
-      "period": "កាលបរិច្ឆេទ",
-      "salesCount": "ចំនួនលក់",
-      "salesUsd": "ការលក់ (USD)",
-      "paidUsd": "បានបង់ (USD)",
-      "creditUsd": "ជំពាក់ (USD)",
-      "costUsd": "ថ្លៃដើម (USD)",
-      "profitUsd": "ចំណេញ (USD)",
-      "locationCode": "ទីតាំង",
-      "code": "កូដ",
-      "nameKm": "ទំនិញ",
-      "nameEn": "ទំនិញ",
-      "quantity": "ចំនួន",
-      "status": "ស្ថានភាព",
-      "balanceUsd": "បំណុលនៅសល់បច្ចុប្បន្ន (USD)",
-      "repaidUsd": "បានសង (USD)",
-      "level": "កម្រិត",
-      "memberCount": "សមាជិក",
-      "spendUsd": "ចំណាយ (USD)"
-    },
-    "stockStatus": {
-      "IN_STOCK": "មានស្តុក",
-      "LOW": "ស្តុកតិច",
-      "OUT": "អស់ស្តុក"
-    },
-    "memberLevels": {
-      "Silver": "ប្រាក់",
-      "Gold": "មាស",
-      "Diamond": "ពេជ្រ"
-    }
+    "to": "ដល់"
   },
   "debts": {
     "search": "ស្វែងរកតាមឈ្មោះ លេខទូរស័ព្ទ ឬកូដ…",

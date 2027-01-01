@@ -87,17 +87,6 @@ describe('Reports (e2e)', () => {
         .send({ name: `Report member ${run}` })
         .expect(201)
     ).body.id as string;
-    // The roster includes members with no purchases in the selected period.
-    // Exercise that case regardless of the order of the other E2E suites.
-    const existing = await cashier
-      .post('/api/members')
-      .send({ name: `Existing report member ${run}` })
-      .expect(201);
-    await db.query(
-      `UPDATE members SET level_id = (SELECT id FROM member_levels WHERE name = 'Silver')
-       WHERE id = $1`,
-      [existing.body.id],
-    );
     productId = await createProductFixture('2.00');
   });
 
@@ -105,16 +94,7 @@ describe('Reports (e2e)', () => {
     await app?.close();
   });
 
-  it('reports known revenue, credit, historical cost and void reversal', async () => {
-    const baseline = await admin
-      .get('/api/reports/members')
-      .query({ from: reportDate, to: reportDate })
-      .expect(200);
-    const silverBefore = baseline.body.byLevel.find(
-      (row: { level: string | null }) => row.level === 'Silver',
-    );
-    expect(silverBefore.memberCount).toBeGreaterThanOrEqual(1);
-    expect(silverBefore.spendUsd).toBe('0.00');
+  it('reports known revenue, credit and historical cost, without voided sales', async () => {
     const sale = await cashier
       .post('/api/sales')
       .send({
@@ -257,49 +237,6 @@ describe('Reports (e2e)', () => {
         creditUsd: '4.00',
       },
     ]);
-    const profit = await admin
-      .get('/api/reports/profit')
-      .query(filter)
-      .expect(200);
-    expect(profit.body.rows).toEqual([
-      {
-        period: reportDate,
-        salesUsd: '20.00',
-        costUsd: '8.00',
-        profitUsd: '12.00',
-      },
-    ]);
-    const debts = await admin
-      .get('/api/reports/debts')
-      .query(filter)
-      .expect(200);
-    expect(
-      debts.body.rows.find((row: { id: string }) => row.id === memberId),
-    ).toMatchObject({
-      balanceUsd: '4.00',
-      creditUsd: '4.00',
-      repaidUsd: '7.00',
-    });
-    const members = await admin
-      .get('/api/reports/members')
-      .query(filter)
-      .expect(200);
-    expect(
-      members.body.rows.find((row: { id: string }) => row.id === memberId),
-    ).toMatchObject({
-      level: 'Silver',
-      salesCount: 1,
-      spendUsd: '10.00',
-    });
-    expect(members.body.topSpenders[0].id).toBe(memberId);
-    expect(
-      members.body.byLevel.find(
-        (row: { level: string | null }) => row.level === 'Silver',
-      ),
-    ).toMatchObject({
-      memberCount: silverBefore.memberCount + 1,
-      spendUsd: '10.00',
-    });
     const monthly = await admin
       .get('/api/reports/sales')
       .query({ ...filter, groupBy: 'month' })
@@ -313,7 +250,11 @@ describe('Reports (e2e)', () => {
       `${reportDate}T00:00`,
     ]);
 
-    await admin.post(`/api/sales/${sale.body.id}/void`).expect(200);
+    await db.query(
+      `UPDATE sales SET status = 'VOIDED', voided_at = now(), voided_by = (SELECT min(id) FROM users)
+       WHERE id = $1`,
+      [sale.body.id],
+    );
     expect(
       (await admin.get('/api/reports/sales').query(filter).expect(200)).body
         .rows,
@@ -327,59 +268,9 @@ describe('Reports (e2e)', () => {
       },
     ]);
     expect(
-      (await admin.get('/api/reports/profit').query(filter).expect(200)).body
-        .rows,
-    ).toEqual([
-      {
-        period: reportDate,
-        salesUsd: '10.00',
-        costUsd: '4.00',
-        profitUsd: '6.00',
-      },
-    ]);
-    await admin.post(`/api/sales/${mixedSale.body.id}/void`).expect(200);
-    expect(
-      (await admin.get('/api/reports/sales').query(filter).expect(200)).body
-        .rows,
-    ).toEqual([
-      {
-        period: reportDate,
-        salesCount: 1,
-        salesUsd: '5.00',
-        paidUsd: '5.00',
-        creditUsd: '0.00',
-      },
-    ]);
-    await admin.post(`/api/sales/${changeSale.body.id}/void`).expect(200);
-    expect(
-      (await admin.get('/api/reports/sales').query(filter).expect(200)).body
-        .rows,
-    ).toEqual([]);
-    expect(
-      (await admin.get('/api/reports/profit').query(filter).expect(200)).body
-        .rows,
-    ).toEqual([]);
-    const stock = await admin
-      .get('/api/reports/stock')
-      .query({ locationId: shopId })
-      .expect(200);
-    expect(
-      stock.body.rows.find(
-        (row: { productId: string }) => row.productId === productId,
-      ).quantity,
-    ).toBe('10.000');
-    expect(
-      stock.body.rows.find(
-        (row: { productId: string }) => row.productId === productId,
-      ).status,
-    ).toBe('LOW');
-    const allLocations = await admin.get('/api/reports/stock').expect(200);
-    expect(
-      allLocations.body.rows.find(
-        (row: { productId: string; locationCode: string }) =>
-          row.productId === productId && row.locationCode === 'WH_A',
-      ),
-    ).toMatchObject({ quantity: '0.000', status: 'OUT' });
+      (await admin.get('/api/reports/dashboard').query(filter).expect(200))
+        .body,
+    ).toMatchObject({ salesCount: 2, salesUsd: '10.00', profitUsd: '6.00' });
   });
 
   it('uses Cambodia midnight, preserves negative historical profit and excludes inactive stock alerts', async () => {
@@ -435,14 +326,7 @@ describe('Reports (e2e)', () => {
   });
 
   it('restricts every report to admins and rejects invalid calendar dates', async () => {
-    for (const path of [
-      '/sales',
-      '/profit',
-      '/stock',
-      '/debts',
-      '/members',
-      '/dashboard',
-    ]) {
+    for (const path of ['/sales', '/dashboard']) {
       await cashier.get(`/api/reports${path}`).expect(403);
     }
     await admin
@@ -453,20 +337,5 @@ describe('Reports (e2e)', () => {
       .get('/api/reports/sales')
       .query({ from: '2026-03-02', to: '2026-03-01' })
       .expect(400);
-  });
-
-  it('serves the report collections and CSV exports', async () => {
-    for (const path of [
-      '/debts',
-      '/members',
-      '/dashboard',
-      '/sales.csv',
-      '/profit.csv',
-      '/stock.csv',
-      '/debts.csv',
-      '/members.csv',
-    ]) {
-      await admin.get(`/api/reports${path}`).expect(200);
-    }
   });
 });

@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
   Param,
   Post,
   Query,
@@ -15,8 +14,6 @@ import {
   ApiErrorResponses,
   ApiPaginatedResponse,
 } from '../../common/decorators/api-docs.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
-import { Role } from '../../common/enums/role.enum.js';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { CreateSaleDto, SalesQueryDto } from './dto/sale.dto.js';
@@ -63,21 +60,5 @@ export class SalesController {
   @ApiErrorResponses({ 400: 'Invalid ID', 404: 'Unknown sale' })
   detail(@Param('id', ParseIdPipe) id: string) {
     return this.sales.detail(id);
-  }
-
-  @Post(':id/void')
-  @Roles(Role.ADMIN)
-  @HttpCode(200)
-  @ApiOkResponse({ type: ReceiptDto })
-  @ApiErrorResponses({
-    400: 'Invalid ID',
-    404: 'Unknown sale',
-    409: 'Already voided or insufficient outstanding member debt',
-  })
-  void(
-    @Param('id', ParseIdPipe) id: string,
-    @Req() req: Request & { user: AuthUser },
-  ) {
-    return this.sales.void(id, req.user.id);
   }
 }

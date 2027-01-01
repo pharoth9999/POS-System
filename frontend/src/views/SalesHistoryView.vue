@@ -15,6 +15,7 @@ import SaleStatusBadge from '@/components/dashboard/SaleStatusBadge.vue'
 import { printReceipt } from '@/utils/print'
 import { saleReceipt } from '@/utils/saleReceipt'
 import { saleStatus } from '@/utils/saleStatus'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -41,8 +42,7 @@ const { t } = useI18n()
 const toast = useToast()
 const settings = useSettingsStore()
 const pager = usePagination({ limit: 20 })
-const rows = ref<Row[]>([])
-const search = ref('')
+const search = useDebouncedSearch(pager)
 const PERIODS = ['all', ...DASHBOARD_PERIODS] as const
 type Period = (typeof PERIODS)[number]
 /** The page opens on today's sales; "All dates" shows the rest. */
@@ -53,16 +53,25 @@ const invalidRange = computed(
     period.value === 'custom' &&
     (!range.value.from || !range.value.to || range.value.from > range.value.to),
 )
-const loading = ref(false)
 const receiptId = ref<string | null>(null)
 /** The receipt being printed from a row's print icon. */
 const printing = ref<Receipt | null>(null)
-let request = 0
 
-const query = computed<SalesQuery>(() => ({
-  ...pager.query.value,
-  ...(period.value === 'all' ? {} : { from: range.value.from, to: range.value.to }),
-}))
+const query = computed<SalesQuery | null>(() =>
+  invalidRange.value
+    ? null
+    : {
+        ...pager.query.value,
+        ...(period.value === 'all' ? {} : { from: range.value.from, to: range.value.to }),
+      },
+)
+const { rows, loading } = usePagedList<Row, SalesQuery>({
+  pager,
+  query,
+  list: saleService.list,
+  onError: (error) =>
+    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'salesHistory.loadError')),
+})
 const filtered = computed(() => Boolean(search.value.trim() || period.value !== 'all'))
 const emptyText = computed(() => {
   if (!search.value.trim() && period.value === 'today') return t('salesHistory.emptyToday')
@@ -143,49 +152,10 @@ async function print(id: string) {
   }
 }
 
-async function load() {
-  const current = ++request
-  loading.value = true
-  try {
-    const result = await saleService.list(query.value)
-    if (current !== request) return
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-      return
-    }
-    rows.value = result.items
-  } catch (error: unknown) {
-    if (current !== request) return
-    rows.value = []
-    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'salesHistory.loadError'))
-  } finally {
-    if (current === request) loading.value = false
-  }
-}
-
-watch(search, (value, _, onCleanup) => {
-  const timer = setTimeout(() => {
-    pager.resetToFirstPage()
-    pager.search.value = value.trim()
-  }, 250)
-  onCleanup(() => clearTimeout(timer))
-})
 watch(period, (value) => {
   if (value !== 'all' && value !== 'custom') range.value = dashboardRange(value as DashboardPeriod)
 })
 watch([period, range], pager.resetToFirstPage, { flush: 'sync', deep: true })
-watch(
-  query,
-  () => {
-    if (invalidRange.value) {
-      rows.value = []
-      return
-    }
-    void load()
-  },
-  { immediate: true },
-)
 </script>
 
 <template>

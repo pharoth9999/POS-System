@@ -170,13 +170,6 @@ export const routes: RouteRecordRaw[] = [
       },
       { path: 'debts', redirect: { name: 'members' } },
       {
-        path: 'reports',
-        name: 'reports',
-        component: () => import('@/views/ReportsView.vue'),
-        // Not in the sidebar since 2026-12-28: opened from the Dashboard's links.
-        meta: { title: 'nav.reports', nav: 'dashboard' },
-      },
-      {
         path: 'users',
         name: 'users',
         component: () => import('@/views/UsersView.vue'),

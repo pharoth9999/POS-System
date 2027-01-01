@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
+import { useClickOutside } from '@/composables/useClickOutside'
 import { memberService } from '@/services/memberService'
 import type { Member } from '@/types'
 
@@ -87,19 +88,19 @@ function chooseOnlyMatch(event: KeyboardEvent) {
   }
 }
 
-function onOutside(event: PointerEvent) {
-  if (open.value && event.target instanceof Node && !root.value?.contains(event.target)) close()
-}
+useClickOutside(
+  () => open.value,
+  () => [root.value],
+  () => close(),
+)
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && open.value) close(true)
 }
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onOutside)
   document.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutside)
   document.removeEventListener('keydown', onKeydown)
   clearTimeout(debounce)
 })

@@ -17,7 +17,6 @@ const { t } = useI18n()
 const route = useRoute()
 
 type NavName =
-  | 'reports'
   | 'dashboard'
   | 'salesHistory'
   | 'products'
@@ -102,10 +101,9 @@ function onGroupClick(key: string) {
 
 <template>
   <div class="min-h-dvh lg:flex" :class="stickyPage && 'h-dvh overflow-hidden'">
-    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed" tone="light">
+    <AppSidebar v-model:open="sidebarOpen" v-model:collapsed="collapsed">
       <template v-for="entry in NAV" :key="entry.kind === 'link' ? entry.name : entry.key">
         <SidebarLink
-          tone="light"
           v-if="entry.kind === 'link'"
           :to="{ name: entry.name }"
           :icon="entry.icon"
@@ -161,7 +159,6 @@ function onGroupClick(key: string) {
       </template>
       <template #footer>
         <SidebarLink
-          tone="light"
           :to="{ name: 'pos' }"
           icon="cart"
           :label="t('nav.openPos')"

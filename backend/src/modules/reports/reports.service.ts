@@ -1,13 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import { SettingsService } from '../settings/settings.service.js';
 import { stockStatusOf, StockStatus } from '../stock/stock-status.js';
 import type {
   DashboardQueryDto,
   ReportRangeDto,
   SalesReportQueryDto,
-  StockReportQueryDto,
 } from './report-query.dto.js';
 
 const TIME_ZONE = 'Asia/Phnom_Penh';
@@ -83,31 +82,8 @@ export class ReportsService {
     return { ...range, groupBy: query.groupBy, rows };
   }
 
-  async profit(query: SalesReportQueryDto) {
-    const range = dateRange(query);
-    const rows = await this.db.query<
-      Array<{
-        period: string;
-        salesUsd: string;
-        costUsd: string;
-        profitUsd: string;
-      }>
-    >(
-      `WITH costs AS (
-         SELECT s.id, s.created_at, s.total, coalesce(sum(i.quantity * i.unit_cost / coalesce(i.mini_per_unit, 1)), 0) AS cost
-         FROM sales s LEFT JOIN sale_items i ON i.sale_id = s.id
-         WHERE s.status = 'COMPLETED' AND ${IN_RANGE} GROUP BY s.id
-       )
-       SELECT to_char(date_trunc($3, created_at AT TIME ZONE 'Asia/Phnom_Penh'), 'YYYY-MM-DD') AS period,
-              sum(total)::text AS "salesUsd", round(sum(cost), 2)::text AS "costUsd",
-              round(sum(total - cost), 2)::text AS "profitUsd"
-       FROM costs GROUP BY 1 ORDER BY 1`,
-      [range.from, range.to, query.groupBy],
-    );
-    return { ...range, groupBy: query.groupBy, rows };
-  }
-
-  async stock(query: StockReportQueryDto, manager = this.db.manager) {
+  /** Every product at every real location, with its stock status. */
+  private async stock(manager: EntityManager) {
     const threshold = await this.settings.getLowStockThreshold(manager);
     const rows = await manager.query<
       Array<{
@@ -131,93 +107,14 @@ export class ReportsService {
               coalesce(sl.quantity, 0.000)::text AS quantity, ${UNIT_COLUMNS}
        FROM locations l CROSS JOIN products p ${UNIT_JOINS}
        LEFT JOIN stock_levels sl ON sl.location_id = l.id AND sl.product_id = p.id
-       WHERE l.type <> 'TRANSIT' AND ($1::bigint IS NULL OR l.id = $1)
+       WHERE l.type <> 'TRANSIT'
          AND (p.is_active OR sl.quantity > 0)
        ORDER BY l.id, p.name_km, p.id`,
-      [query.locationId ?? null],
     );
-    return {
-      rows: rows.map((row) => ({
-        ...row,
-        status: stockStatusOf(row.quantity, threshold, row.miniPerUnit),
-      })),
-    };
-  }
-
-  async debts(query: ReportRangeDto) {
-    const range = dateRange(query);
-    const rows = await this.db.query<
-      Array<{
-        id: string;
-        code: string;
-        name: string;
-        balanceUsd: string;
-        creditUsd: string;
-        repaidUsd: string;
-      }>
-    >(
-      `WITH credit AS (
-         SELECT s.member_id, sum(s.credit_amount) AS amount
-         FROM sales s WHERE s.status = 'COMPLETED' AND s.credit_amount > 0 AND ${IN_RANGE}
-         GROUP BY 1
-       ), repayments AS (
-         SELECT s.member_id, sum(s.amount_usd) AS amount FROM debt_payments s
-         WHERE ${IN_RANGE} GROUP BY 1
-       )
-       SELECT m.id, m.code, m.name, m.debt_balance::text AS "balanceUsd",
-              coalesce(c.amount, 0.00)::text AS "creditUsd",
-              coalesce(r.amount, 0.00)::text AS "repaidUsd"
-       FROM members m LEFT JOIN credit c ON c.member_id = m.id
-       LEFT JOIN repayments r ON r.member_id = m.id
-       WHERE m.debt_balance > 0 OR c.amount IS NOT NULL OR r.amount IS NOT NULL
-       ORDER BY m.debt_balance DESC, m.id`,
-      [range.from, range.to],
-    );
-    return { ...range, rows };
-  }
-
-  async members(query: ReportRangeDto) {
-    const range = dateRange(query);
-    const rows = await this.db.query<
-      Array<{
-        id: string;
-        code: string;
-        name: string;
-        level: string | null;
-        salesCount: number;
-        spendUsd: string;
-      }>
-    >(
-      `WITH spend AS (
-         SELECT s.member_id, count(*)::int AS visits, sum(s.total) AS amount
-         FROM sales s WHERE s.status = 'COMPLETED' AND s.member_id IS NOT NULL AND ${IN_RANGE}
-         GROUP BY 1
-       )
-       SELECT m.id, m.code, m.name, ml.name AS level,
-              coalesce(s.visits, 0) AS "salesCount", coalesce(s.amount, 0.00)::text AS "spendUsd"
-       FROM members m LEFT JOIN member_levels ml ON ml.id = m.level_id
-       LEFT JOIN spend s ON s.member_id = m.id
-       WHERE m.deleted_at IS NULL OR s.member_id IS NOT NULL
-       ORDER BY coalesce(s.amount, 0) DESC, m.id`,
-      [range.from, range.to],
-    );
-    const byLevel = await this.db.query<
-      Array<{ level: string | null; memberCount: number; spendUsd: string }>
-    >(
-      `WITH spend AS (
-         SELECT s.member_id, sum(s.total) AS amount FROM sales s
-         WHERE s.status = 'COMPLETED' AND s.member_id IS NOT NULL AND ${IN_RANGE}
-         GROUP BY 1
-       )
-       SELECT ml.name AS level, count(m.id)::int AS "memberCount",
-              coalesce(sum(spend.amount), 0.00)::text AS "spendUsd"
-       FROM members m LEFT JOIN member_levels ml ON ml.id = m.level_id
-       LEFT JOIN spend ON spend.member_id = m.id
-       WHERE m.deleted_at IS NULL OR spend.member_id IS NOT NULL
-       GROUP BY ml.name ORDER BY ml.name NULLS LAST`,
-      [range.from, range.to],
-    );
-    return { ...range, rows, byLevel, topSpenders: rows.slice(0, 10) };
+    return rows.map((row) => ({
+      ...row,
+      status: stockStatusOf(row.quantity, threshold, row.miniPerUnit),
+    }));
   }
 
   dashboard(query: Partial<DashboardQueryDto> = {}) {
@@ -349,7 +246,7 @@ export class ReportsService {
         FROM days d LEFT JOIN receipts r ON r.day = d.day GROUP BY d.day ORDER BY d.day`,
         [range.to],
       );
-      const { rows } = await this.stock({}, manager);
+      const rows = await this.stock(manager);
       const activeProducts = await manager.query<Array<{ id: string }>>(
         'SELECT id FROM products WHERE is_active',
       );

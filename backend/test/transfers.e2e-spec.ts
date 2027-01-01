@@ -106,29 +106,6 @@ describe('Transfers (e2e)', () => {
       );
     return transfer!.id;
   };
-  /**
-   * Turns a short line back into one written before 2026-12-11, still waiting in IN_TRANSIT for an
-   * admin: puts the shortage back in transit (with its movement, so the ledger stays consistent).
-   */
-  const legacyPending = async (
-    lineId: string,
-    productId: string,
-    short: string,
-  ) => {
-    await db.query(
-      `INSERT INTO stock_movements (product_id, location_id, qty_change, type, ref_type)
-       VALUES ($1, $2, $3, 'TRANSFER_RETURN', 'transfer')`,
-      [productId, loc.IN_TRANSIT, short],
-    );
-    await db.query(
-      `UPDATE stock_levels SET quantity = quantity + $3 WHERE product_id = $1 AND location_id = $2`,
-      [productId, loc.IN_TRANSIT, short],
-    );
-    await db.query(
-      `UPDATE transfer_lines SET resolution = 'PENDING', resolved_by = NULL, resolved_at = NULL WHERE id = $1`,
-      [lineId],
-    );
-  };
   /** Every location's balance equals the sum of its movements (the ledger rule). */
   const expectLedgerConsistent = async (productId: string) => {
     const rows = (await db.query(
@@ -248,10 +225,6 @@ describe('Transfers (e2e)', () => {
         403,
       );
       await post('', req('WH_B', 'SHOP_C', [p1, '1']), cashier).expect(403);
-      await http()
-        .get('/api/transfers/shortages')
-        .set('Cookie', cashier)
-        .expect(403);
       await http().get('/api/transfers').set('Cookie', cashier).expect(200);
     });
 
@@ -508,50 +481,6 @@ describe('Transfers (e2e)', () => {
       expect(await qty('WH_B', p1)).toBe('10.000');
       // All 20 leave IN_TRANSIT: 17 to SHOP_C, 3 written off. Nothing waits for an admin.
       expect(transitBefore - Number(await qty('IN_TRANSIT', p1))).toBe(20);
-
-      const { body: pending } = (await http()
-        .get('/api/transfers/shortages')
-        .query({ limit: 100 })
-        .set('Cookie', admin)
-        .expect(200)) as { body: { items: Array<{ id: string }> } };
-      expect(pending.items.map((l) => l.id)).not.toContain(damagedLine.id);
-      expect(pending.items.map((l) => l.id)).not.toContain(missingLine.id);
-      await post(`/lines/${damagedLine.id}/resolve`, {
-        resolution: 'LOSS',
-      }).expect(409);
-    });
-
-    it('still resolves an older line waiting in IN_TRANSIT: LOSS and RETURNED, once each', async () => {
-      await legacyPending(damagedLine.id, p1, '3');
-      await legacyPending(missingLine.id, p2, '2');
-      const transit = Number(await qty('IN_TRANSIT', p1));
-      await post(
-        `/lines/${damagedLine.id}/resolve`,
-        { resolution: 'LOSS' },
-        cashier,
-      ).expect(403);
-      await post(`/lines/${damagedLine.id}/resolve`, {
-        resolution: 'PENDING',
-      }).expect(400);
-      await post(`/lines/${damagedLine.id}/resolve`, {
-        resolution: 'LOSS',
-      }).expect(200);
-      expect(transit - Number(await qty('IN_TRANSIT', p1))).toBe(3);
-      expect(await qty('WH_B', p1)).toBe('10.000');
-
-      const whB = Number(await qty('WH_B', p2));
-      const { body } = (await post(`/lines/${missingLine.id}/resolve`, {
-        resolution: 'RETURNED',
-      }).expect(200)) as { body: TransferBody };
-      expect(body.lines.map((l) => l.resolution)).toEqual(['LOSS', 'RETURNED']);
-      expect(Number(await qty('WH_B', p2)) - whB).toBe(2);
-
-      await post(`/lines/${missingLine.id}/resolve`, {
-        resolution: 'LOSS',
-      }).expect(409);
-      await post('/lines/999999999/resolve', { resolution: 'LOSS' }).expect(
-        404,
-      );
     });
   });
 

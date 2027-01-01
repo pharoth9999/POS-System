@@ -52,16 +52,15 @@ the module's own folder and other modules' exported services. Use what exists. I
   Document every route's response and errors so the frontend can copy the types from `/api/docs`.
 - Exported module helpers that take a transaction's `EntityManager`: `AuditService.record()` (audit),
   `LocationsService.getForStockChange()`, `ProductsService.findForStockChange()`, `SettingsService.getCurrentRate()`,
-  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`, `MembersService.getForSale()`,
-  `MembersService.recordSale(manager, memberId, saleTotal, creditAmount?)`,
-  `MembersService.reverseSale(manager, memberId, saleTotal, creditAmount)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
+  `SuppliersService.getForPurchase()`, `LocationsService.getTransit()`,
+  `MembersService.recordSale(manager, memberId, saleTotal, creditAmount?)`, `TelegramService.enqueue()` (outbox row; the payload must match the interface in
   `telegram/telegram-messages.ts`, which also holds the message text; see `docs/features/telegram.md`).
   Change stock only through `StockService`: `lockAvailable(manager, locationId, productIds)` locks the rows and returns
   on hand / held / available; `move(manager, …)` writes one ledger row and updates the balance atomically.
   Anything taking stock out of a location must check *available*, not on hand (see `docs/features/transfers.md`).
   Stock-in history is `StockService.findStockInHistory()` (one entry per purchase or adjustment, `GET /stock/in-history`) and `findStockInEntry(id)` (its lines, `GET /stock/in-history/:id`); entries are ledger rows grouped by `STOCK_IN_GROUP`. Read it from there, not `purchase_lines`.
 - Exchange rate: `SettingsService.getCurrentRate(manager)` for sales and `SettingsService.appendRate(dto, actorId)` for manual updates (see `docs/features/exchange-rates.md`).
-- Reading the audit log: `AuditService.findAll(query)` (`GET /activity`: everyone; filters `userId`, `area`, `from`, `to`) and `AuditService.findForUser(userId, query)` (`GET /users/:id/activity`) (both add actor and a looked-up `target` name per entity via `TARGET_SQL`). `AUDIT_AREAS` and `withoutSecrets()` in `audit/audit-areas.ts`: put a newly audited entity in an area, and never return before/after without `withoutSecrets()`.
+- Reading the audit log: `AuditService.findAll(query)` (`GET /activity`: everyone; filters `userId`, `area`, `from`, `to`) (adds actor and a looked-up `target` name per entity via `TARGET_SQL`). `AUDIT_AREAS` and `withoutSecrets()` in `audit/audit-areas.ts`: put a newly audited entity in an area, and never return before/after without `withoutSecrets()`.
 - Catalogs share `CatalogService` for paginated reads and transactional edits, `@CatalogText(max)` for trimmed names, and `SetActiveDto` for status changes.
   Other modules check a reference with `CategoriesService` / `UnitsService` `.assertActive(manager, id, field)` (400 unless it exists and is active).
 - Files for download: `toCsv()` / `parseCsv()` (`common/csv.ts`: UTF-8 BOM, formula-injection guard) and `toXlsx()` (`common/xlsx.ts`, one sheet,
@@ -110,7 +109,7 @@ the module's own folder and other modules' exported services. Use what exists. I
 
 ## Money (no exceptions)
 - All money math goes through `src/common/money/money.ts` (decimal.js): `sumMoney`, `lineTotal`,
-  `percentDiscount`, `applyPercentDiscount`, `money(x).plus/minus/times`.
+  `money(x).plus/minus/times`.
 - Never use `+ - * /`, `Number()`, `parseFloat()` or `toFixed()` on money.
 - Money columns use `@MoneyColumn()` (`decimal(12,2)`) and are typed `string`. DTOs accept money as strings.
 - Keep intermediate values unrounded. Round half-up to 2 decimals only at the end with `toMoneyString()`.
@@ -126,7 +125,7 @@ the module's own folder and other modules' exported services. Use what exists. I
     `send` / `cancel` still work for them (`CANCELLED` only from `REQUESTED`). The receiver confirms (`RECEIVED` / `RECEIVED_SHORT` / `RECEIVED_OVER`).
   - Save `qty_requested`, `qty_sent` and `qty_received` (received = arrived in good condition).
   - A shortage needs a `reason`. `OTHER` also needs a `receive_note` on the line. **Since 2026-12-11 it is written off on receipt**
-    (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. `resolve` (`LOSS` / `RETURNED`) remains only for older `PENDING` lines.
+    (`TRANSFER_LOSS` at `IN_TRANSIT`, `resolution` = `LOSS`): nothing waits in transit. Nothing resolves shortages by hand any more (endpoints removed 2027-01-01).
   - More than sent is accepted (since 2026-12-31): the extra also leaves the sender (it must be available there, else 409). `qty_short` is then negative.
 - **Prices:** each product has a buy and a sell price. A sale saves both at that moment, so old reports don't change.
 - **Roles:** only ADMIN changes prices, stock, products, users and settings. CASHIER sells at Shop C,

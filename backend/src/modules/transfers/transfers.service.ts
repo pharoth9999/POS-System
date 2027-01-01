@@ -23,7 +23,6 @@ import { TelegramService } from '../telegram/telegram.service.js';
 import type {
   CreateTransferDto,
   ReceiveTransferDto,
-  ResolveShortageDto,
   TransferListQueryDto,
 } from './dto/transfer.dto.js';
 import {
@@ -50,8 +49,7 @@ type TelegramEvent =
 
 /**
  * Stock transfers WH_A → WH_B → SHOP_C: request (stock held at the sender), send (sender →
- * IN_TRANSIT), receive (IN_TRANSIT → receiver, shortages stay in IN_TRANSIT), resolve a shortage
- * (LOSS or RETURNED). Every action is one transaction: stock movements through StockService,
+ * IN_TRANSIT), receive (IN_TRANSIT → receiver, a shortage is written off). Every action is one transaction: stock movements through StockService,
  * an audit_log row and a telegram_outbox row.
  */
 @Injectable()
@@ -113,27 +111,6 @@ export class TransfersService {
 
   findOne(id: string): Promise<Transfer> {
     return this.load(this.dataSource.manager, id);
-  }
-
-  /** Short lines waiting for an admin (resolution PENDING), oldest first. */
-  async findPendingShortages(query: TransferListQueryDto) {
-    return paginate(
-      await this.dataSource.manager
-        .createQueryBuilder(TransferLine, 'line')
-        .innerJoinAndSelect('line.product', 'product')
-        .innerJoinAndSelect('line.transfer', 't')
-        .innerJoinAndSelect('t.fromLocation', 'fromLocation')
-        .innerJoinAndSelect('t.toLocation', 'toLocation')
-        .where('line.resolution = :pending', {
-          pending: ShortageResolution.PENDING,
-        })
-        .orderBy('t.receivedAt', 'ASC')
-        .addOrderBy('line.id', 'ASC')
-        .skip(query.skip)
-        .take(query.limit)
-        .getManyAndCount(),
-      query,
-    );
   }
 
   /**
@@ -302,8 +279,7 @@ export class TransfersService {
       }
       const transit = await this.transitLocation(manager);
       const now = new Date();
-      // Since 2026-12-11 a shortage is written off on receipt (LOSS): nothing waits in IN_TRANSIT
-      // for an admin. Older lines still PENDING can be resolved with resolveShortage().
+      // Since 2026-12-11 a shortage is written off on receipt (LOSS): nothing waits in IN_TRANSIT.
       for (const { line, input, short } of received) {
         await manager.update(TransferLine, line.id, {
           qtyReceived: input.qtyReceived,
@@ -356,79 +332,6 @@ export class TransfersService {
         receivedAt: new Date(),
       });
       return this.finish(manager, id, actor, status, 'TRANSFER_RECEIVE');
-    });
-  }
-
-  /**
-   * The admin decides what happens to one short line, which sits in IN_TRANSIT:
-   * LOSS writes it off (TRANSFER_LOSS); RETURNED puts it back at the sender (TRANSFER_RETURN).
-   */
-  resolveShortage(
-    lineId: string,
-    dto: ResolveShortageDto,
-    actor: AuthUser,
-  ): Promise<Transfer> {
-    return this.dataSource.transaction(async (manager) => {
-      const line = await manager.findOne(TransferLine, {
-        where: { id: lineId },
-        relations: { transfer: true, product: true },
-        lock: { mode: 'pessimistic_write', tables: ['transfer_lines'] },
-      });
-      if (!line)
-        throw new NotFoundException(`Transfer line ${lineId} not found`);
-      if (line.resolution !== ShortageResolution.PENDING)
-        throw new ConflictException(
-          `Transfer line ${lineId} has no pending shortage (resolution: ${line.resolution ?? 'none'})`,
-        );
-
-      const transit = await this.transitLocation(manager);
-      const short = line.qtyShort!;
-      const move = {
-        product: line.product,
-        refType: REF_TYPE,
-        refId: line.transferId,
-        userId: actor.id,
-      };
-      if (dto.resolution === ShortageResolution.LOSS) {
-        await this.stock.move(manager, {
-          ...move,
-          locationId: transit.id,
-          qtyChange: new Decimal(short).negated().toFixed(),
-          type: MovementType.TRANSFER_LOSS,
-        });
-      } else {
-        await this.stock.move(manager, {
-          ...move,
-          locationId: transit.id,
-          qtyChange: new Decimal(short).negated().toFixed(),
-          type: MovementType.TRANSFER_RETURN,
-        });
-        await this.stock.move(manager, {
-          ...move,
-          locationId: line.transfer.fromLocationId,
-          qtyChange: short,
-          type: MovementType.TRANSFER_RETURN,
-        });
-      }
-      await manager.update(TransferLine, line.id, {
-        resolution: dto.resolution,
-        resolvedBy: actor.id,
-        resolvedAt: new Date(),
-      });
-      await this.audit.record(manager, {
-        userId: actor.id,
-        action: 'TRANSFER_RESOLVE',
-        entity: 'transfer_line',
-        entityId: line.id,
-        before: { resolution: ShortageResolution.PENDING },
-        after: {
-          transferId: line.transferId,
-          productId: line.productId,
-          qtyShort: short,
-          resolution: dto.resolution,
-        },
-      });
-      return this.load(manager, line.transferId);
     });
   }
 

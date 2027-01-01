@@ -5,7 +5,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsEnum,
-  IsIn,
   IsNotEmpty,
   IsString,
   MaxLength,
@@ -20,7 +19,6 @@ import {
 import { IsId } from '../../../common/validators/is-id.validator.js';
 import {
   ShortageReason,
-  ShortageResolution,
 } from '../entities/transfer-line.entity.js';
 import { TransferStatus } from '../entities/transfer.entity.js';
 
@@ -116,21 +114,6 @@ export class ReceiveTransferDto {
   @ValidateNested({ each: true })
   @Type(() => ReceiveLineDto)
   lines: ReceiveLineDto[];
-}
-
-export const RESOLUTIONS = [
-  ShortageResolution.LOSS,
-  ShortageResolution.RETURNED,
-] as const;
-
-export class ResolveShortageDto {
-  @ApiProperty({
-    enum: RESOLUTIONS,
-    description:
-      'LOSS writes the shortage off; RETURNED puts it back at the sender',
-  })
-  @IsIn(RESOLUTIONS)
-  resolution: (typeof RESOLUTIONS)[number];
 }
 
 export class TransferListQueryDto extends PaginationQueryDto {

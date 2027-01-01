@@ -11,6 +11,7 @@ import {
   type VNode,
   watch,
 } from 'vue'
+import { useClickOutside } from '@/composables/useClickOutside'
 
 import ArrowText from './ArrowText.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -122,10 +123,11 @@ function place() {
   }
 }
 
-function onOutside(event: PointerEvent) {
-  const target = event.target as Node
-  if (!trigger.value?.contains(target) && !list.value?.contains(target)) close(false)
-}
+useClickOutside(
+  () => open.value,
+  () => [trigger.value, list.value],
+  () => close(false),
+)
 
 function onReflow() {
   if (open.value) place()
@@ -152,11 +154,9 @@ function close(returnFocus = true) {
 
 function listen(on: boolean) {
   if (on) {
-    document.addEventListener('pointerdown', onOutside, true)
     window.addEventListener('resize', onReflow)
     window.addEventListener('scroll', onReflow, true)
   } else {
-    document.removeEventListener('pointerdown', onOutside, true)
     window.removeEventListener('resize', onReflow)
     window.removeEventListener('scroll', onReflow, true)
   }

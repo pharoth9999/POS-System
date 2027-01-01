@@ -10,6 +10,8 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -41,13 +43,10 @@ const { t } = useI18n()
 const toast = useToast()
 const settings = useSettingsStore()
 const pager = usePagination({ limit: 20 })
-const rows = ref<Row[]>([])
 const suppliers = ref<Supplier[]>([])
-const search = ref('')
+const search = useDebouncedSearch(pager)
 const type = ref<'' | StockInHistoryEntry['type']>('')
 const supplierId = ref('')
-const loading = ref(false)
-let request = 0
 
 /** The stock in shown in the window; `detail` arrives after its lines load. */
 const selected = ref<Row | null>(null)
@@ -76,6 +75,13 @@ const query = computed<StockInHistoryQuery>(() => ({
   ...(type.value ? { type: type.value } : {}),
   ...(supplierId.value ? { supplierId: supplierId.value } : {}),
 }))
+const { rows, loading, load } = usePagedList<Row, StockInHistoryQuery>({
+  pager,
+  query,
+  list: stockService.inHistory,
+  onError: (error) =>
+    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'stockHistory.loadError')),
+})
 const filtered = computed(() => Boolean(search.value || type.value || supplierId.value))
 
 const columns = computed<TableColumn<Row>[]>(() => [
@@ -109,27 +115,6 @@ function preview(row: Row) {
 }
 const money = (value: string) => formatMoney(value, { locale: settings.intlLocale })
 const dateTime = (value: string) => formatDate(value, 'datetime', settings.intlLocale)
-
-async function load() {
-  const current = ++request
-  loading.value = true
-  try {
-    const result = await stockService.inHistory(query.value)
-    if (current !== request) return
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-      return
-    }
-    rows.value = result.items
-  } catch (error: unknown) {
-    if (current !== request) return
-    rows.value = []
-    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'stockHistory.loadError'))
-  } finally {
-    if (current === request) loading.value = false
-  }
-}
 
 async function openEntry(row: Row) {
   selected.value = row
@@ -170,15 +155,7 @@ async function confirmDelete() {
   }
 }
 
-watch(search, (value, _, onCleanup) => {
-  const timer = setTimeout(() => {
-    pager.resetToFirstPage()
-    pager.search.value = value.trim()
-  }, 250)
-  onCleanup(() => clearTimeout(timer))
-})
 watch([type, supplierId], pager.resetToFirstPage, { flush: 'sync' })
-watch(query, () => void load(), { immediate: true })
 
 onMounted(async () => {
   try {
@@ -378,22 +355,18 @@ onMounted(async () => {
       </template>
     </BaseModal>
 
-    <BaseModal v-model:open="deleteOpen" :title="t('stockHistory.deleteTitle')" size="sm">
+    <ConfirmDialog
+      v-model:open="deleteOpen"
+      :title="t('stockHistory.deleteTitle')"
+      :confirm-label="t('catalog.delete')"
+      variant="danger"
+      :loading="deleteBusy"
+      @confirm="confirmDelete"
+    >
       <p class="leading-relaxed text-slate-700">
         {{ t('stockHistory.confirmDelete', { date: deleting ? dateTime(deleting.createdAt) : '' }) }}
       </p>
       <p v-if="deleteError" role="alert" class="mt-3 text-sm text-red-600">{{ deleteError }}</p>
-      <template #footer>
-        <BaseButton variant="secondary" @click="deleting = null">{{ t('common.cancel') }}</BaseButton>
-        <BaseButton
-          variant="danger"
-          :loading="deleteBusy"
-          data-testid="history-delete-confirm"
-          @click="confirmDelete"
-        >
-          {{ t('catalog.delete') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+    </ConfirmDialog>
   </div>
 </template>

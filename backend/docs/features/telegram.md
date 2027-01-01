@@ -21,24 +21,21 @@ A sale or transfer never waits for Telegram, and never fails because of it. Mess
    - Failure: still `PENDING`, with `last_error` and a later `next_attempt_at`. The delay starts at 30 s and doubles up to 1 hour, or follows Telegram's `retry_after` on a 429.
    - After 10 attempts (about 9 hours): `FAILED`.
 
-**Admin endpoints** (ADMIN only, under `/api/telegram`):
-
-| Endpoint | Does |
-| --- | --- |
-| `GET /status` | `configured`, `sending`, the topic ids, counts of PENDING / SENT / FAILED, and the latest error |
-| `POST /test` `{ "topic": "INVOICE" \| "STOCK_ALERT" \| "TRANSFER" }` | Posts a test message in that topic **now** (not through the queue). 502 with Telegram's reason if it refuses, 503 if not configured |
-| `POST /outbox/retry-failed` | Puts every `FAILED` row back to `PENDING` with 0 attempts, e.g. after fixing a topic id |
+**No admin endpoints** (removed 2027-01-01; no screen used them). To look at the queue or requeue failed messages, e.g. after fixing a topic id, use SQL:
+```sql
+SELECT status, count(*) FROM telegram_outbox GROUP BY status;
+UPDATE telegram_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now() WHERE status = 'FAILED';
+```
 
 **Payloads:** the interfaces in `telegram-messages.ts` are the contract: `TransferPayload`, `ReceiptPayload` and `LowStockPayload`.
 - Transfers write theirs already.
 - Sales and low-stock checks write these shapes through the transaction's outbox row. The low-stock check stores one active alert per product/location and queues only on activation.
 
 **Files:** `src/modules/telegram/`
-- `telegram.service.ts`: `enqueue`, `status`, `sendTest`, `retryFailed`.
+- `telegram.service.ts`: `enqueue`.
 - `telegram-outbox.worker.ts`: the sender.
 - `telegram-api.ts`: the Bot API call.
 - `telegram-messages.ts`: payload types and text.
-- `telegram.controller.ts`, `dto/telegram.dto.ts`.
 
 ### Setup
 1. Create the bot with @BotFather, add it to the group, and make it an admin, or at least allowed to post in the topics.
@@ -55,7 +52,7 @@ A sale or transfer never waits for Telegram, and never fails because of it. Mess
    TELEGRAM_TOPIC_TRANSFER=4
    ```
    Topic ids are optional; an empty one posts in the General topic. Without a token and chat id, the app runs normally and the queue just waits.
-4. Check it: in Swagger, `POST /api/telegram/test` once per topic, then `GET /api/telegram/status`.
+4. Check it: make a small transfer. It appears in the transfer topic within 5 seconds; if not, read `last_error` in `telegram_outbox`.
 
 ## Behind the scenes
 - **Claiming rows, one statement:**
@@ -107,7 +104,6 @@ sequenceDiagram
 - **Outbox instead of calling Telegram in the request:** the business rule is "if sending fails, the sale still succeeds". With an outbox, the message is saved in the same transaction as the sale, so it can't be lost, and Telegram being slow or down never slows the cashier.
 - **Topics in `.env`, not in `settings`:** there's no settings screen yet, and the ids rarely change. The DBML's `settings.telegram_chat_id` key can take over when the Settings page is built (see `decisions.md`).
 - **`@nestjs/schedule`:** Nest's own scheduler, as AGENTS.md asks, instead of a queue server. One small table and a 5-second tick are enough for a single shop.
-- **A test endpoint that sends directly:** the admin sees at once whether the token, chat id and topic id are right, with Telegram's own reason when they're not ("message thread not found" means a wrong topic id).
 
 ## Trade-offs
 - **Polling vs. notifying:** a message can wait up to 5 seconds. `LISTEN/NOTIFY` would be instant, but it adds a dedicated connection and more code; 5 seconds is fine for a group chat.
@@ -128,7 +124,5 @@ sequenceDiagram
 - **E2e** (`npm run test:e2e`), `test/telegram.e2e-spec.ts`, with a fake Telegram:
   - oldest first to the right topics;
   - a failure, then a later retry, `retry_after`, and `FAILED` after 10 attempts;
-  - retry-failed;
-  - two batches at once send each row once;
-  - the endpoints: 401 / 403 / 400 / 502.
-- **For real:** with the values in `.env`, run `npm run start:dev`, then in Swagger call `POST /api/telegram/test` for each topic. Make a transfer, and within 5 seconds it appears in the transfer topic.
+  - two batches at once send each row once.
+- **For real:** with the values in `.env`, run `npm run start:dev`, make a transfer, and within 5 seconds it appears in the transfer topic.

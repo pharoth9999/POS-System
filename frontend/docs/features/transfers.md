@@ -10,8 +10,7 @@ One page, **Transfers**, moves stock Warehouse A → Warehouse B → Shop C.
 - The **admin** opens it from the sidebar (`/transfers`) and can:
   - request stock;
   - send requests, or send without a request;
-  - receive deliveries;
-  - decide what happens to shortages.
+  - receive deliveries (a shortage is written off on receipt).
 - The **cashier** opens it from the POS top bar (`/pos/transfers`). They request stock for Shop C from Warehouse B, cancel their requests, and confirm what arrived.
 
 The rules are in `backend/docs/features/transfers.md`.
@@ -91,8 +90,7 @@ The rules are in `backend/docs/features/transfers.md`.
 - **By hand:** start the backend and `npm run dev`.
   1. As admin, press **Request stock**, pick products from Warehouse A, send the request, then Send it from **Open requests**.
   2. Receive it with one line short: choose Damaged and write a note.
-  3. Resolve the line in **Shortages**.
-  4. As a cashier, open `/pos/transfers`: only Warehouse B → Shop C is offered, and Send isn't.
+  3. As a cashier, open `/pos/transfers`: only Warehouse B → Shop C is offered, and Send isn't.
 
 ## Phone and tablet responsiveness — 2026-12-15
 

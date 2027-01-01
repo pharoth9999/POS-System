@@ -15,12 +15,6 @@ export interface SalesReportRow {
   paidUsd: string
   creditUsd: string
 }
-export interface ProfitReportRow {
-  period: string
-  salesUsd: string
-  costUsd: string
-  profitUsd: string
-}
 export interface StockReportRow {
   id: string
   locationId: string
@@ -35,27 +29,6 @@ export interface StockReportRow {
   miniUnit?: MiniUnitProduct['miniUnit']
   miniPerUnit?: number | null
   status: StockStatus
-}
-export interface DebtReportRow {
-  id: string
-  code: string
-  name: string
-  balanceUsd: string
-  creditUsd: string
-  repaidUsd: string
-}
-export interface MemberReportRow {
-  id: string
-  code: string
-  name: string
-  level: string | null
-  salesCount: number
-  spendUsd: string
-}
-export interface MemberLevelSummary {
-  level: string | null
-  memberCount: number
-  spendUsd: string
 }
 export interface Dashboard {
   date: string
@@ -108,40 +81,7 @@ export const reportService = {
   async sales(query: SalesReportQuery) {
     return (await api.get<Report<SalesReportRow>>('/reports/sales', { params: query })).data
   },
-  async profit(query: SalesReportQuery) {
-    return (await api.get<Report<ProfitReportRow>>('/reports/profit', { params: query })).data
-  },
-  async stock(locationId?: string) {
-    return (
-      await api.get<{ rows: StockReportRow[] }>('/reports/stock', {
-        params: locationId ? { locationId } : {},
-      })
-    ).data
-  },
-  async debts(query: DateRange) {
-    return (await api.get<Report<DebtReportRow>>('/reports/debts', { params: query })).data
-  },
-  async members(query: DateRange) {
-    return (
-      await api.get<
-        Report<MemberReportRow> & {
-          byLevel: MemberLevelSummary[]
-          topSpenders: MemberReportRow[]
-        }
-      >('/reports/members', { params: query })
-    ).data
-  },
   async dashboard(query: DateRange & { page?: number; limit?: number } = {}) {
     return (await api.get<Dashboard>('/reports/dashboard', { params: query })).data
-  },
-  async export(
-    name: 'sales' | 'profit' | 'stock' | 'debts' | 'members',
-    query: DateRange & { groupBy?: string; locationId?: string },
-  ) {
-    const { data } = await api.get<Blob>(`/reports/${name}.csv`, {
-      params: query,
-      responseType: 'blob',
-    })
-    return data
   },
 }

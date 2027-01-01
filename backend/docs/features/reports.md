@@ -2,13 +2,13 @@
 **Date:** 2026-12-14 · **Author:** Project team with Codex
 
 ## What it does
-Admin reports aggregate sales, historical gross profit, physical stock, member spending and current debt. The dashboard combines selected-period financial activity with explicitly current debt and stock warnings.
+The dashboard combines selected-period financial activity with explicitly current debt and stock warnings.
 
 ## How it works
 `ReportsController` retains the existing ADMIN role metadata and session protection. `ReportsService` reads PostgreSQL numeric values as strings. `SettingsService.getLowStockThreshold` and `stockStatusOf` supply the existing stock rules. No schema change or migration is needed.
 
-- `GET /reports/sales`, `/profit`: inclusive `from`/`to`, `groupBy=day|month`; `/sales` also takes `groupBy=hour` (periods like `2026-12-28T14:00`, Phnom Penh time; the Dashboard's Sales overview, Today).
-- `/stock`: optional physical `locationId`; `/debts`, `/members`: date-filtered activity plus current balances/levels. CSV routes remain supported.
+- `GET /reports/sales`: inclusive `from`/`to`, `groupBy=hour|day|month` (`hour`: periods like `2026-12-28T14:00`, Phnom Penh time; the Dashboard's Sales overview, Today).
+- `/profit`, `/stock`, `/debts`, `/members` and the CSV routes were removed on 2027-01-01 with the Reports page, their only user.
 - `GET /reports/dashboard?from=2026-12-14&to=2026-12-14&limit=5&page=1`: defaults to today in Cambodia. Legacy `date` remains accepted. Page and limit paginate completed receipts, with the frontend requesting a five-row preview. All date queries use inclusive start and exclusive next-midnight boundaries.
 
 The dashboard returns `salesCount`, `salesUsd`, `profitUsd`, `cashUsd`, `khqrUsd`, `debtUsd`, `salesPaymentsUsd`, `debtRepaymentsUsd`, `collectedUsd`, `newCreditUsd`, `expenditureUsd`, recent `customers`, five `debtors`, seven `performance` rows, `outOfStockCount`, `lowOnlyCount`, urgent `lowStock`, and five `topProducts`.

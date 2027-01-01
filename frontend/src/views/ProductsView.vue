@@ -3,17 +3,19 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
+import AddButton from '@/components/base/AddButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
-import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import ProductEditorModal from '@/components/products/ProductEditorModal.vue'
 import { useMoney } from '@/composables/useMoney'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { categoryService } from '@/services/categoryService'
@@ -54,17 +56,15 @@ const toast = useToast()
 const pager = usePagination({ limit: 10 })
 const settings = useSettingsStore()
 
-const rows = ref<Row[]>([])
 const locations = ref<Location[]>([])
 const categories = ref<Category[]>([])
 const units = ref<Unit[]>([])
 const locationId = ref('')
-const search = ref('')
+const search = useDebouncedSearch(pager)
 const categoryId = ref('')
 const status = ref<StatusFilter>('')
-const loading = ref(false)
 const catalogLoading = ref(true)
-const listError = ref('')
+const locationError = ref('')
 const catalogError = ref('')
 const saving = ref(false)
 const exporting = ref(false)
@@ -81,7 +81,6 @@ const viewerOpen = computed({
 const deleteTarget = ref<Row | null>(null)
 /** Set when the delete was refused (409): something started using the product meanwhile. */
 const deleteBlocked = ref(false)
-let listRequest = 0
 
 const columns = computed<TableColumn<Row>[]>(() => [
   { key: 'nameKm', label: t('products.product'), class: 'min-w-56' },
@@ -127,39 +126,26 @@ const query = computed<ProductStockQuery | null>(() =>
 )
 const filtered = computed(() => !!(pager.search.value || categoryId.value || status.value))
 
-async function loadProducts() {
-  const current = query.value
-  if (!current) return
-  const request = ++listRequest
-  loading.value = true
-  listError.value = ''
-  try {
-    const result = await stockService.products(current)
-    if (request !== listRequest) return
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-      return
-    }
-    rows.value = result.items
-  } catch (error: unknown) {
-    if (request !== listRequest) return
-    rows.value = []
-    listError.value = errorKey(error)
-  } finally {
-    if (request === listRequest) loading.value = false
-  }
-}
+const {
+  rows,
+  loading,
+  error: loadError,
+  load: loadProducts,
+} = usePagedList<Row, ProductStockQuery>({ pager, query, list: stockService.products })
+const listError = computed(
+  () => locationError.value || (loadError.value ? errorKey(loadError.value) : ''),
+)
 
 async function loadLocations() {
   try {
+    locationError.value = ''
     locations.value = (await locationService.list()).filter(
       (item) => item.isActive && item.type !== LocationType.TRANSIT,
     )
     // The page shows stock at the first location (Warehouse A); the Stock page covers the rest.
     locationId.value = locations.value[0]?.id ?? ''
   } catch (error: unknown) {
-    listError.value = errorKey(error)
+    locationError.value = errorKey(error)
   }
 }
 
@@ -185,15 +171,7 @@ function retry() {
   else void loadLocations()
 }
 
-watch(search, (value, _, onCleanup) => {
-  const timer = setTimeout(() => {
-    pager.resetToFirstPage()
-    pager.search.value = value.trim()
-  }, 250)
-  onCleanup(() => clearTimeout(timer))
-})
 watch([categoryId, status], pager.resetToFirstPage, { flush: 'sync' })
-watch(query, () => void loadProducts(), { immediate: true })
 onMounted(() => {
   void loadLocations()
   void loadCatalog()
@@ -222,10 +200,6 @@ function onAction(row: Row, key: string) {
     deleteBlocked.value = false
     deleteTarget.value = row
   } else statusTarget.value = row
-}
-
-function closeDelete(open = false) {
-  if (!open && !saving.value) deleteTarget.value = null
 }
 
 async function deleteProduct() {
@@ -264,10 +238,6 @@ const editorOpen = computed({
     if (!isOpen) editor.value = null
   },
 })
-
-function closeStatus(open = false) {
-  if (!open && !saving.value) statusTarget.value = null
-}
 
 async function changeStatus() {
   const current = statusTarget.value
@@ -353,11 +323,7 @@ async function exportProducts(format: string) {
             <option value="xlsx">{{ t('products.exportXlsx') }}</option>
             <option value="csv">{{ t('products.exportCsv') }}</option>
           </BaseSelect>
-          <!-- A phone shows only the +; the words still name the button for screen readers. -->
-          <BaseButton :disabled="!canAdd || saving" @click="openEditor()">
-            <BaseIcon name="add" class="size-5 sm:size-4" />
-            <span class="sr-only sm:not-sr-only">{{ t('products.add') }}</span>
-          </BaseButton>
+          <AddButton :label="t('products.add')" :disabled="!canAdd || saving" @click="openEditor()" />
         </div>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
@@ -502,12 +468,15 @@ async function exportProducts(format: string) {
       @saved="loadProducts"
     />
 
-    <BaseModal
+    <ConfirmDialog
       :open="!!statusTarget"
       :title="t(statusTarget?.isActive ? 'catalog.deactivate' : 'catalog.activate')"
-      size="sm"
+      :confirm-label="t(statusTarget?.isActive ? 'catalog.deactivate' : 'catalog.activate')"
+      :variant="statusTarget?.isActive ? 'danger' : 'primary'"
+      :loading="saving"
       :close-on-backdrop="false"
-      @update:open="closeStatus"
+      @update:open="statusTarget = null"
+      @confirm="changeStatus"
     >
       <p v-if="statusTarget">
         {{
@@ -519,26 +488,17 @@ async function exportProducts(format: string) {
       <p v-if="statusTarget?.isActive" class="mt-2 text-sm text-slate-500">
         {{ t('products.deactivateHint') }}
       </p>
-      <template #footer>
-        <BaseButton variant="secondary" :disabled="saving" @click="closeStatus()">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton
-          :variant="statusTarget?.isActive ? 'danger' : 'primary'"
-          :loading="saving"
-          @click="changeStatus"
-        >
-          {{ t(statusTarget?.isActive ? 'catalog.deactivate' : 'catalog.activate') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+    </ConfirmDialog>
 
-    <BaseModal
+    <ConfirmDialog
       :open="!!deleteTarget"
       :title="t('products.deleteTitle')"
-      size="sm"
+      :confirm-label="t('catalog.delete')"
+      variant="danger"
+      :loading="saving"
       :close-on-backdrop="false"
-      @update:open="closeDelete"
+      @update:open="deleteTarget = null"
+      @confirm="deleteProduct"
     >
       <template v-if="deleteTarget">
         <p v-if="deleteBlocked" role="alert" class="text-red-700">
@@ -549,23 +509,12 @@ async function exportProducts(format: string) {
           <p class="mt-2 text-sm text-slate-500">{{ t('products.deleteHint') }}</p>
         </template>
       </template>
-      <template #footer>
-        <BaseButton variant="secondary" :disabled="saving" @click="closeDelete()">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton
-          v-if="deleteBlocked"
-          variant="danger"
-          :disabled="!deleteTarget?.isActive"
-          @click="deactivateInstead"
-        >
+      <template v-if="deleteBlocked" #action>
+        <BaseButton variant="danger" :disabled="!deleteTarget?.isActive" @click="deactivateInstead">
           {{ t('catalog.deactivateInstead') }}
         </BaseButton>
-        <BaseButton v-else variant="danger" :loading="saving" @click="deleteProduct">
-          {{ t('catalog.delete') }}
-        </BaseButton>
       </template>
-    </BaseModal>
+    </ConfirmDialog>
     <BaseImageViewer
       v-model:open="viewerOpen"
       :src="viewing?.imageUrl ?? viewing?.thumbnailUrl ?? null"

@@ -21,7 +21,6 @@ import { memberService } from '@/services/memberService'
 import { saleService } from '@/services/saleService'
 import { stockService } from '@/services/stockService'
 import { locationService } from '@/services/locationService'
-import { useAuthStore } from '@/stores/authStore'
 import { type CartLine, cartLineKey, useCartStore } from '@/stores/cartStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type {
@@ -35,6 +34,7 @@ import type {
 import { toApiError } from '@/services/api'
 import { paymentPreview } from '@/utils/paymentMath'
 import { printReceipt } from '@/utils/print'
+import { receiptOf } from '@/utils/saleReceipt'
 import {
   addQuantity,
   capQuantity,
@@ -51,7 +51,6 @@ const { t, locale } = useI18n()
 const { format } = useMoney()
 const toast = useToast()
 const cart = useCartStore()
-const auth = useAuthStore()
 const settings = useSettingsStore()
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
@@ -283,35 +282,12 @@ async function pay(payments: SaleTender[], print: boolean) {
       payments,
     }
     const sale = await saleService.create(body)
-    const saved: Receipt = {
-      number: sale.receiptNo,
-      issuedAt: sale.createdAt,
-      cashierName: auth.user?.full_name ?? '',
-      ...(selectedMember.value
-        ? {
-            memberName: selectedMember.value.name,
-            memberLevel: selectedMember.value.level?.name ?? 'noLevel',
-          }
-        : {}),
-      ...(!selectedMember.value && sale.customerName ? { customerName: sale.customerName } : {}),
-      lines: sale.items.map((item, index) => ({
-        code: skuByProductId.value.get(cart.lines[index]?.productId ?? ''),
-        name: item.productName,
-        quantity: item.quantity,
-        ...(item.unitName ? { unit: item.unitName } : {}),
-        unitPrice: item.unitPrice,
-        lineTotal: item.lineTotal,
-      })),
-      total: sale.total,
-      totalKhr: sale.totalKhr,
-      payments: sale.payments.map(({ direction, currency, amount }) => ({
-        direction,
-        currency,
-        amount,
-      })),
-      creditAmount: sale.creditAmount,
-      isCredit: sale.creditAmount !== '0.00',
-    }
+    const member = selectedMember.value
+    const saved = receiptOf(sale, {
+      memberName: member?.name,
+      memberLevel: member?.level?.name ?? 'noLevel',
+      codes: cart.lines.map((line) => skuByProductId.value.get(line.productId)),
+    })
     paymentOpen.value = false
     cart.clear()
     toast.success(t('pos.saleComplete'))

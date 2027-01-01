@@ -29,28 +29,6 @@ export class DebtsService {
     private readonly telegram: TelegramService,
   ) {}
 
-  async getSummary() {
-    const [members, payments] = await Promise.all([
-      this.db.query<Array<{ memberCount: string; outstandingUsd: string }>>(
-        `SELECT COUNT(*)::text AS "memberCount",
-                COALESCE(SUM(debt_balance), 0)::text AS "outstandingUsd"
-         FROM members
-         WHERE debt_balance > 0 AND deleted_at IS NULL`,
-      ),
-      this.db.query<Array<{ paymentCount: string; paidUsd: string }>>(
-        `SELECT COUNT(*)::text AS "paymentCount",
-                COALESCE(SUM(amount_usd), 0)::text AS "paidUsd"
-         FROM debt_payments`,
-      ),
-    ]);
-    return {
-      memberCount: Number(members[0]?.memberCount ?? 0),
-      outstandingUsd: members[0]?.outstandingUsd ?? '0.00',
-      paymentCount: Number(payments[0]?.paymentCount ?? 0),
-      paidUsd: payments[0]?.paidUsd ?? '0.00',
-    };
-  }
-
   async findMembersWithDebt(
     query: DebtListQueryDto,
   ): Promise<Paginated<Member>> {
@@ -72,18 +50,6 @@ export class DebtsService {
       );
     }
     return paginate(await qb.getManyAndCount(), query);
-  }
-
-  async findMemberPayments(memberId: string, query: DebtListQueryDto) {
-    const exists = await this.db.manager.existsBy(Member, { id: memberId });
-    if (!exists) throw new NotFoundException(`Member ${memberId} not found`);
-    const [items, total] = await this.db.manager.findAndCount(DebtPayment, {
-      where: { memberId },
-      order: { createdAt: 'DESC', id: 'DESC' },
-      skip: query.skip,
-      take: query.limit,
-    });
-    return paginate([items, total], query);
   }
 
   pay(memberId: string, dto: CreateDebtPaymentDto, actor: { id: string; username?: string; full_name?: string }) {

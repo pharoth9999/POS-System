@@ -161,7 +161,7 @@ describe('Mini units (e2e)', () => {
     });
   });
 
-  it('sells a case and cans on one receipt, each at its own price, and voids both', async () => {
+  it('sells a case and cans on one receipt, each at its own price', async () => {
     const { id } = await create({ mini: mini() });
     await fill(id, 'SHOP_C', '120');
     const sale = (
@@ -182,10 +182,6 @@ describe('Mini units (e2e)', () => {
     );
     expect(outbox.payload.lines.map((l: { unit: string }) => l.unit)).toEqual(['កេស', 'គ្រាប់']);
 
-    await admin.post(`/api/sales/${sale.id}/void`).expect((r) => {
-      if (r.status >= 300) throw new Error(JSON.stringify(r.body));
-    });
-    expect(await onHand(id, 'SHOP_C')).toBe('120.000');
     await ledgerMatches(id);
   });
 
@@ -257,7 +253,7 @@ describe('Mini units (e2e)', () => {
     const { id } = await create();
     await fill(id, 'WH_A', '5');
     await fill(id, 'SHOP_C', '3');
-    const old = (await sell([{ productId: id, quantity: '2' }]).expect(201)).body;
+    await sell([{ productId: id, quantity: '2' }]).expect(201);
     await admin.patch(`/api/products/${id}`).send({ mini: mini() }).expect(200);
     expect(await onHand(id, 'WH_A')).toBe('120.000');
     expect(await onHand(id, 'SHOP_C')).toBe('24.000');
@@ -269,11 +265,6 @@ describe('Mini units (e2e)', () => {
       .expect(200);
     for (const item of history.body.items as { reason: string }[])
       expect(item.reason).not.toContain('mini unit');
-
-    // A sale from before is 2 cases, so voiding it returns 48 cans.
-    await admin.post(`/api/sales/${old.id}/void`);
-    expect(await onHand(id, 'SHOP_C')).toBe('72.000');
-    await ledgerMatches(id);
 
     // Fixed from now on, except its price.
     await admin.patch(`/api/products/${id}`).send({ mini: mini(12) }).expect(409);

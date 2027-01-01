@@ -135,7 +135,7 @@ describe('StockHistoryView', () => {
     const confirm = async () => {
       await wrapper.findAll('[data-testid="history-delete"] button')[0]!.trigger('click')
       expect(stockService.deleteStockIn).not.toHaveBeenCalled()
-      await wrapper.get('[data-testid="history-delete-confirm"]').trigger('click')
+      await wrapper.get('[data-testid="confirm-action"]').trigger('click')
       await flushPromises()
     }
 
@@ -154,7 +154,7 @@ describe('StockHistoryView', () => {
     await confirm()
     expect(stockService.deleteStockIn).toHaveBeenCalledWith('20')
     expect(stockService.inHistory).toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="history-delete-confirm"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="confirm-action"]').exists()).toBe(false)
   })
 
   it('sends the type and supplier filters to the backend, back on page 1', async () => {

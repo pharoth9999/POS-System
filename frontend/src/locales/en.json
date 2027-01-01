@@ -42,7 +42,6 @@
     "transfers": "Transfers",
     "pos": "Sell",
     "members": "Members",
-    "reports": "Reports",
     "users": "Users",
     "activity": "Activity",
     "settings": "Settings",
@@ -671,7 +670,6 @@
     "visits": "Visits",
     "totalSpend": "Total spend",
     "debtBalance": "Debt balance",
-    "createdAt": "Joined",
     "actions": "Actions",
     "delete": "Delete member",
     "hasDebtCannotDelete": "Cannot delete a member with unpaid debt.",
@@ -789,60 +787,10 @@
     "topSelling": "Top-selling products"
   },
   "reports": {
-    "title": "Reports",
-    "exportCsv": "Export CSV",
     "loadFailed": "Could not load report data.",
-    "exportFailed": "Could not export this report.",
     "invalidRange": "The start date must be on or before the end date.",
-    "chartTitle": "Trend",
-    "byLevel": "Members by level",
-    "topSpenders": "Top spenders",
-    "unassigned": "No level",
     "from": "From",
-    "to": "To",
-    "groupBy": "Group by",
-    "day": "Day",
-    "month": "Month",
-    "location": "Location",
-    "allLocations": "All locations",
-    "tabs": {
-      "sales": "Sales",
-      "profit": "Profit",
-      "stock": "Stock",
-      "debts": "Debts",
-      "members": "Members"
-    },
-    "columns": {
-      "name": "Customer",
-      "period": "Period",
-      "salesCount": "Transactions",
-      "salesUsd": "Sales (USD)",
-      "paidUsd": "Paid (USD)",
-      "creditUsd": "Credit (USD)",
-      "costUsd": "Cost (USD)",
-      "profitUsd": "Profit (USD)",
-      "locationCode": "Location",
-      "code": "Code",
-      "nameKm": "Product",
-      "nameEn": "Product",
-      "quantity": "Quantity",
-      "status": "Status",
-      "balanceUsd": "Current balance (USD)",
-      "repaidUsd": "Repaid (USD)",
-      "level": "Level",
-      "memberCount": "Members",
-      "spendUsd": "Spend (USD)"
-    },
-    "stockStatus": {
-      "IN_STOCK": "In stock",
-      "LOW": "Low",
-      "OUT": "Out"
-    },
-    "memberLevels": {
-      "Silver": "Silver",
-      "Gold": "Gold",
-      "Diamond": "Diamond"
-    }
+    "to": "To"
   },
   "debts": {
     "search": "Search name, code, or phone...",

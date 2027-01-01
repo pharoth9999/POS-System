@@ -36,24 +36,6 @@ export function lineTotal(unitPrice: MoneyInput, quantity: number | MoneyInput):
   return money(unitPrice).times(quantity);
 }
 
-function assertPercent(percent: number | MoneyInput): Money {
-  const p = new MoneyDecimal(percent);
-  if (p.isNaN() || p.lt(0) || p.gt(100)) {
-    throw new RangeError(`Discount percent must be between 0 and 100, got ${String(percent)}`);
-  }
-  return p;
-}
-
-/** The discount amount for `percent`% of `amount`, unrounded. */
-export function percentDiscount(amount: MoneyInput, percent: number | MoneyInput): Money {
-  return money(amount).times(assertPercent(percent)).dividedBy(100);
-}
-
-/** `amount` minus `percent`%, unrounded. */
-export function applyPercentDiscount(amount: MoneyInput, percent: number | MoneyInput): Money {
-  return money(amount).minus(percentDiscount(amount, percent));
-}
-
 /** Rounds half-up to 2 decimals and stays a Decimal (for comparisons at the end). */
 export function roundMoney(value: MoneyInput): Money {
   return money(value).toDecimalPlaces(MONEY_SCALE, Decimal.ROUND_HALF_UP);

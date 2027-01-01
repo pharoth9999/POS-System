@@ -23,10 +23,8 @@ import type { AuthUser } from '../auth/auth.service.js';
 import {
   CreateTransferDto,
   ReceiveTransferDto,
-  ResolveShortageDto,
   TransferListQueryDto,
 } from './dto/transfer.dto.js';
-import { TransferLine } from './entities/transfer-line.entity.js';
 import { Transfer } from './entities/transfer.entity.js';
 import { TransfersService } from './transfers.service.js';
 
@@ -51,18 +49,6 @@ export class TransfersController {
   @ApiErrorResponses({ 400: 'Invalid query' })
   list(@Query() query: TransferListQueryDto) {
     return this.transfers.findAll(query);
-  }
-
-  /** Short lines waiting for a decision (resolution PENDING), oldest first. */
-  @Get('shortages')
-  @Roles(Role.ADMIN)
-  @ApiPaginatedResponse(
-    TransferLine,
-    'Each line includes its transfer and product',
-  )
-  @ApiErrorResponses({ 400: 'Invalid query' })
-  shortages(@Query() query: TransferListQueryDto) {
-    return this.transfers.findPendingShortages(query);
   }
 
   @Get(':id')
@@ -142,23 +128,5 @@ export class TransfersController {
     @Body() dto: ReceiveTransferDto,
   ) {
     return this.transfers.receive(id, dto, req.user);
-  }
-
-  /** Resolve one short line: LOSS (write off) or RETURNED (back to the sender). */
-  @Post('lines/:lineId/resolve')
-  @Roles(Role.ADMIN)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: Transfer })
-  @ApiErrorResponses({
-    400: 'Invalid id or resolution',
-    404: 'Unknown line',
-    409: 'The line has no pending shortage',
-  })
-  resolve(
-    @Req() req: AuthRequest,
-    @Param('lineId', ParseIdPipe) lineId: string,
-    @Body() dto: ResolveShortageDto,
-  ) {
-    return this.transfers.resolveShortage(lineId, dto, req.user);
   }
 }

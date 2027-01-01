@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
+import { useClickOutside } from '@/composables/useClickOutside'
 
 /** One row of the list. `id` '' is "all categories". */
 export interface CategoryPickerOption {
@@ -60,14 +61,16 @@ function close(restoreFocus = false) {
   if (restoreFocus) trigger.value?.querySelector('button')?.focus()
 }
 
-function dismiss(target: EventTarget | null) {
-  if (!open.value || !(target instanceof Node)) return
-  if (panel.value?.contains(target) || trigger.value?.contains(target)) return
-  close()
+useClickOutside(
+  () => open.value,
+  () => [panel.value, trigger.value],
+  () => close(),
+)
+/** Tabbing out of the picker closes it too. */
+function onFocusOut({ relatedTarget }: FocusEvent) {
+  if (!open.value || !(relatedTarget instanceof Node)) return
+  if (!panel.value?.contains(relatedTarget) && !trigger.value?.contains(relatedTarget)) close()
 }
-
-const onOutside = (event: PointerEvent) => dismiss(event.target)
-const onFocusOut = (event: FocusEvent) => dismiss(event.relatedTarget)
 
 /** Enter in the list search picks the only match. */
 function chooseOnlyMatch(event: KeyboardEvent) {
@@ -83,11 +86,9 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onOutside)
   document.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutside)
   document.removeEventListener('keydown', onKeydown)
 })
 </script>

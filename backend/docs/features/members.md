@@ -18,7 +18,7 @@ Staff (both admins and cashiers) can list, search, view, and register loyalty me
 - `src/database/migrations/1796700000000-MembersCodeSeqAndSoftDelete.ts`: adds `deleted_at` and `member_code_seq`.
 - `src/database/seeds/seed.ts`: adds four sample members idempotently and seeds `member_levels` (`Silver` $10,000, `Gold` $50,000, `Diamond` $100,000), including a test debt member with sample purchase and repayment history.
 - `src/modules/members/dto/member.dto.ts`, `dto/member-response.dto.ts`: `CreateMemberDto`, `UpdateMemberDto`, `MemberResponseDto`, `MemberDetailResponseDto`.
-- `src/modules/members/members.service.ts`: CRUD, search, `resolveMemberLevel()`, `getForSale()`, `remove()`, and `recordSale(manager, memberId, saleTotal)`.
+- `src/modules/members/members.service.ts`: CRUD, search, `resolveMemberLevel()`, `remove()`, and `recordSale(manager, memberId, saleTotal)`.
 - `src/modules/members/members.controller.ts`: HTTP routes with `@ApiCookieSession()`, `@Roles(Role.ADMIN)` on edits/deletes, and Swagger decorators.
 
 **Flow**
@@ -68,7 +68,7 @@ sequenceDiagram
 - `findById()` queries the latest 20 `sales` and 20 `debtPayments` for each member.
 
 ## Limits
-- Checkout and void adjust member debt, spend, visits and level in the sales transaction. Debt repayments are a separate feature.
+- Checkout adjusts member debt, spend, visits and level in the sales transaction. Debt repayments are a separate feature.
 - `MembersView` POS-cart picker integration waits on `PosView.vue` (Card 2).
 
 ## How to test

@@ -225,7 +225,7 @@ describe('Sales (e2e)', () => {
     expect(line).not.toHaveProperty('product');
   });
 
-  it('reverses member credit, spending, visits, tier and stock once across concurrent admin voids', async () => {
+  it('updates the member on a credit sale, and filters and totals the sales list', async () => {
     const { silver, gold } = await readMemberTiers(db);
     // Keep both a payment and credit even when Silver starts at zero.
     const total = money(silver.minTotalSpend).gte('0.02')
@@ -298,55 +298,6 @@ describe('Sales (e2e)', () => {
         ).body.items,
       ).toEqual([]);
     }
-
-    const path = `/api/sales/${sale.id}/void`;
-    await cashier.post(path).expect(403);
-    const voids = await Promise.all([admin.post(path), admin.post(path)]);
-    expect(voids.map((r) => r.status).sort((a, b) => a - b)).toEqual([
-      200, 409,
-    ]);
-    expect(voids.find((r) => r.status === 200)!.body).toMatchObject({
-      status: 'VOIDED',
-      voidedAt: expect.any(String),
-      voidedBy: expect.any(String),
-    });
-    // A voided sale counts for nothing.
-    expect(
-      (await cashier.get('/api/sales/summary').query(filter).expect(200)).body,
-    ).toEqual({
-      totalUsd: '0.00',
-      paidUsd: '0.00',
-      creditUsd: '0.00',
-      count: 0,
-    });
-    expect(await getStock(productId)).toBe('5.000');
-    expect(await memberTotals(memberId)).toMatchObject({
-      visitCount: 0,
-      totalSpend: '0.00',
-      debtBalance: '0.00',
-      levelId: money(silver.minTotalSpend).isZero() ? silver.id : null,
-    });
-    expect(
-      await db.query(
-        "SELECT type, qty_change FROM stock_movements WHERE ref_type = 'sale' AND ref_id = $1 ORDER BY id",
-        [sale.id],
-      ),
-    ).toEqual([
-      { type: 'SALE', qty_change: '-1.000' },
-      { type: 'VOID', qty_change: '1.000' },
-    ]);
-    expect(
-      await db.query(
-        "SELECT action, before, after FROM audit_log WHERE entity = 'sale' AND entity_id = $1 AND action = 'VOID'",
-        [sale.id],
-      ),
-    ).toMatchObject([
-      {
-        action: 'VOID',
-        before: { status: 'COMPLETED' },
-        after: { status: 'VOIDED' },
-      },
-    ]);
   });
 
   it('records partial debt payments, updates the balance and rejects overpayment', async () => {
@@ -357,10 +308,11 @@ describe('Sales (e2e)', () => {
       lines: [{ productId, quantity: '1' }],
       payments: [cash('1.00')],
     }).expect(201);
-    expect(await memberTotals(memberId)).toMatchObject({ debtBalance: '1.50' });
+    const before = await memberTotals(memberId);
+    expect(before).toMatchObject({ debtBalance: '1.50' });
     const debtors = await cashier
       .get('/api/debts')
-      .query({ search: `Checkout member ${run}` })
+      .query({ search: before.code })
       .expect(200);
     expect(debtors.body).toMatchObject({
       meta: { total: 1 },
@@ -397,12 +349,9 @@ describe('Sales (e2e)', () => {
       .send({ method: 'CASH', currency: 'USD', amount: '1.00' })
       .expect(201);
     expect(await memberTotals(memberId)).toMatchObject({ debtBalance: '0.00' });
-    const history = await cashier
-      .get(`/api/members/${memberId}/debts`)
-      .expect(200);
-    expect(history.body).toMatchObject({
-      meta: { total: 2 },
-      items: [
+    const member = await cashier.get(`/api/members/${memberId}`).expect(200);
+    expect(member.body).toMatchObject({
+      debtPayments: [
         { amount: '1.00', amountUsd: '1.00' },
         { amount: '0.50', amountUsd: '0.50', note: 'Part payment' },
       ],

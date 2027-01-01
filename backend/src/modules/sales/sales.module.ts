@@ -4,7 +4,6 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { StockModule } from '../stock/stock.module.js';
 import { MembersModule } from '../members/members.module.js';
 import { TelegramModule } from '../telegram/telegram.module.js';
-import { AuditModule } from '../audit/audit.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Sale } from './entities/sale.entity.js';
@@ -22,7 +21,6 @@ import { SalesService } from './sales.service.js';
     StockModule,
     MembersModule,
     TelegramModule,
-    AuditModule,
   ],
   controllers: [SalesController],
   providers: [SalesService],
