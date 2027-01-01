@@ -11,6 +11,7 @@ const cookieHeader = (setCookie: string | string[] | undefined): string =>
     .join('; ');
 
 interface Entry {
+  createdAt: string;
   action: string;
   entity: string;
   entityId: string | null;
@@ -180,5 +181,67 @@ describe('User activity (e2e)', () => {
       .get(`/api/users/${userId}/activity`)
       .set('Cookie', cookieHeader(login.headers['set-cookie']))
       .expect(403);
+  });
+
+  describe('GET /activity (everyone)', () => {
+    const all = async (params = '') =>
+      (await asAdmin.get(`/api/activity?limit=100${params}`).expect(200))
+        .body as { items: Entry[]; meta: { total: number } };
+    const cambodiaDay = (offset = 0) =>
+      new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+    it('lists what different people did, newest first, with their role', async () => {
+      const { items } = await all();
+      const ids = items.map((entry) => entry.actor?.id);
+      expect(ids).toContain(adminId);
+      expect(ids).toContain(userId);
+      expect(
+        items.find((entry) => entry.actor?.id === userId)!.actor,
+      ).toMatchObject({ username, role: 'CASHIER' });
+      const times = items.map((entry) => entry.createdAt);
+      expect(times).toEqual([...times].sort().reverse());
+      expect(JSON.stringify(items)).not.toMatch(/passwordHash|\$2[aby]\$/);
+    });
+
+    it('filters by person and area together', async () => {
+      const { items } = await all(`&userId=${userId}&area=signIn`);
+      expect(items.length).toBeGreaterThan(0);
+      for (const entry of items)
+        expect(entry).toMatchObject({ entity: 'auth', actor: { id: userId } });
+      expect((await all(`&userId=${userId}&area=products`)).items).toEqual([]);
+    });
+
+    it('includes both the first and the last Cambodia day', async () => {
+      const today = cambodiaDay();
+      const person = `&userId=${userId}`;
+      expect(
+        (await all(`${person}&from=${today}&to=${today}`)).meta.total,
+      ).toBeGreaterThan(0);
+      expect((await all(`${person}&to=${cambodiaDay(-1)}`)).items).toEqual([]);
+      expect((await all(`${person}&from=${cambodiaDay(1)}`)).items).toEqual([]);
+    });
+
+    it('rejects bad input, anonymous requests and cashiers', async () => {
+      for (const bad of [
+        'userId=abc',
+        'area=everything',
+        'from=yesterday',
+        'to=2026-02-31',
+        'from=2026-12-01T00:00:00Z',
+      ])
+        await asAdmin.get(`/api/activity?${bad}`).expect(400);
+      await http().get('/api/activity').expect(401);
+
+      const login = await http()
+        .post('/api/auth/login')
+        .send({ username, password: 'Cashier456!' })
+        .expect(200);
+      await http()
+        .get('/api/activity')
+        .set('Cookie', cookieHeader(login.headers['set-cookie']))
+        .expect(403);
+    });
   });
 });

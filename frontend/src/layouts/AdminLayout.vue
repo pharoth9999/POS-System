@@ -28,6 +28,7 @@ type NavName =
   | 'transfers'
   | 'members'
   | 'users'
+  | 'activity'
   | 'settings'
 
 /** A page link, or a group that opens a list of page links (it has no page of its own). */
@@ -48,6 +49,7 @@ const NAV: NavEntry[] = [
   { kind: 'link', name: 'transfers', icon: 'transfer' },
   { kind: 'link', name: 'members', icon: 'member' },
   { kind: 'link', name: 'users', icon: 'user' },
+  { kind: 'link', name: 'activity', icon: 'activity' },
   { kind: 'link', name: 'settings', icon: 'setting' },
 ]
 
