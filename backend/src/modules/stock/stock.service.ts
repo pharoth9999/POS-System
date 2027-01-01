@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Decimal } from 'decimal.js';
-import type { DataSource, EntityManager } from 'typeorm';
+import { type DataSource, type EntityManager, In } from 'typeorm';
 import { type Paginated, paginate } from '../../common/dto/pagination.dto.js';
 import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
 import {
@@ -80,6 +80,14 @@ const STOCK_IN_MOVEMENT: Record<StockInType, MovementType> = {
  * adjustment's reason (note). Grouping by them gives one entry per purchase or adjustment.
  */
 const STOCK_IN_GROUP = `m."type", m."location_id", m."created_at", m."user_id", m."ref_id", m."note"`;
+
+/**
+ * True unless the stock in was deleted: deleting writes a VOID movement pointing at each of
+ * its movements (the ledger is append-only, so the originals stay). `m` is the movement.
+ */
+const NOT_DELETED_SQL = `NOT EXISTS (
+  SELECT 1 FROM "stock_movements" v
+  WHERE v."ref_type" = 'stock_movement' AND v."ref_id" = m."id" AND v."type" = 'VOID')`;
 
 /** The columns of a grouped stock in (`ids` is added by each query). */
 const STOCK_IN_GROUP_COLUMNS = `
@@ -342,7 +350,7 @@ export class StockService {
         ? [STOCK_IN_MOVEMENT[query.type]]
         : Object.values(STOCK_IN_MOVEMENT),
     ];
-    const where = [`m."type" = ANY($1::movement_type[])`];
+    const where = [`m."type" = ANY($1::movement_type[])`, NOT_DELETED_SQL];
     if (query.locationId) {
       params.push(query.locationId);
       where.push(`m."location_id" = $${params.length}`);
@@ -392,21 +400,7 @@ export class StockService {
 
   /** One stock in with every product line. 404 unless `id` is a stock-in movement. */
   async findStockInEntry(id: string): Promise<StockInHistoryDetailDto> {
-    // Every movement of the same stock in as movement `id` (here `ids` holds all of them).
-    const [row] = (await this.dataSource.query(
-      `SELECT ${STOCK_IN_GROUP_COLUMNS},
-              array_agg(m."id" ORDER BY m."id")::text[] AS "ids"
-       FROM "stock_movements" m
-       JOIN "stock_movements" a ON a."id" = $1 AND a."type" = ANY($2::movement_type[])
-         AND m."type" = a."type" AND m."location_id" = a."location_id"
-         AND m."created_at" = a."created_at"
-         AND m."user_id" IS NOT DISTINCT FROM a."user_id"
-         AND m."ref_id" IS NOT DISTINCT FROM a."ref_id"
-         AND m."note" IS NOT DISTINCT FROM a."note"
-       GROUP BY ${STOCK_IN_GROUP}`,
-      [id, Object.values(STOCK_IN_MOVEMENT)],
-    )) as StockInGroupRow[];
-    if (!row) throw new NotFoundException(`Stock in ${id} not found`);
+    const row = await this.stockInGroup(this.dataSource.manager, id);
 
     const movements = await this.dataSource
       .getRepository(StockMovement)
@@ -440,6 +434,102 @@ export class StockService {
       })),
       lines,
     };
+  }
+
+  /**
+   * Deletes a stock in: takes its quantities back out with VOID movements (which also hides it
+   * from history) and removes its purchase, so the supplier no longer counts it. 409, with
+   * nothing changed, if any of the stock has already left or is held. Product costs that a
+   * purchase updated stay as they are.
+   */
+  deleteStockIn(id: string, actorId: string): Promise<void> {
+    return this.dataSource.transaction(async (manager) => {
+      const found = await this.stockInGroup(manager, id);
+      const movements = await manager.find(StockMovement, {
+        where: { id: In(found.ids) },
+        relations: { product: true },
+      });
+      const stock = await this.lockAvailable(
+        manager,
+        found.location_id,
+        movements.map((m) => m.productId),
+      );
+      // Read again now that the rows are locked: another request may have just deleted it.
+      await this.stockInGroup(manager, id);
+      for (const m of movements) {
+        const { available } = stock.get(m.productId)!;
+        if (new Decimal(available).lt(m.qtyChange))
+          throw new ConflictException(
+            `Some of this stock has already been used: ${m.product.code} has ${available} available, ${toQuantityString(m.qtyChange)} came in`,
+          );
+      }
+
+      for (const m of sortByProduct(movements))
+        await this.move(manager, {
+          product: {
+            id: m.productId,
+            code: m.product.code,
+            buyPrice: m.unitCost ?? m.product.buyPrice,
+          },
+          locationId: found.location_id,
+          qtyChange: new Decimal(m.qtyChange).negated().toFixed(),
+          type: MovementType.VOID,
+          refType: 'stock_movement',
+          refId: m.id,
+          userId: actorId,
+        });
+
+      const [entry] = await this.toHistoryEntries([found]);
+      if (entry!.purchaseId) {
+        await manager.delete(PurchaseLine, { purchaseId: entry!.purchaseId });
+        await manager.delete(Purchase, { id: entry!.purchaseId });
+      }
+      await this.audit.record(manager, {
+        userId: actorId,
+        action: 'STOCK_IN_DELETE',
+        entity: 'stock_movement',
+        entityId: found.id,
+        before: {
+          type: entry!.type,
+          locationId: found.location_id,
+          purchaseId: entry!.purchaseId,
+          supplierId: entry!.supplier?.id ?? null,
+          reason: entry!.reason,
+          totalCost: entry!.totalCost,
+          lines: movements.map((m) => ({
+            productId: m.productId,
+            quantity: toQuantityString(m.qtyChange),
+            unitCost: m.unitCost,
+          })),
+        },
+      });
+    });
+  }
+
+  /**
+   * Every movement of the same stock in as movement `id`, grouped into one row (`ids` holds
+   * all of them). 404 unless `id` is a stock-in movement that hasn't been deleted.
+   */
+  private async stockInGroup(
+    manager: EntityManager,
+    id: string,
+  ): Promise<StockInGroupRow> {
+    const [row] = (await manager.query(
+      `SELECT ${STOCK_IN_GROUP_COLUMNS},
+              array_agg(m."id" ORDER BY m."id")::text[] AS "ids"
+       FROM "stock_movements" m
+       JOIN "stock_movements" a ON a."id" = $1 AND a."type" = ANY($2::movement_type[])
+         AND m."type" = a."type" AND m."location_id" = a."location_id"
+         AND m."created_at" = a."created_at"
+         AND m."user_id" IS NOT DISTINCT FROM a."user_id"
+         AND m."ref_id" IS NOT DISTINCT FROM a."ref_id"
+         AND m."note" IS NOT DISTINCT FROM a."note"
+       WHERE ${NOT_DELETED_SQL}
+       GROUP BY ${STOCK_IN_GROUP}`,
+      [id, Object.values(STOCK_IN_MOVEMENT)],
+    )) as StockInGroupRow[];
+    if (!row) throw new NotFoundException(`Stock in ${id} not found`);
+    return row;
   }
 
   /** Product id → code and names, for the history preview. */

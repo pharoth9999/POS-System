@@ -102,7 +102,6 @@
   },
   "stockHistory": {
     "title": "Stock-in history",
-    "subtitle": "Every purchase and adjustment, newest first. Open one to see its products.",
     "open": "History",
     "back": "Back to stock",
     "count": "{count} stock in | {count} stock ins",
@@ -119,12 +118,17 @@
     "source": "Supplier / reason",
     "by": "Recorded by",
     "system": "System",
-    "view": "View products",
     "viewFor": "View the products of the stock in on {date}",
     "detailTitle": "Stock in · {date}",
     "empty": "No stock has been added yet.",
     "loadError": "Could not load the stock-in history.",
-    "entryLoadError": "Could not load this stock in."
+    "entryLoadError": "Could not load this stock in.",
+    "actions": "Actions",
+    "view": "View details",
+    "deleteTitle": "Delete stock in",
+    "confirmDelete": "Delete the stock in of {date}? Its quantities are taken back out of stock.",
+    "deleteUsed": "Can't delete: some of this stock has already been sold, moved or written off.",
+    "deleted": "Stock in deleted."
   },
   "settings": {
     "rate": {
@@ -377,7 +381,6 @@
     "currencyUsd": "Dollar",
     "currencyKhr": "Riel",
     "amountReceived": "Amount received ({currency})",
-    "exactAmount": "Exact",
     "paidExact": "Paid in full.",
     "debtRest": "The rest goes on the member's debt: {amount}",
     "enterAmount": "Enter the amount received (0 if the member pays it all later).",
@@ -392,7 +395,6 @@
     "exchangeRate": "Rate $1 = {rate} ៛",
     "paymentChange": "Change",
     "remaining": "Remaining due:",
-    "completeSale": "Complete sale",
     "receiptReady": "Sale complete",
     "paper": "Receipt size",
     "print": "Print receipt",
@@ -407,7 +409,10 @@
     "addItem": "Add item",
     "quantity": "Quantity",
     "decreaseQuantity": "Decrease quantity",
-    "stock": "Stock: {count}"
+    "stock": "Stock: {count}",
+    "paymentHint": "Choose a payment method and enter the amount paid.",
+    "totalToPay": "Total to pay",
+    "exactAmount": "Exact"
   },
   "common": {
     "showThem": "Show them",
@@ -429,7 +434,9 @@
     "pagination": "Pagination",
     "goToPage": "Page {page}",
     "deleteDaysLeft": "{count} day left before delete | {count} days left before delete",
-    "optional": "(optional)"
+    "optional": "(optional)",
+    "savePrint": "Save & print receipt",
+    "saveOnly": "Save without printing"
   },
   "validation": {
     "required": "This field is required.",
@@ -844,9 +851,7 @@
       "KHQR": "KHQR",
       "BANK": "Bank"
     },
-    "hint": "Choose a payment method and enter the amount paid.",
-    "savePrint": "Save & print receipt",
-    "saveOnly": "Save without printing"
+    "hint": "Choose a payment method and enter the amount paid."
   },
   "salesHistory": {
     "searchPlaceholder": "Receipt (exact)…",
@@ -875,7 +880,8 @@
     "actions": "Actions",
     "view": "View details",
     "print": "Print receipt",
-    "printVoided": "A voided sale can't be printed"
+    "printVoided": "A voided sale can't be printed",
+    "emptyToday": "No sales today yet."
   },
   "datePicker": {
     "day": "Day",

@@ -6,6 +6,8 @@ import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useToast } from '@/composables/useToast'
 import { i18n } from '@/locales'
 import { exchangeRateService } from '@/services/exchangeRateService'
+import { printReceipt } from '@/utils/print'
+import { saleService } from '@/services/saleService'
 import { memberService } from '@/services/memberService'
 import { stockService } from '@/services/stockService'
 import { useCartStore } from '@/stores/cartStore'
@@ -42,6 +44,7 @@ vi.mock('@/services/exchangeRateService', () => ({
   },
 }))
 vi.mock('@/services/saleService', () => ({ saleService: { create: vi.fn<(...args: unknown[]) => unknown>() } }))
+vi.mock('@/utils/print', () => ({ printReceipt: vi.fn<(...args: unknown[]) => unknown>() }))
 vi.mock('@/services/memberService', () => ({
   memberService: {
     list: vi.fn<typeof memberService.list>().mockResolvedValue({
@@ -185,6 +188,41 @@ describe('PosView', () => {
       expect(pay).toBeDefined()
       await pay?.trigger('click')
       expect(wrapper.get('[data-testid="payment-total-khr"]').text()).toContain('615,000')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('prints the receipt only for Save & print', async () => {
+    vi.mocked(saleService.create).mockResolvedValue({
+      receiptNo: 'RC-1',
+      createdAt: '2026-12-31T03:00:00.000Z',
+      customerName: null,
+      items: [],
+      total: '150.00',
+      totalKhr: '610950',
+      payments: [],
+      creditAmount: '0.00',
+    } as never)
+    const cart = useCartStore()
+    const wrapper = await mountPos()
+    const sell = async (button: string) => {
+      cart.addItem({ productId: '7', name: 'Gas stove', unitPrice: '150.00' })
+      await flushPromises()
+      await wrapper.findAll('button').find((b) => b.text() === i18n.global.t('pos.pay'))!.trigger('click')
+      await wrapper.get('[data-testid="payment-exact"]').trigger('click')
+      await wrapper.get(`[data-testid="${button}"]`).trigger('click')
+      await flushPromises()
+    }
+
+    try {
+      await sell('payment-submit-only')
+      expect(printReceipt).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="receipt-paper-80mm"]').exists()).toBe(false)
+
+      await sell('payment-submit')
+      expect(printReceipt).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('[data-testid="receipt-paper-80mm"]').exists()).toBe(true)
     } finally {
       wrapper.unmount()
     }

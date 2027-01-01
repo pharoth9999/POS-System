@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import FlagIcon from '@/components/FlagIcon.vue'
 import type { AppLocale } from '@/locales'
 import { useSettingsStore } from '@/stores/settingsStore'
 
@@ -11,23 +9,33 @@ const settings = useSettingsStore()
 const { locale } = storeToRefs(settings)
 const { t } = useI18n()
 
-/** The language a click switches to. */
-const other = computed<AppLocale>(() => (locale.value === 'km' ? 'en' : 'km'))
+const LANGUAGES: AppLocale[] = ['km', 'en']
 </script>
 
 <template>
-  <!-- One round flag: the current language. Clicking it switches to the other language. -->
-  <button
-    type="button"
-    :lang="locale"
-    :aria-label="`${t('language.label')}: ${t(`language.${other}`)}`"
-    :title="t(`language.${other}`)"
-    class="shrink-0 p-1.5 transition"
-    @click="settings.setLocale(other)"
+  <!-- A two-sided pill: the filled half slides to the current language. It looks small, but each
+       side's `before:` keeps the touch target 44px. -->
+  <div
+    class="relative grid shrink-0 grid-cols-2 rounded-full border border-brand-600 bg-white"
+    role="group"
+    :aria-label="t('language.label')"
   >
-    <!-- Same frame as the account box (UserChip): 6px padding + 1px border around a 40px circle. -->
-    <span class="block size-10 overflow-hidden rounded-full">
-      <FlagIcon :code="locale" />
-    </span>
-  </button>
+    <span
+      class="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-full bg-brand-600 transition-transform duration-200"
+      :class="locale === 'en' && 'translate-x-full'"
+      aria-hidden="true"
+    />
+    <button
+      v-for="code in LANGUAGES"
+      :key="code"
+      type="button"
+      :lang="code"
+      class="relative min-h-8 min-w-11 rounded-full px-2 text-xs font-bold transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5"
+      :class="locale === code ? 'text-white' : 'text-brand-600 hover:bg-brand-50'"
+      :aria-pressed="locale === code"
+      @click="settings.setLocale(code)"
+    >
+      {{ t(`language.${code}`) }}
+    </button>
+  </div>
 </template>

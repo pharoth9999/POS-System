@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,7 +10,12 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
   ApiCookieSession,
@@ -100,6 +106,23 @@ export class StockController {
   })
   findStockInEntry(@Param('id', ParseIdPipe) id: string) {
     return this.stockService.findStockInEntry(id);
+  }
+
+  /** Deletes a stock in: reverses its quantities and removes it from history. */
+  @Delete('in-history/:id')
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiErrorResponses({
+    400: 'Invalid id',
+    404: 'No stock in with this id',
+    409: 'Some of the stock has already been used or is held. Nothing is changed.',
+  })
+  deleteStockIn(
+    @Req() request: Request & { user: AuthUser },
+    @Param('id', ParseIdPipe) id: string,
+  ) {
+    return this.stockService.deleteStockIn(id, request.user.id);
   }
 
   /** Purchase from a supplier, or an adjustment (e.g. opening stock). */

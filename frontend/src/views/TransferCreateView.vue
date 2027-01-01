@@ -283,7 +283,7 @@ async function send() {
         :to="listRoute"
         class="inline-flex min-h-9 self-start items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
       >
-        <BaseIcon name="arrow-right" class="inline size-3.5 rotate-180 align-[-0.125em]" /> {{ t('transfers.create.back') }}
+        <BaseIcon name="chevron-left" class="inline size-4 align-[-0.2em]" /> {{ t('transfers.create.back') }}
       </RouterLink>
 
       <!-- White panel for the heading and filters; the product cards sit on the page. -->

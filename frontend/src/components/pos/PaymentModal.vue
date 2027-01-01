@@ -3,21 +3,21 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseChoiceTabs from '@/components/base/BaseChoiceTabs.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
-import type { IconName } from '@/components/base/icons'
 import { useMoney } from '@/composables/useMoney'
 import type { SaleCurrency, SaleMethod, SaleTender } from '@/types'
 import { groupDigits } from '@/utils/numberInput'
-import { tenderSummary } from '@/utils/paymentMath'
+import { tenderQuickAmounts, tenderSummary } from '@/utils/paymentMath'
 import { formatQuantity } from '@/utils/quantity'
 
 /**
  * The POS payment dialog: pick how (Cash / KHQR), then the currency (USD / KHR), type what was
  * received. Cash shows the change. Less than the total is only allowed for a member: the rest
- * (total − received) goes on their debt by itself (type 0 to put it all on debt). Emits the tender;
- * the parent checks out.
+ * (total − received) goes on their debt by itself (type 0 to put it all on debt). Emits the tender
+ * and whether to print the receipt; the parent checks out.
  */
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -28,21 +28,10 @@ const props = defineProps<{
   member: boolean
   busy?: boolean
 }>()
-const emit = defineEmits<{ submit: [payments: SaleTender[]] }>()
+const emit = defineEmits<{ submit: [payments: SaleTender[], print: boolean] }>()
 
 const { t } = useI18n()
 const { format } = useMoney()
-
-const METHODS: { value: SaleMethod; label: string; icon: IconName }[] = [
-  { value: 'CASH', label: 'pos.methodCash', icon: 'banknote' },
-  { value: 'KHQR', label: 'pos.methodKhqr', icon: 'qr' },
-]
-const CURRENCIES: { value: SaleCurrency; label: string; symbol: string }[] = [
-  { value: 'USD', label: 'pos.currencyUsd', symbol: '$' },
-  { value: 'KHR', label: 'pos.currencyKhr', symbol: '៛' },
-]
-const tileClass =
-  'min-h-15 min-w-0 flex-col !gap-1.5 !rounded-md border border-slate-200 !px-1 py-2 text-center !text-sm !leading-normal text-slate-600 aria-pressed:border-slate-400 aria-pressed:bg-slate-100 aria-pressed:font-semibold aria-pressed:text-slate-900'
 
 const method = ref<SaleMethod>('CASH')
 const currency = ref<SaleCurrency>('USD')
@@ -69,6 +58,10 @@ const problem = computed(() => {
   return ''
 })
 
+/** Cash only: a KHQR payment can't go over the total, and "Exact" fills that in. */
+const amounts = computed(() =>
+  cash.value ? tenderQuickAmounts(summary.value.totalInCurrency, currency.value) : [],
+)
 function exact() {
   amount.value = summary.value.totalInCurrency.replace(/\.00$/, '')
 }
@@ -88,80 +81,81 @@ watch(method, () => {
   if (!cash.value) exact()
 })
 
-function submit() {
+function submit(print: boolean) {
   if (props.busy || problem.value) return
-  emit('submit', summary.value.payments)
+  emit('submit', summary.value.payments, print)
 }
 </script>
 
 <template>
   <BaseModal v-model:open="open" :title="t('pos.payment')" plain>
     <div class="space-y-4 border-b border-slate-200 pb-4" data-testid="payment">
-      <div class="flex items-end justify-between gap-4 border-b border-slate-200 pb-4" data-testid="payment-total">
-        <span class="text-sm font-medium text-slate-600">{{ t('pos.total') }}</span>
+      <p class="text-sm text-slate-600">{{ t('pos.paymentHint') }}</p>
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-50 p-4"
+        data-testid="payment-total"
+      >
+        <div class="text-sm">
+          <p class="text-slate-700">{{ t('pos.totalToPay') }}:</p>
+          <p class="text-slate-500">{{ t('pos.exchangeRate', { rate: groupDigits(formatQuantity(rate)) }) }}</p>
+        </div>
         <div class="text-right tabular-nums">
-          <p class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl" data-testid="payment-total-usd">{{ format(total) }}</p>
-          <p class="mt-1 text-sm text-slate-600" data-testid="payment-total-khr">≈ {{ riel(totalKhr) }}</p>
+          <p class="text-3xl font-bold text-brand-600" data-testid="payment-total-usd">{{ format(total) }}</p>
+          <p class="text-sm text-slate-500" data-testid="payment-total-khr">≈ {{ riel(totalKhr) }}</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <p class="mb-1.5 text-sm font-medium text-slate-700">{{ t('pos.method') }}</p>
-          <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.method')">
-            <BaseButton
-              v-for="item in METHODS"
-              :key="item.value"
-              variant="ghost"
-              :class="tileClass"
-              :aria-pressed="method === item.value"
-              :data-method="item.value"
-              @click="method = item.value"
-            >
-              <BaseIcon :name="item.icon" class="size-4" />
-              <span>{{ t(item.label) }}</span>
-            </BaseButton>
-          </div>
-        </div>
-        <div>
-          <p class="mb-1.5 text-sm font-medium text-slate-700">{{ t('pos.currency') }}</p>
-          <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('pos.currency')">
-            <BaseButton
-              v-for="item in CURRENCIES"
-              :key="item.value"
-              variant="ghost"
-              :class="tileClass"
-              :aria-pressed="currency === item.value"
-              :data-currency="item.value"
-              @click="currency = item.value"
-            >
-              <span class="grid size-4 place-items-center font-semibold leading-none" aria-hidden="true">{{ item.symbol }}</span>
-              <span>{{ t(item.label) }}</span>
-            </BaseButton>
-          </div>
-        </div>
-      </div>
+      <BaseChoiceTabs
+        v-model="method"
+        :label="t('pos.method')"
+        :options="[
+          { value: 'CASH', label: t('pos.methodCash'), icon: 'banknote' },
+          { value: 'KHQR', label: t('pos.methodKhqr'), icon: 'qr' },
+        ]"
+      />
+      <BaseChoiceTabs
+        v-model="currency"
+        :label="t('pos.currency')"
+        :options="[
+          { value: 'USD', label: t('pos.currencyUsd'), symbol: '$' },
+          { value: 'KHR', label: t('pos.currencyKhr'), symbol: '៛' },
+        ]"
+      />
 
-      <div class="relative">
-        <BaseInput
-          v-model="amount"
-          class="!min-h-13 !pr-28 !text-xl !font-semibold !shadow-none"
-          grouped
-          inputmode="decimal"
-          autocomplete="off"
-          :label="t('pos.amountReceived', { currency: currency === 'USD' ? '$' : '៛' })"
-          :placeholder="inCurrency(summary.totalInCurrency)"
-          data-testid="payment-amount"
-          @keydown.enter.prevent="submit"
-        />
-        <BaseButton
-          variant="ghost"
-          class="absolute bottom-1 right-1 !text-sm"
-          data-testid="payment-exact"
-          @click="exact"
-        >
-          <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
-        </BaseButton>
+      <div>
+        <div class="relative">
+          <BaseInput
+            v-model="amount"
+            class="!min-h-13 !pr-28 !text-xl !font-semibold !shadow-none"
+            grouped
+            inputmode="decimal"
+            autocomplete="off"
+            :label="t('pos.amountReceived', { currency: currency === 'USD' ? '$' : '៛' })"
+            :placeholder="inCurrency(summary.totalInCurrency)"
+            data-testid="payment-amount"
+            @keydown.enter.prevent="submit(true)"
+          />
+          <BaseButton
+            variant="ghost"
+            class="absolute bottom-1 right-1 !text-sm hover:!bg-brand-50 hover:!text-brand-600"
+            data-testid="payment-exact"
+            @click="exact"
+          >
+            <span class="border-l border-slate-200 pl-3">{{ t('pos.exactAmount') }}</span>
+          </BaseButton>
+        </div>
+        <div v-if="amounts.length" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <BaseButton
+            v-for="value in amounts"
+            :key="value"
+            variant="secondary"
+            class="!px-2 tabular-nums"
+            data-testid="quick-amount"
+            @click="amount = value"
+          >
+            {{ inCurrency(value) }}
+          </BaseButton>
+        </div>
       </div>
 
       <div class="space-y-1 text-sm text-slate-600" data-testid="payment-summary">
@@ -186,10 +180,25 @@ function submit() {
     </div>
 
     <template #footer>
-      <p class="mr-auto text-xs text-slate-600">{{ t('pos.exchangeRate', { rate: groupDigits(formatQuantity(rate)) }) }}</p>
-      <BaseButton :loading="busy" :disabled="Boolean(problem)" data-testid="payment-submit" @click="submit">
-        {{ t('pos.completeSale') }}
-      </BaseButton>
+      <div class="grid w-full gap-2 py-1 sm:grid-cols-2">
+        <BaseButton
+          :loading="busy"
+          :disabled="Boolean(problem)"
+          data-testid="payment-submit"
+          @click="submit(true)"
+        >
+          <BaseIcon name="print" class="size-5" />
+          {{ t('common.savePrint') }}
+        </BaseButton>
+        <BaseButton
+          variant="outline"
+          :disabled="busy || Boolean(problem)"
+          data-testid="payment-submit-only"
+          @click="submit(false)"
+        >
+          {{ t('common.saveOnly') }}
+        </BaseButton>
+      </div>
     </template>
   </BaseModal>
 </template>

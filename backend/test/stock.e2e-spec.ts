@@ -369,6 +369,77 @@ describe('Stock (e2e)', () => {
     });
   });
 
+  describe('DELETE /stock/in-history/:id', () => {
+    const stockIn = async (productId: string, quantity: string) => {
+      const response = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'ADJUSTMENT',
+          locationId: warehouseA.id,
+          reason: `delete test ${run}`,
+          lines: [{ productId, quantity }],
+        })
+        .expect(201);
+      return (response.body as { movements: Array<{ id: string }> })
+        .movements[0]!.id;
+    };
+
+    it('takes the stock back out and hides the entry', async () => {
+      const productId = await createProduct('del');
+      const id = await stockIn(productId, '5');
+
+      await asAdmin.delete(`/api/stock/in-history/${id}`).expect(204);
+      expect(await balance(warehouseA.id, productId)).toBe('0.000');
+      await asAdmin.get(`/api/stock/in-history/${id}`).expect(404);
+      await asAdmin.delete(`/api/stock/in-history/${id}`).expect(404);
+      const history = await asAdmin
+        .get(`/api/stock/in-history?search=E2E-${run}-del`)
+        .expect(200);
+      expect((history.body as { items: unknown[] }).items).toEqual([]);
+    });
+
+    it('removes a purchase too, so its supplier can be deleted', async () => {
+      const productId = await createProduct('bought');
+      const supplier = await asAdmin
+        .post('/api/suppliers')
+        .send({ code: `DEL-${run}`, name: `Delete test ${run}` })
+        .expect(201);
+      const supplierId = (supplier.body as { id: string }).id;
+      const response = await asAdmin
+        .post('/api/stock/in')
+        .send({
+          type: 'PURCHASE',
+          locationId: warehouseA.id,
+          supplierId,
+          updateCost: false,
+          lines: [{ productId, quantity: '3', unitCost: '2.00' }],
+        })
+        .expect(201);
+      const id = (response.body as { movements: Array<{ id: string }> })
+        .movements[0]!.id;
+
+      await asAdmin.delete(`/api/stock/in-history/${id}`).expect(204);
+      await asAdmin.delete(`/api/suppliers/${supplierId}`).expect(204);
+    });
+
+    it('refuses with 409, changing nothing, once some of the stock has left', async () => {
+      const productId = await createProduct('used');
+      const id = await stockIn(productId, '5');
+      await asAdmin
+        .post('/api/stock/out')
+        .send({
+          locationId: warehouseA.id,
+          reason: 'LOST',
+          lines: [{ productId: productId, quantity: '1' }],
+        })
+        .expect(201);
+
+      await asAdmin.delete(`/api/stock/in-history/${id}`).expect(409);
+      expect(await balance(warehouseA.id, productId)).toBe('4.000');
+      await asAdmin.get(`/api/stock/in-history/${id}`).expect(200);
+    });
+  });
+
   describe('GET /stock/products', () => {
     const ids: Record<'out' | 'low' | 'plenty', string> = {
       out: '',

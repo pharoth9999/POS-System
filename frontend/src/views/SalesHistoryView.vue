@@ -45,7 +45,8 @@ const rows = ref<Row[]>([])
 const search = ref('')
 const PERIODS = ['all', ...DASHBOARD_PERIODS] as const
 type Period = (typeof PERIODS)[number]
-const period = ref<Period>('all')
+/** The page opens on today's sales; "All dates" shows the rest. */
+const period = ref<Period>('today')
 const range = ref(dashboardRange('today'))
 const invalidRange = computed(
   () =>
@@ -63,6 +64,10 @@ const query = computed<SalesQuery>(() => ({
   ...(period.value === 'all' ? {} : { from: range.value.from, to: range.value.to }),
 }))
 const filtered = computed(() => Boolean(search.value.trim() || period.value !== 'all'))
+const emptyText = computed(() => {
+  if (!search.value.trim() && period.value === 'today') return t('salesHistory.emptyToday')
+  return t(filtered.value ? 'salesHistory.emptyFiltered' : 'salesHistory.empty')
+})
 const periodLabel = (option: Period) =>
   option === 'all' ? t('salesHistory.clearDate') : t(`dashboard.periods.${option}`)
 
@@ -253,7 +258,7 @@ watch(
           fill
           nowrap
           min-width="52rem"
-          :empty-text="filtered ? t('salesHistory.emptyFiltered') : t('salesHistory.empty')"
+          :empty-text="emptyText"
         >
           <template #cell-receiptNo="{ row }">
             <button

@@ -3,9 +3,12 @@
 
 ## What it does
 The cashier selects Pay, picks the payment method (Cash or KHQR), chooses the currency (Dollar or Riel), and enters the amount received. The API still accepts Bank, which was removed from the POS on 2026-12-11.
-The payment method and currency use rectangular icon tiles. A stronger border and soft gray background indicate the active choice. The white checkout dialog groups both currencies under the total and change, with the rate beside **Complete sale** at the bottom.
+The window has a light box with the total to pay (dollars, riel and the rate), tiles for the method and the currency
+(`BaseChoiceTabs`), the amount with quick-amount buttons, and two ways to finish: **Save & print receipt** (prints at once)
+and **Save without printing**. After printing, the "Sale complete" window stays open for another copy or paper size;
+without printing it isn't shown.
 Cash over the total shows the change in both currencies. When less than the total is received, the rest (total − received) can go on the
-member's debt by itself, with a line saying how much (no checkbox); that needs a chosen member, otherwise Complete sale stays off.
+member's debt by itself, with a line saying how much (no checkbox); that needs a chosen member, otherwise both save buttons stay off.
 The amount must be typed: 0 puts the whole sale on the member's debt.
 
 
@@ -17,12 +20,15 @@ The rule is `capQuantity()` in `utils/quantity.ts`; the backend still rejects a 
 Cards for products in the cart have a blue border and shadow. The **×** on the card removes that product from the cart.
 
 ## How it works
-- `components/pos/PaymentModal.vue` is the dialog; `PosView.vue` opens it and checks out with the tender it emits (`submit(payments)`).
+- `components/pos/PaymentModal.vue` is the dialog; `PosView.vue` opens it and checks out with the tender it emits (`submit(payments, print)`).
 - The numbers come from `utils/paymentMath.ts` `tenderSummary()`: the total in the chosen currency (USD, or whole riel at the current rate),
   change, `remainingUsd` (what goes on debt), whether the amount is valid (USD: at most 2 decimals; KHR: whole riel), and the tender to send.
 - One tender per sale: `{ method, currency, amount }`, or none when nothing was paid. The backend (`POST /sales`) recomputes everything and
   puts any shortfall on the member's debt (`creditAmount`); a walk-in buyer can't owe (400).
-- KHQR starts at the exact total and can't go over it (no change for a transfer). "Exact" fills the total for cash too.
+- KHQR starts at the exact total and can't go over it (no change for a transfer).
+"Exact" inside the amount box fills the total.
+- Quick amounts (`tenderQuickAmounts()`, cash only): 0 (all on the member's debt), then up to three round amounts above the total.
+- Enter in the amount box is Save & print.
 - Changing the currency clears the amount. An empty amount blocks the sale, so an untouched dialog never puts a sale on debt by accident.
 
 ## Limits
@@ -47,7 +53,7 @@ the receipt in `components/dashboard/SaleDetailsModal.vue` (shared with the dash
   `from` / `to` are Cambodia calendar days, both included.
 - Period filter (2026-12-28): the Dashboard's calendar `BaseSelect` (All dates + `DASHBOARD_PERIODS`: Today, Yesterday, Last week, Last month, Custom date range),
   ranges from `dashboardRange()` in `utils/dashboard.ts`. Custom dates shows From / To inputs; a start after the end shows
-  `reports.invalidRange` and loads nothing. Default: All dates.
+  `reports.invalidRange` and loads nothing. Default: Today (since 2026-12-31); an empty day says "No sales today yet."
 - The search box matches a receipt number **exactly** (the backend does an equality check), not a partial one.
 - Not filtered by cashier or shop: the backend list has no location filter, so it shows all sales.
 - Read only: voiding stays admin-only on the API and isn't on this page.

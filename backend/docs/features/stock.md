@@ -205,6 +205,13 @@ Two reads for the frontend's Stock → History page. Both read the ledger, not `
 - Suppliers, users and preview products are loaded in one query each for the page. No schema change.
 - Open to any user, like the other stock reads. Covered in `test/stock.e2e-spec.ts` ("GET /stock/in-history").
 
+**Deleting a stock in** (2026-12-31): `DELETE /stock/in-history/:id` (`StockService.deleteStockIn()`, ADMIN, 204).
+
+- The ledger is append-only, so nothing is erased there. Each movement gets a reversing `VOID` movement (`ref_type` `stock_movement`, `ref_id` = the original), and both history reads skip voided movements (`NOT_DELETED_SQL`). Same idea as voiding a sale.
+- A purchase's `purchases` and `purchase_lines` rows are deleted, so it no longer counts for the supplier (delete, last supplier, product usage). The audit log keeps what it held (`STOCK_IN_DELETE`).
+- 409, changing nothing, when a line is more than the location's *available* stock (already sold, transferred, written off, or held).
+- Not undone: product costs the purchase updated, and the price history rows.
+
 ## Why this way
 - **The ledger is the truth; `stock_levels` is a cache.** Every change inserts a `stock_movements` row and updates `stock_levels` in the same transaction, so `stock_levels.quantity` always equals `SUM(qty_change)` for that product and location. The DBML specifies this.
 - **One `/stock/in` endpoint with a `type`**, as the task asked. Purchases need a supplier, a currency and a `purchases` row; adjustments need a reason. Conditional validation (`@ValidateIf`) keeps that in one DTO.
