@@ -48,13 +48,19 @@ function setCurrency(currency: CreateDebtPaymentRequest['currency']) {
   form.value.amount = ''
 }
 
+/** Which button was pressed: only that one shows the spinner. */
+const printing = ref(true)
+function submit(print: boolean) {
+  printing.value = print
+  emit('submit', print)
+}
 function saveWithoutPrinting() {
-  if (formElement.value?.reportValidity()) emit('submit', false)
+  if (formElement.value?.reportValidity()) submit(false)
 }
 </script>
 
 <template>
-  <form ref="formElement" class="space-y-4" @submit.prevent="emit('submit', true)">
+  <form ref="formElement" class="space-y-4" @submit.prevent="submit(true)">
     <p class="text-sm text-slate-600">{{ t('debts.hint') }}</p>
     <slot />
     <div
@@ -130,11 +136,16 @@ function saveWithoutPrinting() {
     <BaseInput v-model="form.note" :label="t('debts.note')" optional :maxlength="500" />
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <div class="grid gap-2 border-t border-slate-200 pt-4 sm:grid-cols-2">
-      <BaseButton type="submit" :disabled="!member" :loading="saving">
-        <BaseIcon name="print" class="size-5" />
+      <BaseButton type="submit" :disabled="!member || saving" :loading="saving && printing">
+        <BaseIcon v-if="!(saving && printing)" name="print" class="size-5" />
         {{ t('common.savePrint') }}
       </BaseButton>
-      <BaseButton variant="outline" :disabled="!member || saving" @click="saveWithoutPrinting">
+      <BaseButton
+        variant="outline"
+        :disabled="!member || saving"
+        :loading="saving && !printing"
+        @click="saveWithoutPrinting"
+      >
         {{ t('common.saveOnly') }}
       </BaseButton>
     </div>

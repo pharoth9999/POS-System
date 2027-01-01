@@ -111,4 +111,19 @@ describe('PaymentModal', () => {
     await submit(w).trigger('click')
     expect(w.emitted('submit')![0]).toEqual([[], true])
   })
+
+  it.each([
+    ['payment-submit', 'payment-submit-only'],
+    ['payment-submit-only', 'payment-submit'],
+  ])('while paying, only the pressed button (%s) spins and both are off', async (pressed, other) => {
+    const w = await mountOpen()
+    await type(w, '200')
+    await w.get(`[data-testid="${pressed}"]`).trigger('click')
+    await w.setProps({ busy: true })
+    const button = (id: string) => w.get<HTMLButtonElement>(`[data-testid="${id}"]`)
+    expect(button(pressed).find('.animate-spin').exists()).toBe(true)
+    expect(button(other).find('.animate-spin').exists()).toBe(false)
+    expect(button(pressed).element.disabled).toBe(true)
+    expect(button(other).element.disabled).toBe(true)
+  })
 })
