@@ -151,32 +151,35 @@ onMounted(async () => {
     <section
       class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs"
     >
-      <div class="grid shrink-0 grid-cols-2 gap-3 p-4 md:flex md:flex-wrap md:items-end md:justify-end">
-        <p class="col-span-2 text-sm text-slate-500 md:mr-auto md:self-center">
+      <div class="flex shrink-0 flex-wrap items-end justify-end gap-3 p-4">
+        <p class="w-full text-sm text-slate-500 md:mr-auto md:w-auto md:self-center">
           {{ t('common.total') }} • {{ t('activity.count', pager.total.value) }}
         </p>
-        <div class="min-w-0 md:w-50">
-          <BaseSelect v-model="userId" :label="t('activity.person')" data-testid="activity-person">
-            <option value="">{{ t('activity.allPeople') }}</option>
-            <option v-for="user in users" :key="user.id" :value="user.id">
-              {{ user.fullName }}
-            </option>
-          </BaseSelect>
-        </div>
-        <div class="min-w-0 md:w-50">
-          <BaseSelect v-model="area" :label="t('activity.type')" data-testid="activity-type">
-            <option value="">{{ t('activity.allTypes') }}</option>
-            <option v-for="option in AUDIT_AREAS" :key="option" :value="option">
-              {{ t(`activity.areas.${option}`) }}
-            </option>
-          </BaseSelect>
-        </div>
-        <div class="col-span-2 min-w-0 md:w-50">
-          <BaseSelect v-model="period" :label="t('activity.date')" data-testid="activity-period">
-            <option v-for="option in ACTIVITY_PERIODS" :key="option" :value="option">
-              {{ periodLabel(option) }}
-            </option>
-          </BaseSelect>
+        <!-- The three filters share one row, smaller on a phone. -->
+        <div class="flex w-full gap-2 md:w-auto md:gap-3">
+          <div class="min-w-0 flex-1 md:w-50 md:flex-none">
+            <BaseSelect v-model="userId" :label="t('activity.person')" class="max-md:!gap-1 max-md:!px-2 max-md:!text-sm" data-testid="activity-person">
+              <option value="">{{ t('activity.allPeople') }}</option>
+              <option v-for="user in users" :key="user.id" :value="user.id">
+                {{ user.fullName }}
+              </option>
+            </BaseSelect>
+          </div>
+          <div class="min-w-0 flex-1 md:w-50 md:flex-none">
+            <BaseSelect v-model="area" :label="t('activity.type')" class="max-md:!gap-1 max-md:!px-2 max-md:!text-sm" data-testid="activity-type">
+              <option value="">{{ t('activity.allTypes') }}</option>
+              <option v-for="option in AUDIT_AREAS" :key="option" :value="option">
+                {{ t(`activity.areas.${option}`) }}
+              </option>
+            </BaseSelect>
+          </div>
+          <div class="min-w-0 flex-1 md:w-50 md:flex-none">
+            <BaseSelect v-model="period" :label="t('activity.date')" class="max-md:!gap-1 max-md:!px-2 max-md:!text-sm" data-testid="activity-period">
+              <option v-for="option in ACTIVITY_PERIODS" :key="option" :value="option">
+                {{ periodLabel(option) }}
+              </option>
+            </BaseSelect>
+          </div>
         </div>
         <template v-if="period === 'custom'">
           <div class="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-slate-700">
@@ -201,13 +204,12 @@ onMounted(async () => {
         <BaseButton
           v-if="filtered"
           variant="ghost"
-          class="col-span-2"
           data-testid="activity-clear"
           @click="clearFilters"
         >
           {{ t('activity.clear') }}
         </BaseButton>
-        <p v-if="invalidRange" role="alert" class="col-span-2 w-full text-sm text-red-700">
+        <p v-if="invalidRange" role="alert" class="w-full text-right text-sm text-red-700">
           {{ t('reports.invalidRange') }}
         </p>
       </div>

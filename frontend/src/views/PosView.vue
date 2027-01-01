@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
@@ -63,6 +63,15 @@ const selectedCategory = ref('')
 const sellUnit = ref<'main' | 'mini'>('main')
 const hasMiniProducts = computed(() => products.value.some((p) => p.miniPerUnit))
 const selectedMember = ref<Member | null>(null)
+/** Below `xl` the products and the cart are two steps; this is the cart one. */
+const showCart = ref(false)
+// Paid or cleared: back to the products.
+watch(
+  () => cart.isEmpty,
+  (empty) => {
+    if (empty) showCart.value = false
+  },
+)
 const memberCreateOpen = ref(false)
 const memberName = ref('')
 const memberPhone = ref('')
@@ -329,13 +338,14 @@ async function pay(payments: SaleTender[], print: boolean) {
     <div
       class="grid min-h-full grid-cols-1 auto-rows-min gap-3 p-2 pt-0 sm:p-3 sm:pt-0 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1.65fr)_minmax(22rem,0.9fr)] xl:grid-rows-1"
     >
-      <!-- Below xl the cart sits under the products: cap this panel at one screen so the product
-           grid scrolls on its own instead of stretching the page. -->
+      <!-- Below xl the products and the cart are two steps. This panel is one screen high, so the
+           product grid scrolls on its own and the cart button stays in view. -->
       <section
         class="flex max-h-[calc(100dvh-var(--app-header-h,4.25rem)-0.75rem)] min-h-[24rem] flex-col gap-3 overflow-hidden xl:max-h-none xl:min-h-0"
+        :class="showCart && 'max-xl:hidden'"
       >
         <div
-          class="relative z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-xl bg-white p-4 shadow-xs"
+          class="relative z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-xs sm:p-4"
         >
           <BaseSearchInput
             v-model="search"
@@ -376,9 +386,33 @@ async function pay(payments: SaleTender[], print: boolean) {
             {{ t('common.noData') }}
           </p>
         </div>
+        <BaseButton
+          v-if="!cart.isEmpty"
+          size="lg"
+          block
+          class="shrink-0 !justify-between xl:hidden"
+          data-testid="view-cart"
+          @click="showCart = true"
+        >
+          <span class="flex items-center gap-2">
+            <BaseIcon name="cart" class="size-5" />
+            {{ t('pos.viewCart') }} · {{ t('pos.itemCount', { count: cartItemCount }) }}
+          </span>
+          <span class="tabular-nums">{{ format(cart.total) }}</span>
+        </BaseButton>
       </section>
+      <button
+        v-if="showCart"
+        type="button"
+        class="inline-flex min-h-9 items-center gap-1 justify-self-start text-sm text-slate-500 hover:text-slate-800 xl:hidden"
+        data-testid="back-to-products"
+        @click="showCart = false"
+      >
+        <BaseIcon name="chevron-left" class="size-4" /> {{ t('pos.backToProducts') }}
+      </button>
       <section
         class="flex min-h-[24rem] flex-col overflow-hidden rounded-xl bg-white p-3 shadow-xs sm:p-4 xl:min-h-0"
+        :class="!showCart && 'max-xl:hidden'"
       >
         <div class="mb-4">
           <div class="mb-2 flex items-center justify-between">

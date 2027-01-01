@@ -193,25 +193,25 @@ async function confirmStatus() {
 </script>
 
 <template>
-  <section class="flex min-h-[36rem] flex-col gap-4 h-page">
+  <section class="flex min-h-[36rem] min-w-0 flex-col gap-4 h-page">
     <div v-if="listError" role="alert" class="flex flex-wrap items-center gap-3 text-red-700">
       {{ t(listError) }}
       <BaseButton variant="secondary" @click="load">{{ t('common.retry') }}</BaseButton>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xs">
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-300 p-4">
         <span class="text-sm text-slate-500" data-testid="supplier-count">
           {{ t('nav.suppliers') }} • {{ t('catalog.count', pager.total.value) }}
         </span>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
       <BaseButton :disabled="saving" @click="openForm()">
-        <BaseIcon name="add" class="size-4" />
-        {{ t('suppliers.add') }}
+        <BaseIcon name="add" class="size-5 sm:size-4" />
+        <span class="sr-only sm:not-sr-only">{{ t('suppliers.add') }}</span>
       </BaseButton>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('suppliers.searchPlaceholder')"
@@ -230,7 +230,7 @@ async function confirmStatus() {
         </BaseSelect>
 
       </div>
-      <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
+      <div class="mx-4 mb-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">
       <BaseTable
         :columns="columns"
         :rows="rows"
@@ -238,6 +238,7 @@ async function confirmStatus() {
         row-key="id"
         flush
         fill
+        min-width="36rem"
         :empty-text="search || status ? t('catalog.emptyFiltered') : ''"
       >
         <template #cell-code="{ row }">

@@ -382,6 +382,8 @@
     "browse": "browse"
   },
   "pos": {
+    "viewCart": "View cart",
+    "backToProducts": "Back to products",
     "searchCategories": "Search categories…",
     "noMatchingCategories": "No matching categories.",
     "search": "Search name, SKU or barcode",
@@ -435,6 +437,7 @@
     "unitMini": "Retail"
   },
   "common": {
+    "actionsFor": "Actions for {name}",
     "showThem": "Show them",
     "showAll": "Show all",
     "total": "Total",
@@ -584,6 +587,10 @@
       "history": "No transfers yet."
     },
     "create": {
+      "increase": "More {name}",
+      "chooseRoute": "Choose route",
+      "inTruck": "{count} product in the truck | {count} products in the truck",
+      "backToProducts": "Back to products",
       "back": "Back to transfers",
       "titleRequest": "Request stock",
       "titleSend": "Send without request",

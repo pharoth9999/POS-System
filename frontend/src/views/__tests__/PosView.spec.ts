@@ -134,6 +134,22 @@ describe('PosView', () => {
     expect(lastToast()).toBe('Some quantities were lowered to what is in stock.')
   })
 
+  it('on a phone, opens the cart from the bar and returns when it empties', async () => {
+    const w = await mountPos()
+    expect(w.find('[data-testid="view-cart"]').exists()).toBe(false)
+
+    await w.get(addProduct).trigger('click')
+    const bar = w.get('[data-testid="view-cart"]')
+    expect(bar.text()).toContain('View cart')
+    expect(bar.text()).toContain('$150.00')
+    await bar.trigger('click')
+    expect(w.find('[data-testid="back-to-products"]').exists()).toBe(true)
+
+    useCartStore().clear()
+    await flushPromises()
+    expect(w.find('[data-testid="back-to-products"]').exists()).toBe(false)
+  })
+
   it('uses buttons for payment and clearing the cart', async () => {
     const cart = useCartStore()
     cart.addItem({ productId: '7', name: 'Gas stove', unitPrice: '150.00' })

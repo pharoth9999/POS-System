@@ -206,7 +206,7 @@ onMounted(async () => {
         <h1 class="text-2xl font-bold text-slate-900">{{ t('stockHistory.title') }}</h1>
         <p class="text-sm text-slate-500" data-testid="history-count">{{ t('stockHistory.count', pager.total.value) }}</p>
       </header>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('stockHistory.search')"

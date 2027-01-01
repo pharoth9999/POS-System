@@ -209,14 +209,14 @@ async function confirmStatus() {
         >
           {{ t(`nav.${kind}`) }} • {{ t('catalog.count', pager.total.value) }}
         </span>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
       <BaseButton :disabled="saving" @click="openForm()">
-        <BaseIcon name="add" class="size-4" />
-        {{ t(`catalog.${kind}.add`) }}
+        <BaseIcon name="add" class="size-5 sm:size-4" />
+        <span class="sr-only sm:not-sr-only">{{ t(`catalog.${kind}.add`) }}</span>
       </BaseButton>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('catalog.search')"

@@ -31,7 +31,7 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <header
     ref="bar"
-    class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-2 py-2 sm:gap-3 sm:py-3 print:hidden"
+    class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-2 bg-slate-50 py-2 sm:gap-3 sm:py-3 print:hidden"
     :class="props.gutter ?? 'px-2 sm:px-4'"
   >
     <button
@@ -46,11 +46,12 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="min-w-0 flex-1" :aria-label="`${props.role} / ${props.page}`">
       <h1 class="truncate text-xl font-bold leading-7 text-slate-900 sm:text-2xl py-2">{{ props.page }}</h1>
     </div>
-    <div v-if="$slots.center" class="flex shrink-0 justify-center">
+    <!-- On a phone it takes its own line, so the rest stays on one. -->
+    <div v-if="$slots.center" class="flex shrink-0 justify-center max-sm:order-last max-sm:w-full">
       <slot name="center" />
     </div>
     <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2"
-      :class="$slots.center && 'flex-1'">
+      :class="$slots.center && 'sm:flex-1'">
       <slot />
     </div>
   </header>

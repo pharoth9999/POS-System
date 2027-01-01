@@ -13,6 +13,7 @@ import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import DebtPaymentForm from '@/components/debts/DebtPaymentForm.vue'
 import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
@@ -402,6 +403,25 @@ function onAction(row: Row, key: string) {
   else if (key === 'delete') deleteTarget.value = row
 }
 
+/** The ⋮ menu of a phone card (admin): what the three icons do in the table. */
+const cardActions = (row: Row): RowAction[] => [
+  { key: 'view', label: t('members.view'), icon: 'eye' },
+  { key: 'edit', label: t('catalog.edit'), icon: 'pencil', disabled: saving.value },
+  {
+    key: 'delete',
+    label: t('catalog.delete'),
+    icon: 'trash',
+    danger: true,
+    disabled: saving.value || hasDebt(row),
+    hint: hasDebt(row) ? t('members.hasDebtCannotDelete') : undefined,
+  },
+]
+
+function onCardAction(row: Row, key: string) {
+  if (key === 'view') viewMember(row)
+  else onAction(row, key)
+}
+
 async function confirmDelete() {
   const target = deleteTarget.value
   if (!target || saving.value) return
@@ -433,15 +453,15 @@ async function confirmDelete() {
         <p class="text-sm text-slate-500">
           {{ t('common.total') }} • {{ t('members.count', pager.total.value) }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
         <BaseButton variant="outline" @click="openPaymentDialog">{{ t('debts.pay') }}</BaseButton>
         <BaseButton :disabled="saving" @click="openForm()">
-          <BaseIcon name="add" class="size-4" />
-          {{ t('members.add') }}
+          <BaseIcon name="add" class="size-5 sm:size-4" />
+          <span class="sr-only sm:not-sr-only">{{ t('members.add') }}</span>
         </BaseButton>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="search"
           :label="t('members.search')"
@@ -498,21 +518,19 @@ async function confirmDelete() {
                   </span>
                 </span>
               </RouterLink>
+              <RowActionsMenu
+                v-if="auth.isAdmin"
+                :name="row.name"
+                :actions="cardActions(row)"
+                @select="onCardAction(row, $event)"
+              />
+              <!-- A cashier can only view: one button, no menu. -->
               <BaseIconButton
+                v-else
                 icon="eye"
                 :label="t('members.view')"
                 :name="row.name"
                 @click="viewMember(row)"
-              />
-              <RowEditDeleteActions
-                v-if="auth.isAdmin"
-                :name="row.name"
-                :disabled="saving"
-                deletable
-                :delete-disabled="hasDebt(row)"
-                :delete-title="hasDebt(row) ? t('members.hasDebtCannotDelete') : undefined"
-                @edit="onAction(row, 'edit')"
-                @delete="onAction(row, 'delete')"
               />
             </div>
             <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">

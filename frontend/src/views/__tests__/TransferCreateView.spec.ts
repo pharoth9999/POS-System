@@ -246,6 +246,32 @@ describe('TransferCreateView', () => {
     expect(wrapper.findAll('button[role="tab"]').map((b) => b.text())).not.toContain('Warehouse A')
   })
 
+  it('on a phone, goes from the truck button to the lines and back, and picks the route in a window', async () => {
+    const { wrapper, router } = await mountPage()
+    expect(wrapper.find('[data-testid="truck-button"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="route-button"]').trigger('click')
+    await wrapper.findAll('[data-testid="route-option"]')[1]!.trigger('click')
+    await flushPromises()
+    expect(stockService.allLevels).toHaveBeenLastCalledWith('2')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+    await card(wrapper, 'Hanuman').trigger('click')
+    const truck = wrapper.get('[data-testid="truck-button"]')
+    expect(truck.text()).toBe('1 product in the truck')
+    await truck.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.step).toBe('review')
+
+    await button(wrapper, 'More Hanuman').trigger('click')
+    expect(wrapper.text()).toContain('Total: 1 items • 2 units')
+
+    // Removing the last line leaves nothing to review.
+    await button(wrapper, 'Remove Hanuman').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.step).toBeUndefined()
+  })
+
   it('asks before a direct send too, then sends it', async () => {
     vi.mocked(transferService.sendDirect).mockResolvedValue({} as never)
     const { wrapper, router } = await mountPage('ADMIN', '/transfers/new?mode=send')

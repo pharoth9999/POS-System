@@ -382,6 +382,8 @@
     "browse": "ជ្រើសរើសពីឯកសារ"
   },
   "pos": {
+    "viewCart": "មើលកន្ត្រក",
+    "backToProducts": "ត្រឡប់ទៅទំនិញ",
     "searchCategories": "ស្វែងរកប្រភេទទំនិញ…",
     "noMatchingCategories": "រកមិនឃើញប្រភេទទំនិញដែលត្រូវគ្នា។",
     "search": "ស្វែងរកឈ្មោះ លេខកូដ ឬបាកូដ",
@@ -435,6 +437,7 @@
     "unitMini": "លក់រាយ"
   },
   "common": {
+    "actionsFor": "សកម្មភាពសម្រាប់ {name}",
     "showThem": "មើលទំនិញ",
     "showAll": "មើលទាំងអស់",
     "total": "សរុប",
@@ -584,6 +587,10 @@
       "history": "មិនទាន់មានការផ្ទេរនៅឡើយទេ។"
     },
     "create": {
+      "increase": "បន្ថែម {name}",
+      "chooseRoute": "ជ្រើសរើសផ្លូវផ្ទេរ",
+      "inTruck": "ទំនិញ {count} មុខលើឡាន | ទំនិញ {count} មុខលើឡាន",
+      "backToProducts": "ត្រឡប់ទៅទំនិញ",
       "back": "ត្រឡប់ទៅបញ្ជីផ្ទេរស្តុក",
       "titleRequest": "ស្នើសុំស្តុក",
       "titleSend": "ផ្ញើដោយគ្មានសំណើ",

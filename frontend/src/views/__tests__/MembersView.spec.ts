@@ -212,4 +212,19 @@ describe('MembersView', () => {
     expect(wrapper.text()).toContain('មាស')
     expect(wrapper.text()).toContain('ប្រាក់')
   })
+
+  it('keeps a phone card\'s actions in a ⋮ menu', async () => {
+    vi.mocked(memberService.list).mockResolvedValue({
+      items: [{ ...sampleMember, id: '2', name: 'Has Debt', debtBalance: '25.00' }],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    })
+    await mountView(Role.ADMIN, '/members')
+    await wrapper.get('button[aria-label="Actions for Has Debt"]').trigger('click')
+    await flushPromises()
+    const items = wrapper.findAll('[role="menuitem"]')
+    expect(items.map((item) => item.attributes('data-action'))).toEqual(['view', 'edit', 'delete'])
+    expect(items[2]!.attributes('disabled')).toBeDefined()
+    expect(items[2]!.text()).toContain('Cannot delete a member with unpaid debt.')
+    wrapper.unmount()
+  })
 })

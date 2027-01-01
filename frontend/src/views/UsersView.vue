@@ -12,6 +12,7 @@ import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
@@ -305,6 +306,26 @@ function deleteBlockedReason(row: User): string | undefined {
   return days ? t('common.deleteDaysLeft', { count: days }, days) : undefined
 }
 
+/** The ⋮ menu of a phone card: what the icons do in the table (delete only once deactivated). */
+function cardActions(row: User): RowAction[] {
+  const actions: RowAction[] = [
+    { key: 'edit', label: t('catalog.edit'), icon: 'pencil', disabled: saving.value },
+    { key: 'reset', label: t('users.resetPassword'), icon: 'key', disabled: saving.value },
+  ]
+  if (!row.isActive) {
+    const blocked = deleteBlockedReason(row)
+    actions.push({
+      key: 'delete',
+      label: t('catalog.delete'),
+      icon: 'trash',
+      danger: true,
+      disabled: saving.value || !!blocked,
+      hint: blocked,
+    })
+  }
+  return actions
+}
+
 function onAction(row: User, key: string) {
   if (key === 'edit') openEditDialog(row)
   else if (key === 'reset') openResetDialog(row)
@@ -340,14 +361,14 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         <p class="text-sm text-slate-500">
           {{ t('common.total') }} • {{ t('users.count', pager.total.value) }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
       <BaseButton @click="openCreateDialog">
-        <BaseIcon name="add" class="size-4" />
-        {{ t('users.addUser') }}
+        <BaseIcon name="add" class="size-5 sm:size-4" />
+        <span class="sr-only sm:not-sr-only">{{ t('users.addUser') }}</span>
       </BaseButton>
         </div>
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
           v-model="pager.search.value"
           :label="t('users.searchLabel')"
@@ -395,23 +416,11 @@ function displayLastLogin(value: User['lastLoginAt']): string {
                 <p class="truncate font-semibold text-slate-900">{{ row.fullName }}</p>
                 <p class="truncate text-sm text-slate-500">{{ row.username }}</p>
               </div>
-              <RowEditDeleteActions
+              <RowActionsMenu
                 :name="row.fullName"
-                :disabled="saving"
-                :deletable="!row.isActive"
-                :delete-disabled="!!deleteBlockedReason(row)"
-                :delete-title="deleteBlockedReason(row)"
-                @edit="onAction(row, 'edit')"
-                @delete="onAction(row, 'delete')"
-              >
-                <BaseIconButton
-                  icon="key"
-                  :label="t('users.resetPassword')"
-                  :name="row.fullName"
-                  :disabled="saving"
-                  @click="onAction(row, 'reset')"
-                />
-              </RowEditDeleteActions>
+                :actions="cardActions(row)"
+                @select="onAction(row, $event)"
+              />
             </div>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
               <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
@@ -521,7 +530,8 @@ function displayLastLogin(value: User['lastLoginAt']): string {
     >
       <form class="flex min-h-full flex-col" @submit.prevent="submitDialog">
         <p class="mb-6 text-sm text-slate-500">{{ t('users.description') }}</p>
-        <div class="space-y-4">
+        <!-- mb-4: the last field keeps its distance from the buttons' line. -->
+        <div class="mb-4 space-y-4">
         <template v-if="dialogMode === 'create'">
           <BaseInput
             v-model="form.username"

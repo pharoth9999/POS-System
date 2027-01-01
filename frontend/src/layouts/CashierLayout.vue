@@ -25,7 +25,6 @@ const LINKS: ReadonlyArray<{ name: string; label: string; icon: IconName }> = [
   { name: 'posStock', label: 'nav.stock', icon: 'stock' },
   { name: 'posTransfers', label: 'nav.transfers', icon: 'transfer' },
   { name: 'posMembers', label: 'nav.members', icon: 'member' },
-  { name: 'posSettings', label: 'nav.settings', icon: 'setting' },
 ]
 
 /** The sidebar item for this page: its own name, or meta.nav (e.g. posTransferNew → posTransfers). */
@@ -77,7 +76,7 @@ const { collapsed } = useSidebarCollapse()
       >
         <template #center><HeaderExchangeRate /></template>
         <LanguageSwitcher />
-        <span v-if="auth.user" class="mx-1 h-8 w-px shrink-0 bg-slate-300" aria-hidden="true" />
+        <span v-if="auth.user" class="mx-1 h-8 w-px shrink-0 bg-slate-300 max-sm:hidden" aria-hidden="true" />
         <UserMenu v-if="auth.user" />
       </AppHeader>
       <div class="min-h-0 flex-1" :class="route.meta.padded && 'p-3 pt-0 [--page-pad:0.75rem] sm:p-4 sm:pt-0 sm:[--page-pad:1rem] lg:p-6 lg:pt-0 lg:[--page-pad:1.5rem]'">

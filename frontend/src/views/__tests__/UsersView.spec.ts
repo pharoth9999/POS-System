@@ -115,6 +115,15 @@ describe('UsersView', () => {
     expect(userService.setActive).toHaveBeenCalledWith('1', { isActive: true })
   })
 
+  it("keeps a phone card's actions in a ⋮ menu", async () => {
+    await mountView()
+    await wrapper.get('button[aria-label="Actions for Alex Active"]').trigger('click')
+    await flushPromises()
+    // An active user has no delete: it opens only after deactivating.
+    const actions = wrapper.findAll('[role="menuitem"]').map((item) => item.attributes('data-action'))
+    expect(actions).toEqual(['edit', 'reset'])
+  })
+
   it('shows the count as "Total • N users"', async () => {
     await mountView()
     expect(wrapper.text()).toContain('Total • 12 users')
