@@ -485,7 +485,6 @@ onMounted(() => {
             v-if="activeTab === 'sales'"
             v-model="saleStatusFilter"
             :label="t('members.saleStatus')"
-            hide-label
             class="sm:!w-48"
           >
             <option value="">{{ t('transfers.list.allStatuses') }}</option>

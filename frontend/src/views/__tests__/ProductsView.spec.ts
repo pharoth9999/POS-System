@@ -111,7 +111,7 @@ async function choose(
 ) {
   const select = wrapper
     .findAll('button[role="combobox"]')
-    .find((b) => wrapper.get(`label[for="${b.attributes('id')}"]`).text() === label)!
+    .find((b) => b.attributes('aria-label') === label)!
   await select.trigger('click')
   await wrapper.get(`[role="option"][data-value="${value}"]`).trigger('click')
   await flushPromises()

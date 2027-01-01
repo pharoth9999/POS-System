@@ -345,7 +345,6 @@ async function exportProducts(format: string) {
           <BaseSelect
             v-model="exportFormat"
             :label="t('products.export')"
-            hide-label
             plain-placeholder
             :disabled="exporting"
             class="w-full sm:!w-40"
@@ -371,7 +370,6 @@ async function exportProducts(format: string) {
         <BaseSelect
           v-model="categoryId"
           :label="t('products.categoryFilter')"
-          hide-label
           :disabled="!catalogReady"
           class="w-full sm:!w-44"
         >
@@ -383,7 +381,6 @@ async function exportProducts(format: string) {
         <BaseSelect
           v-model="status"
           :label="t('catalog.status')"
-          hide-label
           class="w-full sm:!w-40"
         >
           <option value="">{{ t('catalog.statusAll') }}</option>

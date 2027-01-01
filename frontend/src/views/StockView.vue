@@ -382,9 +382,9 @@ async function saveStockOut() {
       <div class="flex shrink-0 flex-wrap items-center gap-3 p-4">
         <BaseSearchInput v-model="search" :label="t('stock.search')" :placeholder="t('stock.searchPlaceholder')" class="w-full min-w-0 sm:w-72" />
         <div class="hidden flex-1 sm:block" />
-        <BaseSelect v-model="category" :label="t('stock.allCategories')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
-        <BaseSelect v-if="showSupplier" v-model="supplierFilter" :label="t('stock.allSuppliers')" hide-label class="w-full sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
-        <BaseSelect v-model="stockStatus" :label="t('catalog.status')" hide-label class="w-full sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
+        <BaseSelect v-model="category" :label="t('stock.allCategories')" class="w-full sm:!w-44"><option value="">{{ t('stock.allCategories') }}</option><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></BaseSelect>
+        <BaseSelect v-if="showSupplier" v-model="supplierFilter" :label="t('stock.allSuppliers')" class="w-full sm:!w-44"><option value="">{{ t('stock.allSuppliers') }}</option><option v-for="supplier in tableSuppliers" :key="supplier.id" :value="supplier.id">{{ supplier.code }} · {{ supplier.name }}</option></BaseSelect>
+        <BaseSelect v-model="stockStatus" :label="t('catalog.status')" class="w-full sm:!w-40"><option value="">{{ t('catalog.statusAll') }}</option><option v-for="value in STATUS_FILTERS" :key="value" :value="value">{{ t(`products.stockStatus.${value}`) }}</option></BaseSelect>
       </div>
 
       <div class="mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300">

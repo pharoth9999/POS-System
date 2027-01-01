@@ -27,7 +27,9 @@ describe('BaseSelect', () => {
     expect(trigger.text()).toBe('Choose a fruit')
     expect(trigger.classes()).toContain('text-slate-400')
     expect(trigger.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.get('label').attributes('for')).toBe(trigger.attributes('id'))
+    // No visible label: the box is named for screen readers only.
+    expect(wrapper.find('label').exists()).toBe(false)
+    expect(trigger.attributes('aria-label')).toBe('Fruit')
 
     await trigger.trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('true')

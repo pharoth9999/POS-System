@@ -358,7 +358,6 @@ function displayLastLogin(value: User['lastLoginAt']): string {
         <BaseSelect
           v-model="sortBy"
           :label="t('users.sortLabel')"
-          hide-label
           class="sm:!w-52"
         >
           <option value="">{{ t('users.sortDefault') }}</option>

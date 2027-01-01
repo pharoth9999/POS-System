@@ -222,7 +222,6 @@ async function confirmStatus() {
         <BaseSelect
           v-model="status"
           :label="t('catalog.status')"
-          hide-label
           class="!text-sm sm:!w-48"
         >
           <option value="">{{ t('catalog.statusAll') }}</option>
