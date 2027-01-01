@@ -2,8 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
-import BaseButton from '@/components/base/BaseButton.vue'
-import BaseModal from '@/components/base/BaseModal.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/authStore'
 
 /** The "Log out?" confirmation: Yes ends the session and goes to the login page. */
@@ -24,11 +23,12 @@ async function logout() {
 </script>
 
 <template>
-  <BaseModal v-model:open="open" :title="t('auth.logout')" size="sm">
-    <p class="text-sm text-slate-600">{{ t('auth.logoutConfirm') }}</p>
-    <template #footer>
-      <BaseButton variant="secondary" @click="open = false">{{ t('common.no') }}</BaseButton>
-      <BaseButton @click="logout">{{ t('common.yes') }}</BaseButton>
-    </template>
-  </BaseModal>
+  <ConfirmDialog
+    v-model:open="open"
+    :title="t('auth.logout')"
+    :message="t('auth.logoutConfirm')"
+    :confirm-label="t('common.yes')"
+    :cancel-label="t('common.no')"
+    @confirm="logout"
+  />
 </template>

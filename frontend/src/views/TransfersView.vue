@@ -5,17 +5,18 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AlertBanner from '@/components/base/AlertBanner.vue'
 import ArrowText from '@/components/base/ArrowText.vue'
+import AddButton from '@/components/base/AddButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
-import BaseModal from '@/components/base/BaseModal.vue'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import ReceiveTransferModal from '@/components/transfers/ReceiveTransferModal.vue'
 import TransferDetailModal from '@/components/transfers/TransferDetailModal.vue'
 import TransferStatusBadge from '@/components/transfers/TransferStatusBadge.vue'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -78,12 +79,10 @@ const STATUSES = Object.values(TransferStatus).filter((value) => value !== Trans
 const status = ref<string>(STATUSES.find((value) => value === route.query.status) ?? '')
 /** '' = every route, else "WH_A>WH_B". */
 const routeFilter = ref('')
-const search = ref('')
+const search = useDebouncedSearch(pager)
 const locations = ref<Location[]>([])
-const transfers = ref<Transfer[]>([])
-const loading = ref(false)
-const pageError = ref('')
-let sequence = 0
+/** The list waits for the locations: the cashier's filter needs Shop C. */
+const locationsLoaded = ref(false)
 
 const receiveOpen = ref(false)
 const detailOpen = ref(false)
@@ -115,7 +114,8 @@ const routeOptions = computed(() =>
   })),
 )
 
-const listQuery = computed<TransferListQuery>(() => {
+const listQuery = computed<TransferListQuery | null>(() => {
+  if (!locationsLoaded.value) return null
   const chosen = routeOptions.value.find((option) => option.value === routeFilter.value)
   // The cashier works for Shop C only.
   const shopC = byCode.value.get('SHOP_C')
@@ -153,42 +153,37 @@ const inTransitOnly = computed(
 function toggleInTransitOnly() {
   const show = !inTransitOnly.value
   // Clear the other filters, so the table lists everything the banner counted.
-  clearTimeout(searchTimer)
   search.value = ''
   pager.search.value = ''
   routeFilter.value = ''
   status.value = show ? TransferStatus.IN_TRANSIT : ''
 }
 
-async function load() {
-  void countInTransit()
-  const current = ++sequence
-  loading.value = true
-  pageError.value = ''
-  try {
-    const page = await transferService.list(listQuery.value)
-    if (current !== sequence) return
-    transfers.value = page.items
-    pager.setMeta(page.meta)
-    // Keep an open detail in step after an action.
-    if (selected.value)
-      selected.value = page.items.find((item) => item.id === selected.value!.id) ?? selected.value
-  } catch (error: unknown) {
-    if (current !== sequence) return
-    pageError.value = t(toApiError(error).isNetworkError ? 'errors.network' : 'errors.unexpected')
-  } finally {
-    if (current === sequence) loading.value = false
-  }
-}
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(search, (value) => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    pager.resetToFirstPage()
-    pager.search.value = value.trim()
-  }, 300)
+const {
+  rows: transfers,
+  loading,
+  error: loadError,
+  load,
+} = usePagedList({
+  pager,
+  query: listQuery,
+  list: (query: TransferListQuery) => {
+    void countInTransit()
+    return transferService.list(query)
+  },
+  keepOnError: true,
 })
+const pageError = computed(() =>
+  loadError.value
+    ? t(toApiError(loadError.value).isNetworkError ? 'errors.network' : 'errors.unexpected')
+    : '',
+)
+// Keep an open detail in step after an action.
+watch(transfers, (items) => {
+  if (selected.value)
+    selected.value = items.find((item) => item.id === selected.value?.id) ?? selected.value
+})
+
 watch([status, routeFilter], pager.resetToFirstPage, { flush: 'sync' })
 onMounted(async () => {
   try {
@@ -196,7 +191,7 @@ onMounted(async () => {
   } catch {
     // The list still loads; without locations the route filter is empty.
   }
-  watch(listQuery, () => void load(), { immediate: true })
+  locationsLoaded.value = true
 })
 
 const transferRows = computed<TransferRow[]>(() =>
@@ -351,10 +346,7 @@ async function runConfirm() {
           <BaseButton v-if="isAdmin" variant="outline" @click="openForm('sendDirect')">
             {{ t('transfers.sendDirect') }}
           </BaseButton>
-          <BaseButton @click="openForm('request')">
-            <BaseIcon name="add" class="size-5 sm:size-4" />
-            <span class="sr-only sm:not-sr-only">{{ t('transfers.requestStock') }}</span>
-          </BaseButton>
+          <AddButton :label="t('transfers.requestStock')" @click="openForm('request')" />
         </div>
       </div>
       <AlertBanner
@@ -546,20 +538,16 @@ async function runConfirm() {
       </template>
     </TransferDetailModal>
 
-    <BaseModal v-model:open="confirmOpen" :title="confirm?.title ?? ''" size="sm">
+    <ConfirmDialog
+      v-model:open="confirmOpen"
+      :title="confirm?.title ?? ''"
+      :confirm-label="confirm?.label ?? ''"
+      :cancel-label="t('transfers.confirm.back')"
+      :variant="confirm?.variant"
+      :loading="confirming"
+      @confirm="runConfirm"
+    >
       <p class="text-slate-700">{{ confirm?.body }}</p>
-      <template #footer="{ close }">
-        <BaseButton variant="secondary" @click="close">{{
-          t('transfers.confirm.back')
-        }}</BaseButton>
-        <BaseButton
-          :variant="confirm?.variant ?? 'primary'"
-          :loading="confirming"
-          @click="runConfirm"
-        >
-          {{ confirm?.label }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+    </ConfirmDialog>
   </section>
 </template>

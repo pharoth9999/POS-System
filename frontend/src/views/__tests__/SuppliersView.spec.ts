@@ -93,7 +93,7 @@ describe('SuppliersView', () => {
     ])
     expect(wrapper.text()).toContain('ABV')
     expect(wrapper.text()).toContain('Angkor Beverages')
-    expect(wrapper.get('[data-testid="supplier-count"]').text()).toBe('Suppliers • 1 item')
+    expect(wrapper.get('[data-testid="catalog-count"]').text()).toBe('Suppliers • 1 item')
     expect(supplierService.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }))
   })
 

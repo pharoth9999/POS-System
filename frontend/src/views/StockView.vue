@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import AlertBanner from '@/components/base/AlertBanner.vue'
+import AddButton from '@/components/base/AddButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseImageViewer from '@/components/base/BaseImageViewer.vue'
@@ -364,7 +365,7 @@ async function saveStockOut() {
       </div>
       <div v-if="!readonly" class="ml-auto flex flex-wrap justify-end gap-2">
         <BaseButton variant="outline" data-testid="stock-history" @click="router.push({ name: 'stockHistory' })"><BaseIcon name="history" class="size-4" />{{ t('stockHistory.open') }}</BaseButton>
-        <BaseButton v-if="canEditStock" @click="beginStockIn"><BaseIcon name="add" class="size-5 sm:size-4" /><span class="sr-only sm:not-sr-only">{{ t('stock.stockIn') }}</span></BaseButton>
+        <AddButton :label="t('stock.stockIn')" v-if="canEditStock" @click="beginStockIn" />
       </div>
     </header>
 

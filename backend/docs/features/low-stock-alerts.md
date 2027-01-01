@@ -7,7 +7,7 @@
 - Every stock movement checks its resulting balance inside the movement transaction: sales, stock in/out, and transfers. `IN_TRANSIT` is excluded.
 - `low_stock_alerts` stores the active alert period per product and location. The first crossing queues one `LOW_STOCK` Telegram outbox row. Further movements while low do not create duplicates. Recovery above the threshold sets `cleared_at`; another drop reactivates the row and queues another message.
 - Changing the threshold re-evaluates existing balances in the settings transaction, activating or clearing alerts as needed.
-- Telegram delivery is asynchronous through `TelegramOutboxWorker`. Delivery errors use the existing retry schedule; after 10 attempts the row becomes FAILED and can be requeued with `POST /api/telegram/outbox/retry-failed`.
+- Telegram delivery is asynchronous through `TelegramOutboxWorker`. Delivery errors use the existing retry schedule; after 10 attempts the row becomes FAILED and can be requeued with SQL (see `telegram.md`).
 
 ## API
 

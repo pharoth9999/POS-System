@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource, EntityManager } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { paginate } from '../../common/dto/pagination.dto.js';
 import { CurrencyCode } from '../../common/enums/currency-code.enum.js';
 import {
@@ -16,7 +16,6 @@ import {
   toMoneyString,
 } from '../../common/money/money.js';
 import { toStockQuantity } from '../../common/mini-unit.js';
-import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { MembersService } from '../members/members.service.js';
@@ -67,7 +66,6 @@ export class SalesService {
     private readonly stock: StockService,
     private readonly members: MembersService,
     private readonly telegram: TelegramService,
-    private readonly audit: AuditService,
   ) {}
 
   create(dto: CreateSaleDto, cashier: AuthUser) {
@@ -315,67 +313,5 @@ export class SalesService {
       order: { id: 'ASC' },
     });
     return sale;
-  }
-
-  void(id: string, actorId: string) {
-    return this.db.transaction(async (manager: EntityManager) => {
-      const sale = await manager.findOne(Sale, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!sale) throw new NotFoundException(`Sale ${id} not found`);
-      if (sale.status === SaleStatus.VOIDED)
-        throw new ConflictException('Sale already voided');
-
-      // Increase balances in the same product lock order used by checkout.
-      const items = await manager.find(SaleItem, {
-        where: { saleId: id },
-        order: { productId: 'ASC' },
-      });
-      const ids = [...new Set(items.map((i) => i.productId))];
-      await this.stock.lockAvailable(manager, sale.locationId, ids);
-      const products = await this.products.findForStockChange(manager, ids, {
-        activeOnly: false,
-      });
-      for (const item of items) {
-        const product = products.get(item.productId)!;
-        await this.stock.move(manager, {
-          locationId: sale.locationId,
-          product: {
-            id: item.productId,
-            code: product.code,
-            buyPrice: item.unitCost,
-            miniPerUnit: product.miniPerUnit,
-          },
-          qtyChange: toStockQuantity(item.quantity, item.miniPerUnit, product),
-          type: MovementType.VOID,
-          refType: 'sale',
-          refId: id,
-          userId: actorId,
-        });
-      }
-      if (sale.memberId)
-        await this.members.reverseSale(
-          manager,
-          sale.memberId,
-          sale.total,
-          sale.creditAmount,
-        );
-      const reversal = {
-        status: SaleStatus.VOIDED,
-        voidedAt: new Date(),
-        voidedBy: actorId,
-      };
-      await manager.update(Sale, id, reversal);
-      await this.audit.record(manager, {
-        userId: actorId,
-        entity: 'sale',
-        entityId: id,
-        action: 'VOID',
-        before: { status: sale.status },
-        after: reversal,
-      });
-      return this.detail(id, manager);
-    });
   }
 }

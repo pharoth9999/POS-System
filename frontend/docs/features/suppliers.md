@@ -5,7 +5,7 @@
 Admins open **Catalog → Suppliers** (`/suppliers`) to see every supplier's code and name, search by either, filter All / Active / Inactive, add a supplier, edit its code or name, deactivate or reactivate it, and delete it while no purchase names it. For a supplier on purchases the trash button is disabled and its tooltip says "Used by N purchases. Deactivate it instead." The Stock in drawer's purchase dropdown lists active suppliers as "code · name".
 
 ## How it works
-- `views/SuppliersView.vue`, route `suppliers` in `router/index.ts`, listed under the Catalog group in `AdminLayout.vue` `NAV`.
+- `views/SuppliersView.vue` (renders `<CatalogManagement kind="suppliers" />`, the form is `components/catalog/SupplierForm.vue`), route `suppliers` in `router/index.ts`, listed under the Catalog group in `AdminLayout.vue` `NAV`.
 - Same layout as Categories and Units (`CatalogManagement.vue`): count + Add button row, toolbar with `BaseSearchInput` left and the status `BaseSelect` right, `BaseTable flush`, `BasePagination`, a centred `BaseModal` form, and confirm modals for (de)activation and delete. Rows use `<ActiveStatusButton>` and `<RowEditDeleteActions deletable>`. It doesn't reuse `CatalogManagement` itself, because that component is built around Khmer/English names and product counts.
 - `services/supplierService.ts`: `list(query)`, `active()` (all active suppliers, every page, `isActive=true`), `create({ code, name })`, `update(id, { code?, name?, isActive? })`, `remove(id)`. Types in `types/supplier.ts` (`SupplierListItem` = `Supplier` + `purchaseCount`).
 - Text: `suppliers.*` and `nav.suppliers` in `en.json` / `km.json`; the generic status, count and toast texts reuse `catalog.*`.
@@ -37,7 +37,7 @@ sequenceDiagram
 - Matches the other Catalog pages so admins see one pattern. Delete only for unused suppliers, because purchases reference suppliers (same rule as categories and units with products).
 
 ## Trade-offs
-- A separate page instead of extending `CatalogManagement`: a little duplicated layout, but no branching for a third entity shape inside the shared component.
+- Suppliers share `CatalogManagement` with Categories and Units (since 2027-01-01; before, it was a near-copy). What differs (service, columns, texts) is in `components/catalog/catalogKinds.ts`.
 
 ## Limits
 - None known.

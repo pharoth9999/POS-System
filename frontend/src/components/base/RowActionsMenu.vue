@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import type { IconName } from '@/components/base/icons'
+import { useClickOutside } from '@/composables/useClickOutside'
 
 /**
  * A ⋮ button holding one row's actions, for a phone card where a row of small icons is hard to
@@ -55,16 +56,21 @@ function choose(key: string) {
   emit('select', key)
 }
 
-function onOutside(event: Event) {
-  const target = event.target as Node
-  if (!trigger.value?.contains(target) && !menu.value?.contains(target)) close()
+useClickOutside(
+  () => open.value,
+  () => [trigger.value, menu.value],
+  () => close(),
+)
+
+/** The menu doesn't follow its button, so it closes when the page moves (not its own list). */
+function onReflow(event: Event) {
+  if (!(event.target instanceof Node && menu.value?.contains(event.target))) close()
 }
 
 function listen(on: boolean) {
   const method = on ? 'addEventListener' : 'removeEventListener'
-  document[method]('pointerdown', onOutside, true)
-  window[method]('scroll', onOutside, true)
-  window[method]('resize', onOutside)
+  window[method]('scroll', onReflow, true)
+  window[method]('resize', onReflow)
 }
 
 watch(open, listen)

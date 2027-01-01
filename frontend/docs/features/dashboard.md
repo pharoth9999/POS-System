@@ -110,7 +110,7 @@ The five recent transactions load the persisted tender details through the exist
 - **Print report:** a button in the Dashboard header (next to the date filters) prints the Dashboard for the chosen period on A4. It calls `printPage()` in `utils/print.ts`, which sets `<html data-print="page">` and an A4 `@page` rule, then `window.print()`. `assets/print.css` normally hides the whole app when printing (receipts teleport into `body`); in page mode it shows `#app` again and opens up fixed heights and scroll boxes so tables flow onto more pages. The sidebar, the top bar, the date filters and the "View all / View reports" links carry `print:hidden` (or a print rule in the view), so only the figures, chart and tables print, in colour.
 - **Filter period:** the row of period buttons (and the phone-size dropdown) became one `BaseSelect` with a calendar icon (`icon="calendar"`), labelled "Filter period" for screen readers. The box shows the chosen period (Today, Yesterday, This week, This month, Custom dates); Custom dates adds the From / To date fields next to it. The chosen dates still show under the Dashboard title. `ReportsView.spec.ts` checks the select and the custom fields.
 - **Reports in the sidebar:** removed from the admin `NAV`. The Reports page and route stay; the Dashboard's View reports, debt View all and Gross profit card open it. The `reports` route has `meta.nav: 'dashboard'`, so Dashboard stays highlighted there.
-- **Tests:** `ReportsView.spec.ts` checks the Print report button calls `printPage()`; `utils/__tests__/print.spec.ts` checks page mode and the A4 rule; `AdminLayout.spec.ts` checks the sidebar has no Reports item.
+- **Tests:** `DashboardView.spec.ts` checks the Print report button calls `printPage()`; `utils/__tests__/print.spec.ts` checks page mode and the A4 rule; `AdminLayout.spec.ts` checks the sidebar has no Reports item.
 - **Limits:** the printout is the screen layout, not a separate report design. Chrome's print preview is the place to check page breaks; I haven't checked them in the browser.
 
 ## Sales overview line chart
@@ -167,8 +167,8 @@ products sold for this period." Tests: `components/dashboard/__tests__/TopProduc
 
 **2026-12-28:** the four summary cards are plain figures, not buttons. Removed with them: the paged sales/transactions
 popup (`loadAll`, `BaseTable` + `BasePagination`), its receipt drawer (`SaleDetailsModal` stays, used by Sales history),
-and the jumps to Reports → Profit (Gross profit) and Stock → History (Total expenditure). The Reports page now has no
-link in the app; it opens at `/reports`.
+and the jumps to Reports → Profit (Gross profit) and Stock → History (Total expenditure). The Reports page then had no
+link in the app, and was deleted on 2027-01-01.
 
 
 ## 2026-12-28: custom dates use a wheel picker

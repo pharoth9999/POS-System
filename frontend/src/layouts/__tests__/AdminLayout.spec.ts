@@ -9,7 +9,6 @@ import { i18n } from '@/locales'
 const PAGES = [
   'dashboard',
   'salesHistory',
-  'reports',
   'products',
   'categories',
   'units',
@@ -85,13 +84,6 @@ describe('AdminLayout sidebar', () => {
     expect(labels.indexOf('Sales history')).toBe(labels.indexOf('Dashboard') + 1)
     const link = wrapper.findAll('nav a').find((a) => a.text() === 'Sales history')!
     expect(link.attributes('aria-current')).toBe('page')
-  })
-
-  it('has no Reports item: reports open from the Dashboard', async () => {
-    const { wrapper } = await mountAt('/dashboard')
-    const labels = wrapper.get('[data-testid="sidebar"]').findAll('a').map((a) => a.text())
-    expect(labels).toContain('Dashboard')
-    expect(labels).not.toContain('Reports')
   })
 
   it('opens and closes the group on click', async () => {

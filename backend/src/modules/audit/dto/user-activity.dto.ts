@@ -1,42 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsISO8601 } from 'class-validator';
-import { Optional } from '../../../common/decorators/optional.decorator.js';
-import { PaginationQueryDto } from '../../../common/dto/pagination.dto.js';
+import { ApiProperty } from '@nestjs/swagger';
 import { Role } from '../../../common/enums/role.enum.js';
-import { AUDIT_AREAS, type AuditArea } from '../audit-areas.js';
-
-export const ACTIVITY_DIRECTIONS = ['by', 'on'] as const;
-export type ActivityDirection = (typeof ACTIVITY_DIRECTIONS)[number];
-
-/** GET /users/:id/activity?direction=&area=&from=&page=&limit= */
-export class UserActivityQueryDto extends PaginationQueryDto {
-  @ApiPropertyOptional({
-    enum: ACTIVITY_DIRECTIONS,
-    default: 'by',
-    description:
-      'by = what this user did (audit_log.user_id). on = what was done to this user account (entity user, entity_id = the user).',
-  })
-  @Optional()
-  @IsIn(ACTIVITY_DIRECTIONS)
-  direction?: ActivityDirection;
-
-  @ApiPropertyOptional({
-    enum: Object.keys(AUDIT_AREAS),
-    description:
-      'Only this area (a group of audit entities, see audit-areas.ts)',
-  })
-  @Optional()
-  @IsIn(Object.keys(AUDIT_AREAS))
-  area?: AuditArea;
-
-  @ApiPropertyOptional({
-    example: '2026-12-04T17:00:00.000Z',
-    description: 'Only entries at or after this time (ISO 8601)',
-  })
-  @Optional()
-  @IsISO8601()
-  from?: string;
-}
 
 /** The user who made an audit entry. */
 export class AuditActorDto {
@@ -65,7 +28,7 @@ export class AuditTargetDto {
   nameEn: string | null;
 }
 
-/** One row of GET /activity and GET /users/:id/activity. */
+/** One row of GET /activity. */
 export class AuditEntryDto {
   @ApiProperty({ example: '512' })
   id: string;

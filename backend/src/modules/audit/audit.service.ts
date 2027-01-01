@@ -17,7 +17,6 @@ import type {
   AuditActorDto,
   AuditEntryDto,
   AuditTargetDto,
-  UserActivityQueryDto,
 } from './dto/user-activity.dto.js';
 import { AuditLog } from './entities/audit-log.entity.js';
 
@@ -74,26 +73,6 @@ export class AuditService {
         after: entry.after ?? null,
       }),
     );
-  }
-
-  /**
-   * A user's audit trail, newest first. `by`: what they did. `on`: what was done to their
-   * account (entity `user`). Each entry gets its actor and a readable target name.
-   */
-  async findForUser(
-    userId: string,
-    query: UserActivityQueryDto,
-  ): Promise<Paginated<AuditEntryDto>> {
-    const qb = this.logs.createQueryBuilder('a');
-    if (query.direction === 'on')
-      qb.where('a.entity = :entity AND a.entityId = :userId', {
-        entity: 'user',
-        userId,
-      });
-    else qb.where('a.userId = :userId', { userId });
-    if (query.area) this.inArea(qb, query.area);
-    if (query.from) qb.andWhere('a.createdAt >= :from', { from: query.from });
-    return this.page(qb, query);
   }
 
   /** Everyone's audit trail, newest first, filtered by person, area and Cambodia calendar days. */

@@ -36,13 +36,6 @@ describe('User activity (e2e)', () => {
     post: (url: string) => http().post(url).set('Cookie', adminCookie),
     patch: (url: string) => http().patch(url).set('Cookie', adminCookie),
   };
-  const activity = async (id: string, params = '') =>
-    (
-      await asAdmin
-        .get(`/api/users/${id}/activity?limit=100${params}`)
-        .expect(200)
-    ).body as { items: Entry[]; meta: { total: number } };
-
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -90,99 +83,6 @@ describe('User activity (e2e)', () => {
     await app.close();
   });
 
-  it('on: what was done to the account, newest first, with who did it and a readable target', async () => {
-    const { items } = await activity(userId, '&direction=on');
-
-    expect(items.map((entry) => entry.action)).toEqual([
-      'RESET_PASSWORD',
-      'UPDATE',
-      'CREATE',
-    ]);
-    for (const entry of items) {
-      expect(entry.entity).toBe('user');
-      expect(entry.actor).toMatchObject({ id: adminId });
-      expect(entry.target).toMatchObject({
-        code: username,
-        name: 'Activity Cashier 2',
-      });
-    }
-    const [reset, update] = items;
-    expect(update!.before).toMatchObject({ fullName: 'Activity Cashier' });
-    expect(update!.after).toMatchObject({ fullName: 'Activity Cashier 2' });
-    // The reset flag stays; nothing secret is ever returned.
-    expect(reset!.after).toEqual({ passwordReset: true });
-    expect(JSON.stringify(items)).not.toMatch(/passwordHash|\$2[aby]\$/);
-  });
-
-  it('by (the default): what the user did, e.g. signing in, filtered by area', async () => {
-    const { items } = await activity(userId);
-    expect(items.map((entry) => entry.action)).toEqual(['LOGIN']);
-    expect(items[0]).toMatchObject({
-      entity: 'auth',
-      actor: { id: userId, username },
-    });
-
-    const { items: signIns } = await activity(userId, '&area=signIn');
-    expect(signIns).toHaveLength(1);
-    const { items: none } = await activity(userId, '&area=products');
-    expect(none).toEqual([]);
-  });
-
-  it("lists the admin's own changes to other records, e.g. creating this user", async () => {
-    const { items } = await activity(adminId, '&area=users');
-    expect(items).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          action: 'CREATE',
-          entity: 'user',
-          entityId: userId,
-          target: expect.objectContaining({ code: username }),
-        }),
-      ]),
-    );
-  });
-
-  it('filters by time and pages the results', async () => {
-    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    expect(
-      (await activity(userId, `&direction=on&from=${future}`)).items,
-    ).toEqual([]);
-
-    const { body } = await asAdmin
-      .get(`/api/users/${userId}/activity?direction=on&page=2&limit=2`)
-      .expect(200);
-    expect(body.meta).toMatchObject({
-      page: 2,
-      limit: 2,
-      total: 3,
-      totalPages: 2,
-    });
-    expect(body.items.map((entry: Entry) => entry.action)).toEqual(['CREATE']);
-  });
-
-  it('rejects bad input, unknown users, and cashiers', async () => {
-    await asAdmin
-      .get(`/api/users/${userId}/activity?direction=sideways`)
-      .expect(400);
-    await asAdmin
-      .get(`/api/users/${userId}/activity?area=everything`)
-      .expect(400);
-    await asAdmin
-      .get(`/api/users/${userId}/activity?from=yesterday`)
-      .expect(400);
-    await asAdmin.get('/api/users/abc/activity').expect(400);
-    await asAdmin.get('/api/users/999999999/activity').expect(404);
-
-    const login = await http()
-      .post('/api/auth/login')
-      .send({ username, password: 'Cashier456!' })
-      .expect(200);
-    await http()
-      .get(`/api/users/${userId}/activity`)
-      .set('Cookie', cookieHeader(login.headers['set-cookie']))
-      .expect(403);
-  });
-
   describe('GET /activity (everyone)', () => {
     const all = async (params = '') =>
       (await asAdmin.get(`/api/activity?limit=100${params}`).expect(200))
@@ -202,6 +102,29 @@ describe('User activity (e2e)', () => {
       ).toMatchObject({ username, role: 'CASHIER' });
       const times = items.map((entry) => entry.createdAt);
       expect(times).toEqual([...times].sort().reverse());
+      expect(JSON.stringify(items)).not.toMatch(/passwordHash|\$2[aby]\$/);
+    });
+
+    it('names who changed an account and never returns a secret', async () => {
+      const { items } = await all(`&userId=${adminId}&area=users`);
+      const mine = items.filter((entry) => entry.entityId === userId);
+      expect(mine.map((entry) => entry.action)).toEqual([
+        'RESET_PASSWORD',
+        'UPDATE',
+        'CREATE',
+      ]);
+      for (const entry of mine) {
+        expect(entry.actor).toMatchObject({ id: adminId });
+        expect(entry.target).toMatchObject({
+          code: username,
+          name: 'Activity Cashier 2',
+        });
+      }
+      const [reset, update] = mine;
+      expect(update!.before).toMatchObject({ fullName: 'Activity Cashier' });
+      expect(update!.after).toMatchObject({ fullName: 'Activity Cashier 2' });
+      // The reset flag stays; nothing secret is ever returned.
+      expect(reset!.after).toEqual({ passwordReset: true });
       expect(JSON.stringify(items)).not.toMatch(/passwordHash|\$2[aby]\$/);
     });
 

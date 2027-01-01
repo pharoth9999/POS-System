@@ -20,7 +20,7 @@ const props = withDefaults(
     name?: string
     /** Text for the tooltip instead of the label, e.g. the reason a disabled delete is off. */
     hint?: string
-    tone?: 'brand' | 'red' | 'emerald'
+    tone?: 'brand' | 'red'
     disabled?: boolean
     iconClass?: string
   }>(),
@@ -31,7 +31,6 @@ defineEmits<{ click: [] }>()
 const TONES = {
   brand: 'text-brand-600 hover:bg-brand-50',
   red: 'text-red-600 hover:bg-red-50',
-  emerald: 'text-emerald-600 hover:bg-emerald-50',
 } as const
 
 const hintId = useId()

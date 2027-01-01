@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AddButton from '@/components/base/AddButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import MemberFields from '@/components/members/MemberFields.vue'
@@ -13,22 +14,22 @@ import BaseSearchInput from '@/components/base/BaseSearchInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
-import DebtPaymentForm from '@/components/debts/DebtPaymentForm.vue'
-import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
+import DebtPaymentModal from '@/components/debts/DebtPaymentModal.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
+import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useMoney } from '@/composables/useMoney'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
 import { debtService } from '@/services/debtService'
-import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
 import { useAuthStore } from '@/stores/authStore'
-import type { CreateDebtPaymentRequest, DebtPaymentResult, Member, TableColumn } from '@/types'
+import type { Member, TableColumn } from '@/types'
 import { money } from '@/utils/money'
-import { printReceipt } from '@/utils/print'
 
 type SortOption = '' | 'nameAsc' | 'spendDesc' | 'debtDesc' | 'visitsDesc'
 type Row = Member & { actions?: never }
@@ -42,13 +43,16 @@ const { format } = useMoney()
 const toast = useToast()
 const pager = usePagination({ limit: 10 })
 
-const members = ref<Member[]>([])
-const search = ref('')
+const search = useDebouncedSearch(pager)
+const {
+  rows: members,
+  loading,
+  error: loadError,
+  load,
+} = usePagedList({ pager, query: pager.query, list: memberService.list })
+const listError = computed(() => (loadError.value ? errorKey(loadError.value) : ''))
 const sortBy = ref<SortOption>('')
-const query = computed(() => pager.query.value)
-const loading = ref(false)
 const saving = ref(false)
-const listError = ref('')
 const formError = ref('')
 const formOpen = ref(false)
 const formMode = ref<FormMode>('create')
@@ -58,26 +62,15 @@ const createConfirmOpen = ref(false)
 const createConfirmed = ref(false)
 const clearConfirmOpen = ref(false)
 const paymentOpen = ref(false)
-const paymentSaving = ref(false)
-const paymentError = ref('')
-const paymentErrorStatus = ref<number | null>(null)
-const paymentResult = ref<DebtPaymentResult | null>(null)
 const paymentMembers = ref<Member[]>([])
 const paymentMemberSearch = ref('')
 const paymentMemberId = ref('')
 const paymentMemberPickerOpen = ref(false)
 const paymentMembersLoading = ref(false)
 const paymentMembersError = ref('')
-const exchangeRate = ref('')
-const paymentForm = ref<CreateDebtPaymentRequest>({
-  method: 'CASH',
-  currency: 'USD',
-  amount: '',
-  note: '',
-})
+const { rate: exchangeRate } = useExchangeRate()
 const form = ref({ name: '', phone: '' })
 const createDraft = ref({ name: '', phone: '' })
-let request = 0
 
 const detailRouteName = computed(() =>
   route.name === 'posMembers' ? 'posMemberDetail' : 'memberDetail',
@@ -154,37 +147,6 @@ function errorKey(error: unknown) {
   return isNetworkError ? 'errors.network' : 'errors.unexpected'
 }
 
-async function load() {
-  const current = ++request
-  loading.value = true
-  listError.value = ''
-  try {
-    const result = await memberService.list(query.value)
-    if (current !== request) return
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-      return
-    }
-    members.value = result.items
-  } catch (error: unknown) {
-    if (current !== request) return
-    members.value = []
-    listError.value = errorKey(error)
-  } finally {
-    if (current === request) loading.value = false
-  }
-}
-
-watch(search, (value, _, onCleanup) => {
-  const timer = setTimeout(() => {
-    pager.resetToFirstPage()
-    pager.search.value = value.trim()
-  }, 300)
-  onCleanup(() => clearTimeout(timer))
-})
-watch(query, () => void load(), { immediate: true })
-
 let paymentMemberRequest = 0
 async function loadPaymentMembers() {
   const current = ++paymentMemberRequest
@@ -223,12 +185,7 @@ function openPaymentDialog() {
   paymentMemberSearch.value = ''
   paymentMemberId.value = ''
   paymentMembers.value = []
-  exchangeRate.value = ''
-  void loadExchangeRate()
   paymentMemberPickerOpen.value = false
-  paymentError.value = ''
-  paymentErrorStatus.value = null
-  paymentForm.value = { method: 'CASH', currency: 'USD', amount: '', note: '' }
   paymentOpen.value = true
 }
 
@@ -259,65 +216,16 @@ function paymentMemberLabel(member: Member) {
   return `${member.name} · ${member.code} · ${balance}`
 }
 
-async function loadExchangeRate() {
+/** The payment was refused: the member's debt may have changed meanwhile. */
+async function refreshPaymentMember() {
+  if (!paymentMemberId.value) return
   try {
-    exchangeRate.value = (await exchangeRateService.current()).rate
+    const refreshed = await memberService.get(paymentMemberId.value)
+    paymentMembers.value = paymentMembers.value.map((member) =>
+      member.id === refreshed.id ? refreshed : member,
+    )
   } catch {
-    exchangeRate.value = ''
-  }
-}
-
-
-async function submitDebtPayment(print: boolean) {
-  const target = selectedPaymentMember.value
-  if (!target || paymentSaving.value) return
-  paymentSaving.value = true
-  paymentError.value = ''
-  paymentErrorStatus.value = null
-  try {
-    paymentResult.value = await debtService.pay(target.id, {
-      ...paymentForm.value,
-      amount: String(paymentForm.value.amount).trim(),
-      note: paymentForm.value.note?.trim() || undefined,
-    })
-    paymentOpen.value = false
-    toast.success(t('members.debtPaymentRecorded'))
-    await load()
-    if (!print) return
-    try {
-      await printReceipt('80mm')
-    } catch {
-      // Payment is saved; its receipt can be printed again from the member list.
-    }
-  } catch (cause) {
-    const apiError = toApiError(cause)
-    paymentError.value =
-      apiError.status === 409
-        ? 'debts.paymentConflict'
-        : apiError.status === 400
-          ? 'debts.paymentInvalid'
-          : apiError.status === 404
-            ? 'debts.endpointUnavailable'
-            : (apiError.status ?? 0) >= 500
-              ? 'debts.serverError'
-              : apiError.status === 401 || apiError.status === 403
-                ? 'debts.permissionDenied'
-                : apiError.isNetworkError
-                  ? 'errors.network'
-                  : apiError.status !== null
-                    ? 'debts.requestFailed'
-                    : 'debts.unknownRequestError'
-    paymentErrorStatus.value = apiError.status
-    try {
-      const refreshed = await memberService.get(target.id)
-      paymentMembers.value = paymentMembers.value.map((member) =>
-        member.id === refreshed.id ? refreshed : member,
-      )
-    } catch {
-      // Keep the selected member and last known balance if refreshing also fails.
-    }
-  } finally {
-    paymentSaving.value = false
+    // Keep the selected member and last known balance if refreshing also fails.
   }
 }
 
@@ -346,10 +254,6 @@ function closeForm(open = false) {
     if (formMode.value === 'create') createDraft.value = { ...form.value }
     formOpen.value = false
   }
-}
-
-function closeDelete(open = false) {
-  if (!open && !saving.value) deleteTarget.value = null
 }
 
 function confirmClearForm() {
@@ -455,10 +359,7 @@ async function confirmDelete() {
         </p>
         <div class="ml-auto flex flex-wrap justify-end gap-2">
         <BaseButton variant="outline" @click="openPaymentDialog">{{ t('debts.pay') }}</BaseButton>
-        <BaseButton :disabled="saving" @click="openForm()">
-          <BaseIcon name="add" class="size-5 sm:size-4" />
-          <span class="sr-only sm:not-sr-only">{{ t('members.add') }}</span>
-        </BaseButton>
+        <AddButton :label="t('members.add')" :disabled="saving" @click="openForm()" />
         </div>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
@@ -662,63 +563,41 @@ async function confirmDelete() {
       </form>
     </BaseModal>
 
-    <BaseModal v-model:open="createConfirmOpen" :title="t('members.add')" size="sm">
-      <p class="text-sm text-slate-600">{{ t('members.confirmCreate') }}</p>
-      <template #footer>
-        <BaseButton variant="secondary" @click="createConfirmOpen = false">
-          {{ t('common.no') }}
-        </BaseButton>
-        <BaseButton @click="createConfirmed = true; createConfirmOpen = false; save()">
-          {{ t('common.yes') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+    <ConfirmDialog
+      v-model:open="createConfirmOpen"
+      :title="t('members.add')"
+      :message="t('members.confirmCreate')"
+      :confirm-label="t('common.yes')"
+      :cancel-label="t('common.no')"
+      @confirm="createConfirmed = true; createConfirmOpen = false; save()"
+    />
 
-    <BaseModal
+    <ConfirmDialog
       v-model:open="clearConfirmOpen"
       :title="t('members.clearAll')"
-      size="sm"
-    >
-      <p class="text-sm text-slate-600">{{ t('members.clearAllConfirm') }}</p>
-      <template #footer>
-        <BaseButton variant="secondary" @click="clearConfirmOpen = false">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton @click="confirmClearForm">
-          {{ t('common.yes') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+      :message="t('members.clearAllConfirm')"
+      :confirm-label="t('common.yes')"
+      @confirm="confirmClearForm"
+    />
 
-    <BaseModal
+    <ConfirmDialog
       :open="!!deleteTarget"
       :title="t('members.delete')"
+      :message="t('members.deleteConfirm', { name: deleteTarget?.name ?? '' })"
+      :confirm-label="t('members.delete')"
+      variant="danger"
+      :loading="saving"
       :close-on-backdrop="false"
-      size="sm"
-      @update:open="closeDelete"
-    >
-      <p class="text-sm text-slate-600">
-        {{ t('members.deleteConfirm', { name: deleteTarget?.name ?? '' }) }}
-      </p>
-      <template #footer>
-        <BaseButton variant="secondary" :disabled="saving" @click="closeDelete()">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton variant="danger" :loading="saving" @click="confirmDelete">
-          {{ t('members.delete') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+      @update:open="deleteTarget = null"
+      @confirm="confirmDelete"
+    />
 
-    <BaseModal v-model:open="paymentOpen" :title="t('debts.payTitle')">
-      <DebtPaymentForm
-        v-model="paymentForm"
-        :member="selectedPaymentMember"
-        :rate="exchangeRate"
-        :saving="paymentSaving"
-        :error="paymentError ? t(paymentError, { status: paymentErrorStatus ?? '' }) : ''"
-        @submit="submitDebtPayment"
-      >
+    <DebtPaymentModal
+      v-model:open="paymentOpen"
+      :member="selectedPaymentMember"
+      @paid="load"
+      @failed="refreshPaymentMember"
+    >
           <div class="space-y-1">
             <label for="debt-member-search" class="block text-sm font-medium text-slate-700">
               {{ t('debts.selectMember') }} <RequiredMark />
@@ -789,12 +668,6 @@ async function confirmDelete() {
               </div>
             </div>
           </div>
-      </DebtPaymentForm>
-    </BaseModal>
-    <DebtPaymentReceiptPrint
-      v-if="paymentResult"
-      :result="paymentResult"
-      :cashier="auth.user?.full_name ?? ''"
-    />
+    </DebtPaymentModal>
   </section>
 </template>

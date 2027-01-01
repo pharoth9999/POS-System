@@ -13,22 +13,18 @@ import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import MetricCard from '@/components/base/MetricCard.vue'
 import MemberLevelBadge from '@/components/members/MemberLevelBadge.vue'
-import DebtPaymentForm from '@/components/debts/DebtPaymentForm.vue'
-import DebtPaymentReceiptPrint from '@/components/receipt/DebtPaymentReceiptPrint.vue'
+import DebtPaymentModal from '@/components/debts/DebtPaymentModal.vue'
 import { useExchangeRate } from '@/composables/useExchangeRate'
 import { useMoney } from '@/composables/useMoney'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
-import { debtService } from '@/services/debtService'
-import { exchangeRateService } from '@/services/exchangeRateService'
 import { memberService } from '@/services/memberService'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import type { CreateDebtPaymentRequest, DebtPaymentResult, MemberDebtPayment, MemberDetail, MemberLevel, MemberSale, TableColumn } from '@/types'
+import type { MemberDebtPayment, MemberDetail, MemberLevel, MemberSale, TableColumn } from '@/types'
 import { formatDate } from '@/utils/formatDate'
 import { nextLevel, unpaidReceiptCount } from '@/utils/memberSummary'
 import { money, toWholeMoneyString } from '@/utils/money'
-import { printReceipt } from '@/utils/print'
 import { formatQuantityGrouped } from '@/utils/quantity'
 
 type HistoryTab = 'sales' | 'debts'
@@ -58,18 +54,6 @@ const saving = ref(false)
 const editForm = ref({ name: '', phone: '' })
 const editError = ref('')
 const paymentOpen = ref(false)
-const paymentSaving = ref(false)
-const paymentError = ref('')
-const paymentErrorStatus = ref<number | null>(null)
-const paymentResult = ref<DebtPaymentResult | null>(null)
-const paymentExchangeRate = ref('')
-const paymentForm = ref<CreateDebtPaymentRequest>({
-  method: 'CASH',
-  currency: 'USD',
-  amount: '',
-  note: '',
-})
-
 const backRouteName = computed(() =>
   route.name === 'posMemberDetail' ? 'posMembers' : 'members',
 )
@@ -207,69 +191,14 @@ function setLimit(next: number) {
 
 function openDebtPayment() {
   if (!member.value || !money(member.value.debtBalance).gt(0)) return
-  paymentForm.value = { method: 'CASH', currency: 'USD', amount: '', note: '' }
-  paymentError.value = ''
-  paymentErrorStatus.value = null
   paymentOpen.value = true
-  paymentExchangeRate.value = ''
-  void loadPaymentExchangeRate()
 }
 
-async function loadPaymentExchangeRate() {
-  try {
-    paymentExchangeRate.value = (await exchangeRateService.current()).rate
-  } catch {
-    paymentExchangeRate.value = ''
-  }
-}
-
-
-async function submitDebtPayment(print: boolean) {
-  if (!member.value || paymentSaving.value) return
-  paymentSaving.value = true
-  paymentError.value = ''
-  paymentErrorStatus.value = null
-  try {
-    paymentResult.value = await debtService.pay(member.value.id, {
-      ...paymentForm.value,
-      amount: String(paymentForm.value.amount).trim(),
-      note: paymentForm.value.note?.trim() || undefined,
-    })
-    paymentOpen.value = false
-    activeTab.value = 'debts'
-    historySearch.value = ''
-    historyPage.value = 1
-    toast.success(t('members.debtPaymentRecorded'))
-    await load()
-    if (!print) return
-    try {
-      await printReceipt('80mm')
-    } catch {
-      // Payment is saved; the receipt can be printed again from the member page.
-    }
-  } catch (cause) {
-    const apiError = toApiError(cause)
-    paymentError.value =
-      apiError.status === 409
-        ? 'debts.paymentConflict'
-        : apiError.status === 400
-          ? 'debts.paymentInvalid'
-          : apiError.status === 404
-            ? 'debts.endpointUnavailable'
-            : (apiError.status ?? 0) >= 500
-              ? 'debts.serverError'
-              : apiError.status === 401 || apiError.status === 403
-                ? 'debts.permissionDenied'
-                : apiError.isNetworkError
-                  ? 'errors.network'
-                  : apiError.status !== null
-                    ? 'debts.requestFailed'
-                    : 'debts.unknownRequestError'
-    paymentErrorStatus.value = apiError.status
-    await load()
-  } finally {
-    paymentSaving.value = false
-  }
+function onPaid() {
+  activeTab.value = 'debts'
+  historySearch.value = ''
+  historyPage.value = 1
+  void load()
 }
 
 function openEdit() {
@@ -336,7 +265,6 @@ async function load() {
 
 watch(() => route.params.id, () => {
   paymentOpen.value = false
-  paymentResult.value = null
   void load()
 })
 async function loadLevels() {
@@ -671,20 +599,13 @@ function showMetric(index: number) {
       </form>
     </BaseModal>
 
-    <BaseModal v-model:open="paymentOpen" :title="t('debts.payTitle')">
-      <DebtPaymentForm
-        v-model="paymentForm"
-        :member="member"
-        :rate="paymentExchangeRate"
-        :saving="paymentSaving"
-        :error="paymentError ? t(paymentError, { status: paymentErrorStatus ?? '' }) : ''"
-        @submit="submitDebtPayment"
-      />
-    </BaseModal>
-    <DebtPaymentReceiptPrint
-      v-if="paymentResult"
-      :result="paymentResult"
-      :cashier="auth.user?.full_name ?? ''"
+    <!-- The key drops the last payment's receipt when another member opens. -->
+    <DebtPaymentModal
+      :key="String(route.params.id)"
+      v-model:open="paymentOpen"
+      :member="member"
+      @paid="onPaid"
+      @failed="load"
     />
   </section>
 </template>

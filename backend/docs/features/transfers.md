@@ -14,7 +14,7 @@ Stock moves Warehouse A → Warehouse B → Shop C, and nothing arrives without 
   The requested quantities are **held** at the sender, so nobody else can take them.
 - **Send:** the sender ships **exactly** what was asked for. The stock is "in transit" until it's received.
 - **Receive:** the receiver confirms what arrived in good condition. Missing or broken items are a shortage, with a reason and, for damage, a note saying what happened.
-- **Shortage:** written off on receipt (since 2026-12-11): `resolution` = `LOSS`, nothing stays in `IN_TRANSIT`. Older lines still `PENDING` can be resolved (`LOSS` / `RETURNED`) through the API; the screens no longer offer it.
+- **Shortage:** written off on receipt (since 2026-12-11): `resolution` = `LOSS`, nothing stays in `IN_TRANSIT`. The endpoints that listed and resolved older `PENDING` lines were removed on 2027-01-01, after the last two were written off.
 - **Direct send:** a sender can also ship without a request, e.g. a regular refill.
 - **Cancel:** the requester can take a request back until it's sent.
 
@@ -30,13 +30,11 @@ Only two routes exist: **WH_A → WH_B** and **WH_B → SHOP_C**. Every other pa
 | Send the request | `POST /api/transfers/:id/send` | Admin | Admin |
 | Send directly without a request | `POST /api/transfers` | Admin | Admin |
 | Confirm receipt | `POST /api/transfers/:id/receive` | Admin | Cashier (or admin) |
-| Resolve a shortage | `POST /api/transfers/lines/:lineId/resolve` | Admin | Admin |
 | List (`?status=&fromLocationId=&toLocationId=&search=&page=&limit=`; `search` = transfer code `TRF-2026-0012` / `12`, or a product code / name on any line), one transfer | `GET /api/transfers`, `GET /api/transfers/:id` | anyone logged in | anyone logged in |
-| Short lines waiting for a decision | `GET /api/transfers/shortages` | Admin | Admin |
 
 - Users have no location. The admin acts for Warehouses A and B, and the cashier acts for Shop C.
 - The admin can also act on B → C, for example when the cashier isn't there.
-- The cashier gets 403 on A → B, and on sending and resolving.
+- The cashier gets 403 on A → B, and on sending.
 
 Every write returns the whole transfer:
 - `fromLocation`, `toLocation`;
@@ -108,10 +106,8 @@ There's no photo upload; the note is the record.
 | Request / cancel | none (only the hold changes) |
 | Send (or direct send) | `TRANSFER_OUT` −`qty_sent` at the sender, `TRANSFER_IN` +`qty_sent` at `IN_TRANSIT` |
 | Receive | `TRANSFER_OUT` −`qty_received` at `IN_TRANSIT`, `TRANSFER_IN` +`qty_received` at the receiver (skipped when 0), and `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` for a short line. For an extra, first `TRANSFER_OUT` −extra at the sender and `TRANSFER_IN` +extra at `IN_TRANSIT` |
-| Resolve `LOSS` (older `PENDING` lines only) | `TRANSFER_LOSS` −`qty_short` at `IN_TRANSIT` |
-| Resolve `RETURNED` (older `PENDING` lines only) | `TRANSFER_RETURN` −`qty_short` at `IN_TRANSIT`, `TRANSFER_RETURN` +`qty_short` at the sender |
 
-The rule that matters: every location's `stock_levels` equals the sum of its movements, and `IN_TRANSIT` holds exactly what's on the road or not yet resolved.
+The rule that matters: every location's `stock_levels` equals the sum of its movements, and `IN_TRANSIT` holds exactly what's on the road.
 
 > **Changed from the 2026-12-03 design:** the design said receive takes `qty_sent` out of `IN_TRANSIT`, but also that the shortage stays there until resolved. Both can't be true, so receive takes out `qty_received` and resolving takes out the rest.
 
@@ -134,7 +130,7 @@ Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
 - Frontend: `views/TransfersView.vue` (admin `/transfers`, cashier `/pos/transfers`), `components/transfers/`. See `frontend/docs/features/transfers.md`.
 
 ## Behind the scenes
-- **Request path:** cookie parser → `JwtAuthGuard` (401) → `RolesGuard` (403 for a cashier on send, direct send, resolve and shortages) → `ValidationPipe` (400) → `ParseIdPipe` → `TransfersController` → `TransfersService`.
+- **Request path:** cookie parser → `JwtAuthGuard` (401) → `RolesGuard` (403 for a cashier on send and direct send) → `ValidationPipe` (400) → `ParseIdPipe` → `TransfersController` → `TransfersService`.
   The service runs the route check (400), and the cashier route check (403) for request, cancel and receive.
 - **A request, in SQL** (one transaction; before 2026-12-11; a request now also does the send's moves below):
   ```sql
@@ -153,7 +149,7 @@ Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
   The second waits until the first commits. It then reads the held sum again (each statement sees the latest commit in READ COMMITTED), finds 0 available, and gets 409.
   Stock out and direct send take the same locks. Sending updates the same rows. So "on hand ≥ held" always holds, and sending a request never fails.
 - **Locks on steps:** send, cancel and receive start with `SELECT ... FROM transfers WHERE id = $1 FOR UPDATE`, then check the status. Two people pressing "send" at once give one 200 and one 409.
-  Resolve locks the line the same way. Sender rows are always locked in product-id order, so two transfers can't deadlock.
+  Sender rows are always locked in product-id order, so two transfers can't deadlock.
 - **Balances:** `StockService.move()` raises with an atomic upsert (`INSERT ... ON CONFLICT DO UPDATE quantity = quantity + x`). It lowers with `UPDATE ... WHERE quantity >= x`, which can't go below 0.
   Then it inserts the `stock_movements` row. This is the same pattern as stock in and out.
 - **Database CHECKs back the rules up:**
@@ -169,10 +165,10 @@ Each step writes one `telegram_outbox` row (`kind = STOCK_TRANSFER`):
   | Case | Status |
   | --- | --- |
   | No or expired cookie | 401 |
-  | Cashier: send, direct send, resolve, shortages, or any A → B action | 403 |
+  | Cashier: send, direct send, or any A → B action | 403 |
   | Wrong route; inactive or IN_TRANSIT location; unknown or inactive product; a product twice; bad receive lines; reason or note rules | 400 |
   | Unknown location, transfer or line | 404 |
-  | Not enough available stock (message per line, e.g. `WH_A has only 70.000 TRF-1 available, 71 asked`); wrong status; shortage already resolved | 409 |
+  | Not enough available stock (message per line, e.g. `WH_A has only 70.000 TRF-1 available, 71 asked`); wrong status | 409 |
 
 ```mermaid
 sequenceDiagram
@@ -220,7 +216,7 @@ sequenceDiagram
 
 ## How to test
 - **Automated:** `npm run test:e2e` runs `test/transfers.e2e-spec.ts` against a real database:
-  - access and routes: 401, the wrong route 400, a cashier on A → B 403, a cashier can't send or see shortages;
+  - access and routes: 401, the wrong route 400, a cashier on A → B 403, a cashier can't send;
   - request within available: held up, available down, nothing moves;
   - over available: 409 with the amount; stock out and direct send can't use held stock;
   - send: exact amounts to `IN_TRANSIT`, hold released, a second send or a cancel after sending 409;
@@ -229,8 +225,7 @@ sequenceDiagram
   - two simultaneous requests for the same last stock: one 201, one 409;
   - short receive by the cashier on B → C:
     - every receive-body rule (missing line, no reason, OTHER without a note, reason on a full line);
-    - `RECEIVED_SHORT`, the whole sent amount leaves `IN_TRANSIT` (received + written off), `resolution` `LOSS`, and the line is not in the pending-shortages list;
-  - an older `PENDING` line (made with `legacyPending()`): resolve `LOSS` and `RETURNED`, each only once; a cashier can't resolve;
+    - `RECEIVED_SHORT`, the whole sent amount leaves `IN_TRANSIT` (received + written off), `resolution` `LOSS`;
   - direct send and receive;
   - more than sent: `RECEIVED_OVER`, the extra leaves the sender; 409 with nothing changed when the sender doesn't have it; short + extra lines give `RECEIVED_SHORT`;
   - every location's balance equals its movements, and nothing of the test products is left in `IN_TRANSIT`;
@@ -240,4 +235,3 @@ sequenceDiagram
   1. `POST /api/transfers/requests` with WH_A → WH_B and one line.
   2. `GET /api/stock?location_id=<WH_A>` shows `held`.
   3. `POST /api/transfers/{id}/send`, then `POST /api/transfers/{id}/receive` with fewer than sent, a reason and a note.
-  4. `GET /api/transfers/shortages`, then `POST /api/transfers/lines/{lineId}/resolve`.

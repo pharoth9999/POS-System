@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AddButton from '@/components/base/AddButton.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/base/BaseIcon.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -12,8 +13,10 @@ import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import ActiveStatusButton from '@/components/base/ActiveStatusButton.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 import RowActionsMenu, { type RowAction } from '@/components/base/RowActionsMenu.vue'
 import RowEditDeleteActions from '@/components/base/RowEditDeleteActions.vue'
+import { useDebouncedSearch, usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { toApiError } from '@/services/api'
@@ -43,9 +46,18 @@ const settings = useSettingsStore()
 const toast = useToast()
 const pager = usePagination({ limit: 10 })
 
-const users = ref<User[]>([])
-const loading = ref(false)
-const pageError = ref('')
+const search = useDebouncedSearch(pager)
+const {
+  rows: users,
+  loading,
+  error: loadError,
+  load: loadUsers,
+} = usePagedList({ pager, query: pager.query, list: userService.list, keepOnError: true })
+const pageError = computed(() =>
+  loadError.value
+    ? t(toApiError(loadError.value).isNetworkError ? 'errors.network' : 'errors.unexpected')
+    : '',
+)
 const dialogOpen = ref(false)
 const clearConfirmOpen = ref(false)
 const createConfirmOpen = ref(false)
@@ -64,8 +76,6 @@ const form = ref<UserForm>({
   newPassword: '',
   role: Role.CASHIER,
 })
-const requestSequence = ref(0)
-let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 const rows = computed<UserRow[]>(() => {
   const sorted = !sortBy.value
@@ -88,44 +98,6 @@ const columns = computed<TableColumn<UserRow>[]>(() => [
   { key: 'isActive', label: t('users.statusColumn'), align: 'center', class: 'w-[18%]' },
   { key: 'actions', label: t('users.actionsColumn'), align: 'center', class: 'w-[14%]' },
 ])
-
-async function loadUsers() {
-  const sequence = ++requestSequence.value
-  loading.value = true
-  pageError.value = ''
-  try {
-    const result = await userService.list(pager.query.value)
-    if (sequence !== requestSequence.value) return
-    users.value = result.items
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-    }
-  } catch (error: unknown) {
-    if (sequence !== requestSequence.value) return
-    const apiError = toApiError(error)
-    pageError.value = t(apiError.isNetworkError ? 'errors.network' : 'errors.unexpected')
-  } finally {
-    if (sequence === requestSequence.value) loading.value = false
-  }
-}
-
-watch(pager.search, () => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    const wasFirstPage = pager.page.value === 1
-    pager.resetToFirstPage()
-    if (wasFirstPage) void loadUsers()
-  }, 300)
-})
-
-watch([pager.page, pager.limit], () => void loadUsers())
-onMounted(() => {
-  void loadUsers()
-})
-onBeforeUnmount(() => {
-  if (searchTimer) clearTimeout(searchTimer)
-})
 
 function resetForm() {
   form.value = {
@@ -290,10 +262,6 @@ function requestDeleteUser(user: User) {
   deleteTarget.value = user
 }
 
-function closeDelete(open = false) {
-  if (!open && !saving.value) deleteTarget.value = null
-}
-
 /** You can't deactivate your own account while you're signed in with it. */
 function isSelfActive(row: User) {
   return row.id === auth.user?.id && row.isActive
@@ -362,15 +330,12 @@ function displayLastLogin(value: User['lastLoginAt']): string {
           {{ t('common.total') }} • {{ t('users.count', pager.total.value) }}
         </p>
         <div class="ml-auto flex flex-wrap justify-end gap-2">
-      <BaseButton @click="openCreateDialog">
-        <BaseIcon name="add" class="size-5 sm:size-4" />
-        <span class="sr-only sm:not-sr-only">{{ t('users.addUser') }}</span>
-      </BaseButton>
+      <AddButton :label="t('users.addUser')" @click="openCreateDialog" />
         </div>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 p-4">
         <BaseSearchInput
-          v-model="pager.search.value"
+          v-model="search"
           :label="t('users.searchLabel')"
           :placeholder="t('users.searchPlaceholder')"
           class="w-full sm:w-80"
@@ -400,7 +365,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       <div class="min-h-0 flex-1 overflow-y-auto p-4 md:hidden" :aria-busy="loading">
         <p v-if="loading" class="py-8 text-center text-sm text-slate-500">{{ t('common.loading') }}</p>
         <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-slate-500">
-          {{ t(pager.search.value ? 'users.noSearchResults' : 'users.noUsers') }}
+          {{ t(search ? 'users.noSearchResults' : 'users.noUsers') }}
         </p>
         <ul v-else class="space-y-3">
           <li
@@ -507,7 +472,7 @@ function displayLastLogin(value: User['lastLoginAt']): string {
           </div>
         </template>
         <template #empty>
-          {{ t(pager.search.value ? 'users.noSearchResults' : 'users.noUsers') }}
+          {{ t(search ? 'users.noSearchResults' : 'users.noUsers') }}
         </template>
       </BaseTable>
       </div>
@@ -603,50 +568,33 @@ function displayLastLogin(value: User['lastLoginAt']): string {
       </form>
     </BaseModal>
 
-    <BaseModal v-model:open="createConfirmOpen" :title="t('users.createTitle')" size="sm">
-      <p class="text-sm text-slate-600">{{ t('users.confirmCreate') }}</p>
-      <template #footer>
-        <BaseButton variant="secondary" @click="createConfirmOpen = false">{{ t('common.no') }}</BaseButton>
-        <BaseButton @click="createConfirmed = true; createConfirmOpen = false; submitDialog()">
-          {{ t('common.yes') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+    <ConfirmDialog
+      v-model:open="createConfirmOpen"
+      :title="t('users.createTitle')"
+      :message="t('users.confirmCreate')"
+      :confirm-label="t('common.yes')"
+      :cancel-label="t('common.no')"
+      @confirm="createConfirmed = true; createConfirmOpen = false; submitDialog()"
+    />
 
-    <BaseModal
+    <ConfirmDialog
       v-model:open="clearConfirmOpen"
       :title="t('users.clearAll')"
-      size="sm"
-    >
-      <p class="text-sm text-slate-600">{{ t('users.clearAllConfirm') }}</p>
-      <template #footer>
-        <BaseButton variant="secondary" @click="clearConfirmOpen = false">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton @click="confirmClearForm">
-          {{ t('common.yes') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+      :message="t('users.clearAllConfirm')"
+      :confirm-label="t('common.yes')"
+      @confirm="confirmClearForm"
+    />
 
-    <BaseModal
+    <ConfirmDialog
       :open="!!deleteTarget"
       :title="t('users.deleteUser')"
+      :message="t('users.deleteConfirm', { name: deleteTarget?.fullName ?? '' })"
+      :confirm-label="t('users.deleteUser')"
+      variant="danger"
+      :loading="saving"
       :close-on-backdrop="false"
-      size="sm"
-      @update:open="closeDelete"
-    >
-      <p class="text-sm text-slate-600">
-        {{ t('users.deleteConfirm', { name: deleteTarget?.fullName ?? '' }) }}
-      </p>
-      <template #footer>
-        <BaseButton variant="secondary" :disabled="saving" @click="closeDelete()">
-          {{ t('common.cancel') }}
-        </BaseButton>
-        <BaseButton variant="danger" :loading="saving" @click="deleteUser">
-          {{ t('users.deleteUser') }}
-        </BaseButton>
-      </template>
-    </BaseModal>
+      @update:open="deleteTarget = null"
+      @confirm="deleteUser"
+    />
   </section>
 </template>

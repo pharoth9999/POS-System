@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
-import { openModals } from '@/components/base/modalStack'
+import { useModalLayer } from '@/composables/useModalLayer'
 
 /**
  * Shows one image full screen on a dark backdrop, e.g. a product photo from its thumbnail.
@@ -19,42 +19,11 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
-const self = Symbol('image-viewer')
-let previouslyFocused: HTMLElement | null = null
+useModalLayer(open, closeButton)
 
 function close() {
   open.value = false
 }
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && openModals.at(-1) === self) close()
-}
-
-function release() {
-  const index = openModals.indexOf(self)
-  if (index >= 0) openModals.splice(index, 1)
-  if (!openModals.length) document.body.style.overflow = ''
-}
-
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    previouslyFocused = document.activeElement as HTMLElement | null
-    openModals.push(self)
-    document.addEventListener('keydown', onKeydown)
-    document.body.style.overflow = 'hidden'
-    await nextTick()
-    closeButton.value?.focus()
-  } else {
-    document.removeEventListener('keydown', onKeydown)
-    release()
-    previouslyFocused?.focus()
-  }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown)
-  release()
-})
 </script>
 
 <template>

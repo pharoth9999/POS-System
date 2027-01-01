@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useClickOutside } from '@/composables/useClickOutside'
 import BaseButton from '@/components/base/BaseButton.vue'
 import { reportService, type SalesReportRow } from '@/services/reportService'
 import { cambodiaToday, monthKey, revenueGeometry, smoothPath } from '@/utils/dashboard'
@@ -163,11 +164,12 @@ watch([activeIndex, chartWidth], async () => {
   placeTooltip()
 })
 let observer: ResizeObserver | undefined
-function dismissOutside(event: PointerEvent) {
-  if (event.target instanceof Node && !plot.value?.contains(event.target)) activeIndex.value = null
-}
+useClickOutside(
+  () => activeIndex.value !== null,
+  () => [plot.value],
+  () => (activeIndex.value = null),
+)
 onMounted(() => {
-  document.addEventListener('pointerdown', dismissOutside)
   if (typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(resize)
   if (plot.value) observer.observe(plot.value)
@@ -180,7 +182,6 @@ watch(plot, (element, previous) => {
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
-  document.removeEventListener('pointerdown', dismissOutside)
 })
 const hitWidth = computed(() => (right.value - LEFT) / Math.max(1, points.value.length - 1))
 </script>

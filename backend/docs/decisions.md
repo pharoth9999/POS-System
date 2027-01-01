@@ -119,7 +119,7 @@ The DB connection takes `DATABASE_URL`, or the `DB_*` parts when it isn't set. S
 **Reason:** The project owner asked for one versioned schema matching the agreed DBML. There was no production data yet, so starting
 the migration history over was cheaper than altering uuid ids to bigint in place.
 **Cost:** Existing local databases must be reset (`npm run db:reset`). User ids in the API are now numeric strings, not UUIDs.
-The schema has no discount fields, so the `percentDiscount` / `applyPercentDiscount` helpers are currently unused.
+The schema has no discount fields, so the `percentDiscount` / `applyPercentDiscount` helpers were unused (removed 2027-01-01).
 
 ## 2026-11-21: Authentication removed (to be rebuilt)
 **Decision:** All login code was removed: the auth module (login, refresh, logout, `/auth/me`), JWT, the global
@@ -171,7 +171,7 @@ confirmation) or `docker volume rm`. `127.0.0.1` binding keeps the dev database 
 ## 2026-12-11: A transfer shortage is written off on receipt
 **Decision:** when the receiver confirms less than was sent, the shortage is written off in the same transaction (`TRANSFER_LOSS` at `IN_TRANSIT`, line `resolution` = `LOSS`). There is no Write off / Return to sender step on the screens.
 **Reason:** the shop asked for it: a broken or missing item is a loss, and waiting for an admin left stock parked in transit. The reason and note are still required, so the record says what happened.
-**Consequences:** nothing stays in `IN_TRANSIT` after a receipt. `POST /transfers/lines/:lineId/resolve` and `GET /transfers/shortages` remain for lines still `PENDING` from before this change. Returning a shortage to the sender now needs a new transfer back.
+**Consequences:** nothing stays in `IN_TRANSIT` after a receipt. `POST /transfers/lines/:lineId/resolve` and `GET /transfers/shortages` remained for lines still `PENDING` from before this change (removed 2027-01-01). Returning a shortage to the sender now needs a new transfer back.
 
 ## 2026-12-11: A transfer request ships at once
 **Decision:** creating a request moves the stock sender → IN_TRANSIT immediately (status IN_TRANSIT); there is no REQUESTED waiting step, no Send and no Cancel for new requests. The receiver confirms what arrived as before.
@@ -193,3 +193,8 @@ Cashiers and admins set the active USD-to-KHR rate from POS Settings. Manual ent
 **Decision:** the receiver may confirm more than was sent. The extra leaves the sender's stock in the same transaction, and the transfer becomes `RECEIVED_OVER`. If the sender doesn't have the extra available, the receipt is refused (409).
 **Reason:** when 11 arrive and 10 were sent, the sender miscounted, and the extra item physically left its shelf. Adding it only at the receiver would create stock from nothing. The alternative, a second transfer for the extra, is easy to forget.
 **Trade-off:** a typing mistake can now move stock, so the receive window warns before confirming.
+
+## 2027-01-01: endpoints no screen used were removed
+**Decision:** removed `POST /sales/:id/void`, `GET /debts/summary`, `GET /members/:id/debts`, `GET /users/:id/activity`, the three `/telegram` admin endpoints, and the report endpoints behind the deleted Reports page (`/profit`, `/stock`, `/debts`, `/members`, all CSV).
+**Reason:** nothing in the app called them. The schema is unchanged: `sales.status = VOIDED` still exists and every total leaves such sales out.
+**Consequence:** the app can't cancel a completed sale. The last two `PENDING` shortages (transfers 29 and 37, 1 Blender each) were written off as `LOSS`, then `GET /transfers/shortages` and `POST /transfers/lines/:id/resolve` were removed too. Any other database must have no `PENDING` lines before it gets this version.

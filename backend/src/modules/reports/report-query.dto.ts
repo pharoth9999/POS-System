@@ -2,7 +2,6 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, Matches } from 'class-validator';
 import { Optional } from '../../common/decorators/optional.decorator.js';
-import { IsId } from '../../common/validators/is-id.validator.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -34,15 +33,6 @@ export class SalesReportQueryDto extends ReportRangeDto {
   @Optional()
   @IsIn(['hour', 'day', 'month'])
   groupBy: 'hour' | 'day' | 'month' = 'day';
-}
-
-export class StockReportQueryDto {
-  @ApiPropertyOptional({
-    description: 'Physical location ID. Omit for all warehouses and shops.',
-  })
-  @Optional()
-  @IsId()
-  locationId?: string;
 }
 
 export class DashboardQueryDto extends PaginationQueryDto {

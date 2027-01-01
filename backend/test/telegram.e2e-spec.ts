@@ -1,6 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
@@ -14,11 +13,6 @@ import {
   MAX_ATTEMPTS,
   TelegramOutboxWorker,
 } from './../src/modules/telegram/telegram-outbox.worker.js';
-
-const cookieHeader = (setCookie: string | string[] | undefined): string =>
-  (Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [])
-    .map((cookie) => cookie.split(';')[0]!)
-    .join('; ');
 
 interface Row {
   id: string;
@@ -34,15 +28,12 @@ describe('Telegram outbox (e2e)', () => {
   let app: INestApplication<App>;
   let db: DataSource;
   let worker: TelegramOutboxWorker;
-  let admin: string;
-  let cashier: string;
   let parked: string[] = [];
   const mine: string[] = [];
   const run = Date.now();
   const send =
     vi.fn<(threadId: number | null, html: string) => Promise<void>>();
 
-  const http = () => request(app.getHttpServer());
   const enqueue = async (kind: OutboxKind, extra = '') => {
     const payload =
       kind === OutboxKind.LOW_STOCK
@@ -108,34 +99,6 @@ describe('Telegram outbox (e2e)', () => {
          WHERE status = 'PENDING' RETURNING id`,
       )) as [Array<{ id: string }>, number]
     )[0].map((r) => r.id);
-
-    const login = await http()
-      .post('/api/auth/login')
-      .send({
-        username: process.env.ADMIN_USERNAME,
-        password: process.env.ADMIN_PASSWORD,
-      })
-      .expect(200);
-    admin = cookieHeader(login.headers['set-cookie']);
-    const username = `e2e_tg_cashier_${run}`;
-    await http()
-      .post('/api/users')
-      .set('Cookie', admin)
-      .send({
-        username,
-        fullName: 'TG Cashier',
-        password: 'Cashier123!',
-        role: 'CASHIER',
-      })
-      .expect(201);
-    cashier = cookieHeader(
-      (
-        await http()
-          .post('/api/auth/login')
-          .send({ username, password: 'Cashier123!' })
-          .expect(200)
-      ).headers['set-cookie'],
-    );
   });
 
   afterAll(async () => {
@@ -223,7 +186,7 @@ describe('Telegram outbox (e2e)', () => {
     });
   });
 
-  it(`gives up after ${MAX_ATTEMPTS} attempts (FAILED), and retry-failed queues it again`, async () => {
+  it(`gives up after ${MAX_ATTEMPTS} attempts (FAILED)`, async () => {
     const id = await enqueue(OutboxKind.LOW_STOCK, '-fail');
     await db.query(`UPDATE telegram_outbox SET attempts = $2 WHERE id = $1`, [
       id,
@@ -238,22 +201,6 @@ describe('Telegram outbox (e2e)', () => {
       attempts: MAX_ATTEMPTS,
       last_error: 'network: Telegram unreachable: ENOTFOUND',
     });
-
-    const status = await http()
-      .get('/api/telegram/status')
-      .set('Cookie', admin)
-      .expect(200);
-    expect(status.body).toMatchObject({ configured: true, sending: false });
-    expect(status.body.outbox.FAILED).toBeGreaterThanOrEqual(1);
-
-    const retried = await http()
-      .post('/api/telegram/outbox/retry-failed')
-      .set('Cookie', admin)
-      .expect(200);
-    expect(retried.body.requeued).toBeGreaterThanOrEqual(1);
-    expect(await row(id)).toMatchObject({ status: 'PENDING', attempts: 0 });
-    await worker.processBatch(100);
-    expect((await row(id)).status).toBe('SENT');
   });
 
   it('never sends a row twice when two batches run at once', async () => {
@@ -270,51 +217,5 @@ describe('Telegram outbox (e2e)', () => {
     expect(a + b).toBe(4);
     expect(send).toHaveBeenCalledTimes(4);
     for (const id of ids) expect((await row(id)).attempts).toBe(1);
-  });
-
-  describe('admin endpoints', () => {
-    it('are ADMIN only', async () => {
-      await http().get('/api/telegram/status').expect(401);
-      await http()
-        .get('/api/telegram/status')
-        .set('Cookie', cashier)
-        .expect(403);
-      await http()
-        .post('/api/telegram/test')
-        .set('Cookie', cashier)
-        .send({ topic: 'TRANSFER' })
-        .expect(403);
-    });
-
-    it('sends a test message to the chosen topic right away', async () => {
-      await http()
-        .post('/api/telegram/test')
-        .set('Cookie', admin)
-        .send({ topic: 'TRANSFER' })
-        .expect(200, { sent: true });
-      expect(send).toHaveBeenCalledWith(
-        worker.topicFor(OutboxKind.STOCK_TRANSFER),
-        expect.stringContaining('សារសាកល្បងពី POS'),
-      );
-      await http()
-        .post('/api/telegram/test')
-        .set('Cookie', admin)
-        .send({ topic: 'NOPE' })
-        .expect(400);
-    });
-
-    it("answers 502 with Telegram's reason when it refuses", async () => {
-      send.mockRejectedValueOnce(
-        new TelegramError(400, 'Bad Request: chat not found'),
-      );
-      const { body } = await http()
-        .post('/api/telegram/test')
-        .set('Cookie', admin)
-        .send({ topic: 'INVOICE' })
-        .expect(502);
-      expect(body.message).toBe(
-        'Telegram refused: Bad Request: chat not found',
-      );
-    });
   });
 });

@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiTags } from '@nestjs/swagger';
 import {
   ApiCookieSession,
   ApiErrorResponses,
@@ -14,14 +14,6 @@ import { DebtsService } from './debts.service.js';
 @Controller('debts')
 export class DebtsController {
   constructor(private readonly debtsService: DebtsService) {}
-
-  @Get('summary')
-  @ApiOkResponse({
-    description: 'Outstanding balance and lifetime debt repayment totals.',
-  })
-  summary() {
-    return this.debtsService.getSummary();
-  }
 
   @Get()
   @ApiPaginatedResponse(

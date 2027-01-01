@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
-import type { Category, Unit } from '@/types'
 
 /**
  * The add / edit form for a category or unit, shared by the Categories and Units pages and the
@@ -19,7 +18,7 @@ export interface CatalogEntryValues {
 const props = defineProps<{
   kind: 'categories' | 'units'
   /** The entry being edited, or null to add one. */
-  entry?: (Category | Unit) | null
+  entry?: { nameKm?: string; nameEn?: string | null } | null
   saving: boolean
   /** A translation key, e.g. 'catalog.duplicate'. */
   error?: string

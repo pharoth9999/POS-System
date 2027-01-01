@@ -15,7 +15,6 @@ A bad value returns 400. No session returns 401, and a cashier gets 403. An unkn
 
 ## How it works
 - `ActivityController` (`modules/audit/activity.controller.ts`) calls `AuditService.findAll(query)`.
-- `findAll()` and `findForUser()` (`GET /users/:id/activity`) share the same paging code, so both return the same entry shape.
 - Each entry has `actor` (id, username, fullName, role), `target` (code, name, nameEn, looked up when read) and `before` / `after` passed through `withoutSecrets()`.
 - A transfer's `target.code` is `TRF-<year>-<id>`. It was null before this change.
 

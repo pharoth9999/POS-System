@@ -12,6 +12,7 @@ import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import WheelDatePicker from '@/components/base/WheelDatePicker.vue'
 import { useAuditText } from '@/composables/useAuditText'
+import { usePagedList } from '@/composables/usePagedList'
 import { usePagination } from '@/composables/usePagination'
 import { useToast } from '@/composables/useToast'
 import { activityService } from '@/services/activityService'
@@ -43,11 +44,8 @@ const settings = useSettingsStore()
 const text = useAuditText()
 const pager = usePagination({ limit: 20 })
 
-const rows = ref<Row[]>([])
-const loading = ref(false)
 const users = ref<User[]>([])
 const selected = ref<AuditEntry | null>(null)
-let request = 0
 
 const userId = ref('')
 const area = ref<'' | AuditArea>('')
@@ -58,12 +56,23 @@ const invalidRange = computed(
 )
 const filtered = computed(() => Boolean(userId.value || area.value || period.value !== 'all'))
 
-const query = computed<ActivityQuery>(() => ({
-  ...pager.query.value,
-  ...(userId.value ? { userId: userId.value } : {}),
-  ...(area.value ? { area: area.value } : {}),
-  ...(period.value === 'custom' ? range.value : activityRange(period.value)),
-}))
+const query = computed<ActivityQuery | null>(() =>
+  invalidRange.value
+    ? null
+    : {
+        ...pager.query.value,
+        ...(userId.value ? { userId: userId.value } : {}),
+        ...(area.value ? { area: area.value } : {}),
+        ...(period.value === 'custom' ? range.value : activityRange(period.value)),
+      },
+)
+const { rows, loading } = usePagedList<Row, ActivityQuery>({
+  pager,
+  query,
+  list: activityService.list,
+  onError: (error) =>
+    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'activity.loadError')),
+})
 
 function periodLabel(option: ActivityPeriod) {
   if (option === 'all') return t('salesHistory.clearDate')
@@ -88,27 +97,6 @@ function shortDate(value: string) {
   return `${isToday ? t('dashboard.periods.today') : date(value)}, ${time(value)}`
 }
 
-async function load() {
-  const current = ++request
-  loading.value = true
-  try {
-    const result = await activityService.list(query.value)
-    if (current !== request) return
-    pager.setMeta(result.meta)
-    if (pager.page.value > pager.totalPages.value) {
-      pager.goTo(pager.totalPages.value)
-      return
-    }
-    rows.value = result.items
-  } catch (error: unknown) {
-    if (current !== request) return
-    rows.value = []
-    toast.error(t(toApiError(error).isNetworkError ? 'errors.network' : 'activity.loadError'))
-  } finally {
-    if (current === request) loading.value = false
-  }
-}
-
 function clearFilters() {
   userId.value = ''
   area.value = ''
@@ -124,18 +112,6 @@ watch(
   { flush: 'sync' },
 )
 watch([userId, area, period, range], pager.resetToFirstPage, { flush: 'sync', deep: true })
-watch(
-  query,
-  () => {
-    if (!invalidRange.value) return void load()
-    // Drop an answer still on its way: it belongs to the previous dates.
-    request++
-    loading.value = false
-    rows.value = []
-  },
-  { immediate: true },
-)
-
 onMounted(async () => {
   void text.loadNames()
   try {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseIcon from '@/components/base/BaseIcon.vue'
-import { openModals } from '@/components/base/modalStack'
+import { useModalLayer } from '@/composables/useModalLayer'
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -27,44 +27,13 @@ const props = withDefaults(
 const { t } = useI18n()
 const titleId = useId()
 const panel = useTemplateRef<HTMLDivElement>('panel')
-let previouslyFocused: HTMLElement | null = null
-const self = Symbol('modal')
+useModalLayer(open, panel)
 
 const WIDTHS = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl', xl: 'max-w-4xl' }
 
 function close() {
   open.value = false
 }
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && openModals.at(-1) === self) close()
-}
-
-function release() {
-  const index = openModals.indexOf(self)
-  if (index >= 0) openModals.splice(index, 1)
-  if (!openModals.length) document.body.style.overflow = ''
-}
-
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    previouslyFocused = document.activeElement as HTMLElement | null
-    openModals.push(self)
-    document.addEventListener('keydown', onKeydown)
-    document.body.style.overflow = 'hidden'
-    await nextTick()
-    panel.value?.focus()
-  } else {
-    document.removeEventListener('keydown', onKeydown)
-    release()
-    previouslyFocused?.focus()
-  }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown)
-  release()
-})
 </script>
 
 <template>
