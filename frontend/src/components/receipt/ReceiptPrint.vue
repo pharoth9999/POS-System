@@ -86,7 +86,9 @@ function receiptQuantity(value: string) {
           <td class="receipt-index">{{ index + 1 }}</td>
           <td class="receipt-item-name">
             <span v-if="line.code" class="receipt-product-code">{{ line.code }}</span>
-            <span class="receipt-product-name">{{ line.name }}</span>
+            <span class="receipt-product-name"
+              >{{ line.name }}<template v-if="line.unit"> ({{ line.unit }})</template></span
+            >
           </td>
           <td class="receipt-quantity tabular">{{ receiptQuantity(line.quantity) }}</td>
           <td class="receipt-amount tabular">{{ money(line.lineTotal) }}</td>

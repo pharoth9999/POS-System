@@ -55,3 +55,8 @@ export function moneyAtLeast(a: MoneyInput, b: MoneyInput): boolean {
 export function toWholeMoneyString(value: MoneyInput): string {
   return money(value).toFixed(0, Decimal.ROUND_HALF_UP)
 }
+
+/** What one mini unit costs: the main unit's cost ÷ how many it holds, unrounded ("0.325"). */
+export function miniUnitCost(buyPrice: MoneyString, perUnit: string): string {
+  return money(buyPrice).dividedBy(perUnit).toString()
+}

@@ -1,5 +1,6 @@
 import type { IsoDateString, PaginationQuery, QuantityString } from './api'
 import type { Location } from './location'
+import type { MiniUnitProduct } from './product'
 
 /** backend: modules/transfers/entities/transfer.entity.ts */
 export const TransferStatus = {
@@ -43,6 +44,7 @@ export interface TransferProduct {
   thumbnailUrl?: string | null
   /** The product's unit (joined by the transfer detail query). */
   unit?: { id: string; nameKm: string; nameEn: string | null; abbreviation: string | null } | null
+  miniUnit?: MiniUnitProduct['miniUnit']
 }
 
 export interface TransferLine {
@@ -50,6 +52,8 @@ export interface TransferLine {
   transferId: string
   productId: string
   product: TransferProduct
+  /** Set = the quantities count mini units; null = main units (also from before it had one). */
+  miniPerUnit?: number | null
   /** Null for a direct send. */
   qtyRequested: QuantityString | null
   /** Null until sent. */

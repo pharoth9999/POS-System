@@ -43,6 +43,7 @@ the module's own folder and other modules' exported services. Use what exists. I
   enums `Role`, `CurrencyCode`, `PaymentMethod`, `@Optional()`, money helpers (`money/money.ts`),
   `PaginationQueryDto` + `paginate()`, `CatalogQueryDto` (adds `isActive`), filters.
   `@BooleanQuery()` (`decorators/`) for a `true`/`false` query param (implicit conversion would read "false" as true).
+  Mini units (`mini-unit.ts`): `stockPerUnit()`, `toStockQuantity()`, `stockText()`. Stock is counted in the smallest unit and costs are per main unit; read `docs/features/mini-units.md` before touching quantities or costs.
   Sale and stock lines use `ProductQuantityDto` (productId and quantity).
   DTO validators (`validators/`): `@IsId()`, `@IsQuantity()`, `@IsMoneyAmount()`, `@IsDecimalString()`.
   They take decimals as strings and reject JSON numbers.

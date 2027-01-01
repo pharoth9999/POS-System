@@ -21,7 +21,7 @@ import { saleService } from '@/services/saleService'
 import { stockService } from '@/services/stockService'
 import { locationService } from '@/services/locationService'
 import { useAuthStore } from '@/stores/authStore'
-import { useCartStore } from '@/stores/cartStore'
+import { type CartLine, cartLineKey, useCartStore } from '@/stores/cartStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type {
   Category,
@@ -39,7 +39,11 @@ import {
   capQuantity,
   formatQuantity,
   formatQuantityGrouped,
+  inStockUnits,
   quantityGreaterThan,
+  sumQuantities,
+  unitName,
+  wholeUnits,
 } from '@/utils/quantity'
 
 const { t, locale } = useI18n()
@@ -80,9 +84,19 @@ const totalKhr = computed(() => {
 const skuByProductId = computed(
   () => new Map(products.value.map((product) => [product.id, product.code])),
 )
-const cartQuantityByProductId = computed(
-  () => new Map(cart.lines.map((line) => [line.productId, line.quantity])),
-)
+/** What the cart takes from each product's stock: its case line and can line together. */
+const cartQuantityByProductId = computed(() => {
+  const taken = new Map<string, string>()
+  for (const line of cart.lines)
+    taken.set(
+      line.productId,
+      sumQuantities([
+        taken.get(line.productId) ?? '0',
+        inStockUnits(line.quantity, line.miniPerUnit, line.mini),
+      ]),
+    )
+  return taken
+})
 const cartItemCount = computed(() =>
   cart.lines.reduce((count, line) => count + Number(line.quantity), 0),
 )
@@ -132,45 +146,72 @@ async function loadProducts() {
     products.value = catalog
     available.value = Object.fromEntries(catalog.map((product) => [product.id, product.available]))
     // The cart outlives the page (Pinia): lower any line that is now above the shop's stock.
-    const lowered = cart.lines.flatMap((line) => {
-      const next = capQuantity(line.quantity, available.value[line.productId] ?? '0')
-      return next?.capped ? [{ productId: line.productId, quantity: next.quantity }] : []
-    })
-    for (const line of lowered) cart.setQuantity(line.productId, line.quantity)
-    if (lowered.length > 0) toast.error(t('pos.cartLowered'))
+    // One by one: lowering a product's case line can leave enough for its can line.
+    let lowered = false
+    for (const line of cart.lines) {
+      const next = capQuantity(line.quantity, lineMax(line))
+      if (!next?.capped) continue
+      cart.setQuantity(cartLineKey(line), next.quantity)
+      lowered = true
+    }
+    if (lowered) toast.error(t('pos.cartLowered'))
   } catch (e) {
     error.value = errorText(e)
   }
 }
+/**
+ * The most this line can sell, in its own unit: the shop's stock minus what the product's other
+ * line takes. Only whole cases when the product is also sold by the can.
+ */
+function lineMax(line: CartLine) {
+  const others = cart.lines
+    .filter((l) => l.productId === line.productId && l.mini !== line.mini)
+    .map((l) => inStockUnits(l.quantity, l.miniPerUnit, l.mini))
+  const free = addQuantity(available.value[line.productId] ?? '0', `-${sumQuantities(others)}`)
+  return line.miniPerUnit && !line.mini ? wholeUnits(free, line.miniPerUnit) : free
+}
 /** Sets a cart line's quantity, never above what the shop has in stock. */
-function setLineQuantity(productId: string, value: string, input?: HTMLInputElement) {
-  const line = cart.lines.find((l) => l.productId === productId)
-  const max = available.value[productId] ?? '0'
+function setLineQuantity(line: CartLine, value: string, input?: HTMLInputElement) {
+  const key = cartLineKey(line)
+  const max = lineMax(line)
   const next = capQuantity(value, max)
   if (!next) {
-    if (input && line) input.value = line.quantity
+    if (input) input.value = line.quantity
     return
   }
   if (next.capped) toast.error(t('pos.onlyAvailable', { count: formatQuantity(max) }))
-  cart.setQuantity(productId, next.quantity)
+  cart.setQuantity(key, next.quantity)
   // The store may keep the same value (e.g. 1000 → 5 when it was already 5): show it again.
-  if (input) input.value = cart.lines.find((l) => l.productId === productId)?.quantity ?? ''
+  if (input) input.value = cart.lines.find((l) => cartLineKey(l) === key)?.quantity ?? ''
 }
 /** What is still free to sell: the shop's stock minus what is already in the cart. */
 function remainingStock(productId: string) {
   const inCart = cartQuantityByProductId.value.get(productId) ?? '0'
   return addQuantity(available.value[productId] ?? '0', `-${inCart}`)
 }
-function canAddProduct(productId: string) {
-  return quantityGreaterThan(remainingStock(productId), '0')
+function canAddProduct(p: Product, mini: boolean) {
+  const left = remainingStock(p.id)
+  return quantityGreaterThan(p.miniPerUnit && !mini ? wholeUnits(left, p.miniPerUnit) : left, '0')
 }
 
-function add(p: Product) {
-  if (!canAddProduct(p.id)) {
+/** Adds one: a case, or a can (`mini`) at its own price on its own line. */
+function add(p: Product, mini = false) {
+  if (!canAddProduct(p, mini)) {
     toast.error(t('pos.stockError'))
     return
   }
-  cart.addItem({ productId: p.id, name: displayName(p), unitPrice: p.sellPrice })
+  cart.addItem({
+    productId: p.id,
+    name: displayName(p),
+    unitPrice: mini ? p.miniSellPrice! : p.sellPrice,
+    ...(p.miniPerUnit
+      ? {
+          miniPerUnit: p.miniPerUnit,
+          unit: unitName(mini ? p.miniUnit : p.unit, locale.value),
+          ...(mini ? { mini } : {}),
+        }
+      : {}),
+  })
 }
 onMounted(() => {
   void loadProducts()
@@ -221,7 +262,11 @@ async function pay(payments: SaleTender[], print: boolean) {
     const body: SaleCreateRequest = {
       locationId: locationId.value,
       ...(selectedMember.value ? { memberId: selectedMember.value.id } : {}),
-      lines: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      lines: cart.lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        ...(line.mini ? { mini: true } : {}),
+      })),
       payments,
     }
     const sale = await saleService.create(body)
@@ -240,6 +285,7 @@ async function pay(payments: SaleTender[], print: boolean) {
         code: skuByProductId.value.get(cart.lines[index]?.productId ?? ''),
         name: item.productName,
         quantity: item.quantity,
+        ...(item.unitName ? { unit: item.unitName } : {}),
         unitPrice: item.unitPrice,
         lineTotal: item.lineTotal,
       })),
@@ -306,7 +352,7 @@ async function pay(payments: SaleTender[], print: boolean) {
             :remaining="remainingStock(p.id)"
             :in-cart="cartQuantityByProductId.has(p.id)"
             class="min-w-0"
-            @add="add(p)"
+            @add="(mini) => add(p, mini)"
           />
           <p
             v-if="!visibleProducts.length && !error"
@@ -360,7 +406,7 @@ async function pay(payments: SaleTender[], print: boolean) {
           </div>
           <LineItemRow
             v-for="line in cart.lines"
-            :key="line.productId"
+            :key="cartLineKey(line)"
             :name="line.name"
             :code="skuByProductId.get(line.productId)"
             :quantity="line.quantity"
@@ -368,12 +414,13 @@ async function pay(payments: SaleTender[], print: boolean) {
             :quantity-label="t('pos.quantity')"
             :remove-label="t('pos.removeItem')"
             data-testid="cart-line"
-            @decrease="cart.setQuantity(line.productId, addQuantity(line.quantity, '-1'))"
-            @change="(value, element) => setLineQuantity(line.productId, value, element)"
-            @remove="cart.removeItem(line.productId)"
+            @decrease="cart.setQuantity(cartLineKey(line), addQuantity(line.quantity, '-1'))"
+            @change="(value, element) => setLineQuantity(line, value, element)"
+            @remove="cart.removeItem(cartLineKey(line))"
           >
-            {{ format(line.unitPrice) }} × {{ line.quantity }} =
-            {{ format(cart.lineTotals[line.productId]!) }}
+            {{ format(line.unitPrice) }} × {{ line.quantity
+            }}<template v-if="line.unit">{{ ` ${line.unit}` }}</template> =
+            {{ format(cart.lineTotals[cartLineKey(line)]!) }}
           </LineItemRow>
         </div>
         <footer class="mt-3 space-y-2">

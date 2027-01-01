@@ -72,11 +72,14 @@ export class StockChangeResultDto {
 
 /** Product inside a GET /stock row: the product with its unit (category isn't loaded). */
 export class StockLevelProductDto extends IntersectionType(
-  OmitType(Product, ['category', 'unit', 'imageKey'] as const),
+  OmitType(Product, ['category', 'unit', 'miniUnit', 'imageKey'] as const),
   ProductImageUrlsDto,
 ) {
   @ApiProperty({ type: () => Unit })
   unit: Unit;
+
+  @ApiProperty({ type: () => Unit, nullable: true })
+  miniUnit: Unit | null;
 }
 
 /** One row of GET /stock: the balance of one product at one location. */
@@ -153,7 +156,8 @@ export class ProductStockDto extends ProductResponseDto {
 
   @ApiProperty({
     example: '48.000',
-    description: 'On hand at the location. 0 when it never had any.',
+    description:
+      'On hand at the location, in the smallest unit (mini units when miniPerUnit is set). 0 when it never had any.',
   })
   quantity: string;
 
@@ -196,7 +200,7 @@ export class LocationStockSummaryDto {
   @ApiProperty({
     example: '6240.000',
     description:
-      'Every unit on hand there, summed across products (different units of measure add up as plain numbers)',
+      'Every unit on hand there, summed across products (mini units for a product that has one; different units of measure add up as plain numbers)',
   })
   quantity: string;
 }
@@ -292,6 +296,9 @@ export class StockInHistoryEntryDto {
 export class StockInHistoryLineProductDto extends StockInHistoryProductDto {
   @ApiProperty({ type: () => Unit })
   unit: Unit;
+
+  @ApiProperty({ type: () => Unit, nullable: true })
+  miniUnit: Unit | null;
 }
 
 /** One product line of a stock in. */
@@ -306,14 +313,23 @@ export class StockInHistoryLineDto {
   quantity: string;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: null,
+    description:
+      'Set = the quantity counts mini units, this many per main unit; null = main units',
+  })
+  miniPerUnit: number | null;
+
+  @ApiProperty({
     example: '8.00',
-    description: 'USD cost per unit recorded on the line',
+    description: 'USD cost per main unit recorded on the line',
   })
   unitCost: string;
 
   @ApiProperty({
     example: '80.00',
-    description: 'quantity × unitCost in USD, rounded',
+    description: 'quantity × unitCost (÷ miniPerUnit) in USD, rounded',
   })
   lineTotal: string;
 }

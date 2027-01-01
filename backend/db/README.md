@@ -85,6 +85,7 @@ The file is UTF-8 with a header row (in Excel: **Save as → CSV UTF-8**, which 
 | `unit` | yes | an active unit's Khmer name, English name or abbreviation: `Piece`, `ដុំ` or `pc` |
 | `buy_price`, `sell_price` | yes | USD, `>= 0`, max 2 decimals: `18.50` |
 | `image` | no | a JPEG/PNG/WebP path relative to the CSV file, max 2 MB: `images/8851234500017.jpg` |
+| `mini_unit`, `mini_per_unit`, `mini_sell_price` | no (all three or none) | the smaller unit it is also sold by, how many per `unit`, and its USD price: `Can`, `24`, `0.50` |
 
 - Every row is checked first. If any row is wrong, all problems are listed with their line numbers and **nothing** is written.
 - Products are created through `ProductsService`: same rules, price history and audit rows (user empty) as the app, and images are converted and uploaded like `POST /products/:id/image`. Images need MinIO or R2 running.

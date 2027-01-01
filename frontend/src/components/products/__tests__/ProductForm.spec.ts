@@ -159,4 +159,45 @@ describe('ProductForm', () => {
     await second.wrapper.get('form').trigger('submit')
     expect(second.onSave.mock.calls[0]?.[1]).toBeNull()
   })
+
+  it('asks for the mini unit only when ticked, and sends it with its own price', async () => {
+    const onSave = vi.fn<(...args: unknown[]) => void>()
+    const wrapper = mount(ProductForm, {
+      props: {
+        product: null,
+        categories: [{ id: 'c1', label: 'Drinks' }],
+        units: [
+          { id: 'u1', label: 'Case' },
+          { id: 'u2', label: 'Can' },
+        ],
+        saving: false,
+        error: '',
+        onSave,
+      },
+      global: { plugins: [i18n], stubs: { teleport: true } },
+    })
+    await wrapper.get('input[name="code"]').setValue('JUICE')
+    await wrapper.get('input[name="nameKm"]').setValue('ទឹកក្រូច')
+    await choose(wrapper, 'categoryId', 'c1')
+    await choose(wrapper, 'unitId', 'u1')
+    await wrapper.get('input[name="buyPrice"]').setValue('7.80')
+    await wrapper.get('input[name="sellPrice"]').setValue('9.60')
+    expect(wrapper.find('input[name="miniPerUnit"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="has-mini"]').setValue(true)
+    await choose(wrapper, 'miniUnitId', 'u1')
+    await wrapper.get('input[name="miniPerUnit"]').setValue('1')
+    await wrapper.get('form').trigger('submit')
+    expect(onSave).not.toHaveBeenCalled()
+
+    await choose(wrapper, 'miniUnitId', 'u2')
+    await wrapper.get('input[name="miniPerUnit"]').setValue('24')
+    await wrapper.get('input[name="miniSellPrice"]').setValue('0.50')
+    expect(wrapper.get('[data-testid="mini-unit"]').text()).toContain('0.325')
+    await wrapper.get('form').trigger('submit')
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+      sellPrice: '9.60',
+      mini: { unitId: 'u2', perUnit: 24, sellPrice: '0.50' },
+    })
+  })
 })

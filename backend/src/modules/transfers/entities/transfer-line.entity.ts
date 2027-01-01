@@ -81,6 +81,10 @@ export class TransferLine {
   })
   product: Relation<Product>;
 
+  /** Set = the quantities count mini units, this many per main unit; null = main units. */
+  @Column({ type: 'int', nullable: true })
+  miniPerUnit: number | null;
+
   /** Null for a direct send. */
   @QuantityColumn({ nullable: true })
   qtyRequested: string | null;

@@ -496,15 +496,15 @@ export class TransfersService {
     lines: CreateTransferDto['lines'],
     { activeOnly = true } = {},
   ): Promise<Map<string, Product>> {
-    const products = await this.products.findForStockChange(
-      manager,
-      lines.map((line) => line.productId),
-      { activeOnly },
-    );
     const stock = await this.stock.lockAvailable(
       manager,
       from.id,
       lines.map((line) => line.productId),
+    );
+    const products = await this.products.findForStockChange(
+      manager,
+      lines.map((line) => line.productId),
+      { activeOnly },
     );
     const problems = lines.flatMap((line) => {
       const { available } = stock.get(line.productId)!;
@@ -551,6 +551,7 @@ export class TransfersService {
       lines.map((line) => ({
         transferId: transfer.id,
         ...line,
+        miniPerUnit: products.get(line.productId)!.miniPerUnit,
         ...(requested ? { qtyRequested: line.qtySent } : {}),
       })),
     );
@@ -624,6 +625,13 @@ export class TransfersService {
       qtyShort: line.qtyShort,
       reason: line.reason,
       receiveNote: line.receiveNote,
+      ...(line.miniPerUnit && line.product.miniUnit
+        ? {
+            miniPerUnit: line.miniPerUnit,
+            unit: line.product.unit.nameKm,
+            miniUnit: line.product.miniUnit.nameKm,
+          }
+        : {}),
     }));
     await this.audit.record(manager, {
       userId: actor.id,
@@ -691,7 +699,8 @@ export class TransfersService {
       .innerJoinAndSelect('t.lines', 'line')
       .innerJoinAndSelect('line.product', 'product')
       // The unit goes with each quantity in the transfer details ("4 គ្រឿង").
-      .leftJoinAndSelect('product.unit', 'unit');
+      .leftJoinAndSelect('product.unit', 'unit')
+      .leftJoinAndSelect('product.miniUnit', 'miniUnit');
     for (const [relation, alias] of [
       ['createdByUser', 'creator'],
       ['sentByUser', 'sender'],

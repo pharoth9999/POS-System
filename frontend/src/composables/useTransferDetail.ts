@@ -7,7 +7,7 @@ import type { QuantityString, Transfer, TransferLine } from '@/types'
 import { saveFile } from '@/utils/download'
 import { formatDate } from '@/utils/formatDate'
 import { renderListImage } from '@/utils/listImage'
-import { formatQuantity, sumQuantities, unitLabel } from '@/utils/quantity'
+import { formatQuantity, stockLabel, sumQuantities, unitLabel } from '@/utils/quantity'
 import { transferCode } from '@/utils/transferRules'
 
 /**
@@ -46,7 +46,11 @@ export function useTransferDetail() {
     return transfer.lines.map((line) => (requested ? line.qtyRequested : line.qtySent) ?? '0')
   }
 
-  const unit = (line: TransferLine) => unitLabel(line.product.unit, settings.locale)
+  /** The unit after `amount()`; '' when the amount already names its units ("3 Case + 21 Can"). */
+  const unit = (line: TransferLine) =>
+    line.miniPerUnit ? '' : unitLabel(line.product.unit, settings.locale)
+  const amount = (line: TransferLine, quantity: QuantityString | null) =>
+    stockLabel(quantity, { ...line.product, miniPerUnit: line.miniPerUnit }, settings.locale)
 
   /**
    * Saves the product list as a PNG (e.g. to send to the warehouse in a chat): the route, who and
@@ -75,7 +79,7 @@ export function useTransferDetail() {
           String(index + 1),
           line.product.nameKm,
           line.product.code,
-          `${formatQuantity(amounts[index]!)} ${unit(line)}`.trim(),
+          `${amount(line, amounts[index]!)} ${unit(line)}`.trim(),
         ]),
         footer: t('transfers.create.summary', {
           lines: transfer.lines.length,
@@ -90,5 +94,5 @@ export function useTransferDetail() {
     }
   }
 
-  return { steps, unit, lineAmounts, exporting, exportPng }
+  return { steps, unit, amount, lineAmounts, exporting, exportPng }
 }

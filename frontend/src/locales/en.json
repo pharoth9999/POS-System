@@ -355,6 +355,24 @@
       "tooLarge": "The image is larger than 2 MB.",
       "unavailable": "Image storage isn't available right now.",
       "failed": "The product was saved, but not its image: {reason}"
+    },
+    "mini": {
+      "toggle": "Also sold by a smaller unit",
+      "toggleHint": "For example a case that is also sold by the can, at its own price.",
+      "unit": "Small unit",
+      "perUnit": "How many in one unit",
+      "perNamedUnit": "How many in one {unit}",
+      "perUnitPlaceholder": "e.g. 24",
+      "sellPriceUsd": "Small unit sell price (USD)",
+      "cost": "One {unit} costs {cost}",
+      "contains": "= {count} {unit}",
+      "costPer": "The cost is for one {unit}.",
+      "sameUnit": "Choose a different unit from the main one.",
+      "perUnitInvalid": "Enter a whole number from 2 to 100,000.",
+      "locked": "How many are in one unit can't change once the product has stock or sales.",
+      "recount": "Its stock will be recounted in the small unit when you save. After that, how many are in one unit can't change.",
+      "fixed": "How many small units are in one unit can't change once the product has stock or sales.",
+      "openTransfer": "This product is in an open transfer. Receive it first, then add the small unit."
     }
   },
   "upload": {

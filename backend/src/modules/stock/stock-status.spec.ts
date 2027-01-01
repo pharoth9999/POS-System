@@ -17,3 +17,10 @@ describe('stockStatusOf', () => {
     expect(stockStatusOf('0', '0')).toBe(StockStatus.OUT);
   });
 });
+
+describe('stockStatusOf with a mini unit', () => {
+  it('counts the threshold in main units', () => {
+    expect(stockStatusOf('240', '10', 24)).toBe(StockStatus.LOW);
+    expect(stockStatusOf('241', '10', 24)).toBe(StockStatus.IN_STOCK);
+  });
+});

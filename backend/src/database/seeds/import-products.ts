@@ -17,11 +17,13 @@ import { fromSafeCell, parseCsv } from '../../common/csv.js';
 /**
  * Imports the client's product list from a CSV file (UTF-8, header row first):
  *
- *   code,name_km,name_en,category,unit,buy_price,sell_price,image
+ *   code,name_km,name_en,category,unit,buy_price,sell_price,image,mini_unit,mini_per_unit,mini_sell_price
  *
  * - category / unit: the Khmer or English name of an existing *active* entry (a unit may also
  *   be given by its abbreviation). Add missing ones in the app first.
  * - prices: USD, e.g. 12.50. name_en and image may be empty.
+ * - mini_unit, mini_per_unit, mini_sell_price: the smaller unit it is also sold in (a can, 24 per
+ *   case, its own price). Leave all three empty, or the columns out, for a product without one.
  * - image: a JPEG/PNG/WebP path relative to the CSV file, max 2 MB. It goes through the same
  *   sharp conversion and S3 upload as POST /products/:id/image.
  *
@@ -43,6 +45,9 @@ const COLUMNS = [
   'buy_price',
   'sell_price',
   'image',
+  'mini_unit',
+  'mini_per_unit',
+  'mini_sell_price',
 ] as const;
 /** A file from GET /products/export can be imported as it is: its extra columns are ignored. */
 const KNOWN_COLUMNS = [...COLUMNS, ...PRODUCT_EXPORT_COLUMNS];
@@ -120,6 +125,16 @@ async function checkRows(
     const unit = unitId(cell('unit'));
     if (!unit) problems.push(`unknown or inactive unit "${cell('unit')}"`);
 
+    const hasMini =
+      cell('mini_unit') || cell('mini_per_unit') || cell('mini_sell_price');
+    const miniUnit = unitId(cell('mini_unit'));
+    if (hasMini && !miniUnit)
+      problems.push(
+        `unknown or inactive mini unit "${cell('mini_unit')}" (mini_unit, mini_per_unit and mini_sell_price go together)`,
+      );
+    if (miniUnit && miniUnit === unit)
+      problems.push('mini_unit must be a different unit from unit');
+
     const dto = plainToInstance(CreateProductDto, {
       code: cell('code'),
       nameKm: cell('name_km'),
@@ -128,9 +143,23 @@ async function checkRows(
       unitId: unit ?? '1',
       buyPrice: cell('buy_price'),
       sellPrice: cell('sell_price'),
+      ...(hasMini
+        ? {
+            mini: {
+              unitId: miniUnit ?? '1',
+              perUnit: Number(cell('mini_per_unit')),
+              sellPrice: cell('mini_sell_price'),
+            },
+          }
+        : {}),
     });
     for (const error of await validate(dto))
-      problems.push(...Object.values(error.constraints ?? {}));
+      problems.push(
+        ...Object.values(error.constraints ?? {}),
+        ...(error.children ?? []).flatMap((child) =>
+          Object.values(child.constraints ?? {}).map((text) => `mini ${text}`),
+        ),
+      );
 
     const firstLine = seen.get(dto.code);
     if (firstLine)

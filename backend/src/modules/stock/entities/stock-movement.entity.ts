@@ -64,6 +64,10 @@ export class StockMovement {
   @QuantityColumn()
   qtyChange: string;
 
+  /** Set = the quantities count mini units, this many per main unit; null = main units. */
+  @Column({ type: 'int', nullable: true })
+  miniPerUnit: number | null;
+
   @Column({ type: 'enum', enum: MovementType, enumName: 'movement_type' })
   type: MovementType;
 
@@ -74,7 +78,7 @@ export class StockMovement {
   @Column({ type: 'bigint', nullable: true })
   refId: string | null;
 
-  /** USD. */
+  /** USD per main unit. */
   @MoneyColumn({ nullable: true })
   unitCost: string | null;
 

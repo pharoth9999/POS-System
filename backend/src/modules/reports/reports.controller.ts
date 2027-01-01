@@ -93,6 +93,7 @@ export class ReportsController {
       'nameKm',
       'nameEn',
       'quantity',
+      'miniPerUnit',
       'status',
     ]);
   }

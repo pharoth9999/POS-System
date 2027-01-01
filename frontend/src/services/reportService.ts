@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { StockStatus } from '@/types'
+import type { MiniUnitProduct, StockStatus } from '@/types'
 
 export interface DateRange {
   from?: string
@@ -31,6 +31,9 @@ export interface StockReportRow {
   nameKm: string
   nameEn: string | null
   quantity: string
+  unit?: MiniUnitProduct['unit']
+  miniUnit?: MiniUnitProduct['miniUnit']
+  miniPerUnit?: number | null
   status: StockStatus
 }
 export interface DebtReportRow {
@@ -81,6 +84,9 @@ export interface Dashboard {
     nameKm: string
     nameEn: string | null
     quantity: string
+    unit?: MiniUnitProduct['unit']
+    miniUnit?: MiniUnitProduct['miniUnit']
+    miniPerUnit?: number | null
     salesUsd: string
   }>
   customers: Array<{

@@ -12,7 +12,17 @@ export interface CartLine {
   unitPrice: MoneyString
   /** decimal(12,3) as a string, e.g. "1" or "1.5". */
   quantity: string
+  /** Sold by the mini unit (the can, not the case), at its own price: a line of its own. */
+  mini?: boolean
+  /** Mini units in one main unit, for a product that has both. */
+  miniPerUnit?: number
+  /** The sold unit's name, shown when the product has two. */
+  unit?: string
 }
+
+/** Identifies a cart line: a product's case line and can line are separate. */
+export const cartLineKey = (line: Pick<CartLine, 'productId' | 'mini'>) =>
+  line.mini ? `${line.productId}:mini` : line.productId
 
 /**
  * The POS cart. All money math lives here (through utils/money), never in
@@ -31,7 +41,7 @@ export const useCartStore = defineStore('cart', () => {
   const lineTotals = computed<Record<string, MoneyString>>(() =>
     Object.fromEntries(
       lines.value.map((line) => [
-        line.productId,
+        cartLineKey(line),
         toMoneyString(lineTotal(line.unitPrice, line.quantity)),
       ]),
     ),
@@ -39,7 +49,7 @@ export const useCartStore = defineStore('cart', () => {
   const isEmpty = computed(() => lines.value.length === 0)
 
   function addItem(item: Omit<CartLine, 'quantity'>, quantity = '1') {
-    const existing = lines.value.find((line) => line.productId === item.productId)
+    const existing = lines.value.find((line) => cartLineKey(line) === cartLineKey(item))
     if (existing) {
       existing.quantity = new Decimal(existing.quantity).plus(quantity).toString()
     } else {
@@ -47,15 +57,15 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  /** A quantity of 0 or less removes the line. */
-  function setQuantity(productId: string, quantity: string) {
-    if (new Decimal(quantity).lte(0)) return removeItem(productId)
-    const line = lines.value.find((l) => l.productId === productId)
+  /** `key` from cartLineKey(). A quantity of 0 or less removes the line. */
+  function setQuantity(key: string, quantity: string) {
+    if (new Decimal(quantity).lte(0)) return removeItem(key)
+    const line = lines.value.find((l) => cartLineKey(l) === key)
     if (line) line.quantity = new Decimal(quantity).toString()
   }
 
-  function removeItem(productId: string) {
-    lines.value = lines.value.filter((line) => line.productId !== productId)
+  function removeItem(key: string) {
+    lines.value = lines.value.filter((line) => cartLineKey(line) !== key)
   }
 
   function clear() {

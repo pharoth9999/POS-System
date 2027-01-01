@@ -31,6 +31,7 @@ const lines = computed(() =>
     name: line.product.nameKm,
     code: line.product.code,
     quantity: amounts.value[index]!,
+    product: { ...line.product, miniPerUnit: line.miniPerUnit },
   })),
 )
 </script>

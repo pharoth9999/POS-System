@@ -20,6 +20,7 @@ export function saleReceipt(sale: SaleDetail): Receipt | null {
       code: item.productCode,
       name: item.productName,
       quantity: item.quantity,
+      ...(item.unitName ? { unit: item.unitName } : {}),
       unitPrice: item.unitPrice,
       lineTotal: item.lineTotal,
     })),

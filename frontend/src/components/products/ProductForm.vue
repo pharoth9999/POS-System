@@ -6,7 +6,9 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseImageDropzone from '@/components/base/BaseImageDropzone.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
-import type { CreateProductRequest, Product } from '@/types'
+import type { CreateProductRequest, Product, ProductStock } from '@/types'
+import { formatMoney } from '@/utils/formatMoney'
+import { miniUnitCost } from '@/utils/money'
 import { maxLength, moneyString, required, validate } from '@/utils/validators'
 
 type CatalogOption = { id: string; label: string }
@@ -18,7 +20,8 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
 const props = defineProps<{
-  product: Product | null
+  /** With `usage` (a row of the Products page), a used product's mini unit size is locked. */
+  product: Product | (Product & Partial<Pick<ProductStock, 'usage'>>) | null
   categories: CatalogOption[]
   units: CatalogOption[]
   saving: boolean
@@ -30,7 +33,7 @@ const emit = defineEmits<{
   /** "+ Add category" / "+ Add unit" in a dropdown: the parent creates it, then calls choose(). */
   add: [kind: 'categories' | 'units']
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const form = ref({
   code: props.product?.code ?? '',
@@ -41,6 +44,31 @@ const form = ref({
   buyPrice: props.product?.buyPrice ?? '',
   sellPrice: props.product?.sellPrice ?? '',
   note: props.product?.note ?? '',
+  hasMini: !!props.product?.miniPerUnit,
+  miniUnitId: props.product?.miniUnitId ?? '',
+  miniPerUnit: String(props.product?.miniPerUnit ?? ''),
+  miniSellPrice: props.product?.miniSellPrice ?? '',
+})
+/** Something counts or sells it already, so its stock is counted in the unit it has now. */
+const used = computed(() => {
+  const product = props.product
+  return !!product && 'usage' in product && !!product.usage
+    ? Object.values(product.usage).some((count) => count > 0)
+    : false
+})
+const miniLocked = computed(() => used.value && !!props.product?.miniPerUnit)
+const optionLabel = (id: string) => props.units.find((unit) => unit.id === id)?.label ?? ''
+/** "One Can costs $0.325", from the cost of a case. */
+const miniCost = computed(() => {
+  const { buyPrice, miniPerUnit } = values.value
+  if (moneyString(buyPrice) || !/^[1-9]\d*$/.test(miniPerUnit) || !values.value.miniUnitId) return ''
+  return t('products.mini.cost', {
+    unit: optionLabel(values.value.miniUnitId),
+    cost: formatMoney(miniUnitCost(buyPrice, miniPerUnit), {
+      locale: locale.value === 'km' ? 'km-KH' : 'en-US',
+      fine: true,
+    }),
+  })
 })
 const submitted = ref(false)
 const values = computed(() => ({
@@ -51,6 +79,8 @@ const values = computed(() => ({
   buyPrice: form.value.buyPrice.trim(),
   sellPrice: form.value.sellPrice.trim(),
   note: form.value.note.trim(),
+  miniPerUnit: form.value.miniPerUnit.trim(),
+  miniSellPrice: form.value.miniSellPrice.trim(),
 }))
 const errors = computed(() => ({
   code: validate(values.value.code, required, maxLength(50)),
@@ -60,6 +90,21 @@ const errors = computed(() => ({
   unitId: required(values.value.unitId),
   buyPrice: validate(values.value.buyPrice, required, moneyString),
   sellPrice: validate(values.value.sellPrice, required, moneyString),
+  ...(values.value.hasMini
+    ? {
+        miniUnitId:
+          required(values.value.miniUnitId) ||
+          (values.value.miniUnitId === values.value.unitId ? 'products.mini.sameUnit' : null),
+        miniPerUnit:
+          required(values.value.miniPerUnit) ||
+          (/^\d{1,6}$/.test(values.value.miniPerUnit) &&
+          Number(values.value.miniPerUnit) >= 2 &&
+          Number(values.value.miniPerUnit) <= 100_000
+            ? null
+            : 'products.mini.perUnitInvalid'),
+        miniSellPrice: validate(values.value.miniSellPrice, required, moneyString),
+      }
+    : { miniUnitId: null, miniPerUnit: null, miniSellPrice: null }),
 }))
 
 const image = ref<ImageChange>(undefined)
@@ -99,7 +144,13 @@ function removeImage() {
 
 /** Selects a category or unit the parent just created from the "+ Add …" row. */
 function choose(field: 'categoryId' | 'unitId', id: string) {
-  form.value[field] = id
+  form.value[field === 'unitId' && addingMiniUnit ? 'miniUnitId' : field] = id
+}
+/** Which unit dropdown opened "+ Add unit". */
+let addingMiniUnit = false
+function addUnit(mini: boolean) {
+  addingMiniUnit = mini
+  emit('add', 'units')
 }
 defineExpose({ choose })
 
@@ -111,12 +162,17 @@ function fieldError(field: keyof typeof errors.value) {
 function submit() {
   submitted.value = true
   if (props.saving || Object.values(errors.value).some(Boolean)) return
-  const { nameEn, note, ...body } = values.value
+  const { nameEn, note, hasMini, miniUnitId, miniPerUnit, miniSellPrice, ...body } = values.value
   emit(
     'save',
     {
       ...body,
       ...(nameEn ? { nameEn } : {}),
+      ...(hasMini
+        ? { mini: { unitId: miniUnitId, perUnit: Number(miniPerUnit), sellPrice: miniSellPrice } }
+        : props.product?.miniPerUnit
+          ? { mini: null }
+          : {}),
       ...(note || props.product?.note ? { note } : {}),
     },
     image.value,
@@ -189,7 +245,7 @@ function submit() {
           name="unitId"
           :label="t('products.unit')"
           :add-label="t('catalog.units.add')"
-          @add="emit('add', 'units')"
+          @add="addUnit(false)"
           :error="fieldError('unitId')"
           :disabled="saving"
           required
@@ -224,6 +280,78 @@ function submit() {
           required
         />
       </div>
+      <!-- The smaller unit it is also sold in: a can from the case, at its own price. -->
+      <fieldset class="rounded-lg border border-slate-200 p-3" data-testid="mini-unit">
+        <label class="flex min-h-11 items-start gap-3">
+          <input
+            v-model="form.hasMini"
+            type="checkbox"
+            class="mt-1 size-4 shrink-0"
+            :disabled="saving || miniLocked"
+            data-testid="has-mini"
+          />
+          <span>
+            <span class="block font-medium text-slate-900">{{ t('products.mini.toggle') }}</span>
+            <span class="block text-sm text-slate-500">{{ t('products.mini.toggleHint') }}</span>
+          </span>
+        </label>
+        <div v-if="form.hasMini" class="mt-3 grid gap-4 sm:grid-cols-2">
+          <BaseSelect
+            v-model="form.miniUnitId"
+            name="miniUnitId"
+            :label="t('products.mini.unit')"
+            :add-label="t('catalog.units.add')"
+            :error="fieldError('miniUnitId')"
+            :disabled="saving"
+            required
+            @add="addUnit(true)"
+          >
+            <option value="" disabled>{{ t('products.chooseUnit') }}</option>
+            <option v-for="option in units" :key="option.id" :value="option.id">
+              {{ option.label }}
+            </option>
+          </BaseSelect>
+          <BaseInput
+            v-model="form.miniPerUnit"
+            name="miniPerUnit"
+            :label="
+              form.unitId
+                ? t('products.mini.perNamedUnit', { unit: optionLabel(form.unitId) })
+                : t('products.mini.perUnit')
+            "
+            :placeholder="t('products.mini.perUnitPlaceholder')"
+            :error="fieldError('miniPerUnit')"
+            :disabled="saving || miniLocked"
+            inputmode="numeric"
+            maxlength="6"
+            required
+          />
+          <BaseInput
+            v-model="form.miniSellPrice"
+            name="miniSellPrice"
+            class="sm:col-span-2"
+            :label="t('products.mini.sellPriceUsd')"
+            :placeholder="t('products.placeholder.price')"
+            :hint="miniCost"
+            :error="fieldError('miniSellPrice')"
+            :disabled="saving"
+            inputmode="decimal"
+            grouped
+            maxlength="17"
+            required
+          />
+          <p v-if="miniLocked" class="text-sm text-slate-500 sm:col-span-2">
+            {{ t('products.mini.locked') }}
+          </p>
+          <p
+            v-else-if="used"
+            class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2"
+            data-testid="mini-recount"
+          >
+            {{ t('products.mini.recount') }}
+          </p>
+        </div>
+      </fieldset>
       <BaseInput
         v-model="form.note"
         name="note"

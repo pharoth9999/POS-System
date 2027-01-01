@@ -91,7 +91,8 @@ const reprint = () => printReceipt(settings.receiptPaperSize)
                 <span class="font-normal text-slate-500">• {{ item.productCode }}</span>
               </span>
               <span class="block text-xs tabular-nums">
-                {{ amount(item.unitPrice) }} × {{ formatQuantity(item.quantity) }}
+                {{ amount(item.unitPrice) }} × {{ formatQuantity(item.quantity)
+                }}<template v-if="item.unitName">{{ ` ${item.unitName}` }}</template>
               </span>
             </span>
             <span class="shrink-0 font-semibold text-brand-600 tabular-nums">

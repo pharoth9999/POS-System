@@ -35,7 +35,7 @@ export class TransferLineInputDto {
   @ApiProperty({
     example: '30',
     description:
-      "Decimal string > 0, at most the sender's available stock (on hand − held)",
+      "Decimal string > 0, at most the sender's available stock (on hand − held), in the product's smallest unit: mini units when it has one (5 cases of 24 = 120)",
   })
   @IsQuantity()
   quantity: string;

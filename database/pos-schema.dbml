@@ -144,6 +144,9 @@ Table products {
   unit_id bigint [not null, ref: > units.id]
   buy_price decimal(12,2) [not null, note: 'USD']
   sell_price decimal(12,2) [not null, note: 'USD']
+  mini_unit_id bigint [ref: > units.id, note: 'The smaller unit this product is also sold by, e.g. Can. Null = none. The three mini columns are set together or not at all: CHECK (migration ProductMiniUnit)']
+  mini_per_unit int [note: 'Mini units in one main unit, e.g. 24. CHECK (mini_per_unit >= 2)']
+  mini_sell_price decimal(12,2) [note: 'USD, price of one mini unit, set by the admin']
   is_active boolean [not null, default: true]
   image_key varchar(255) [note: 'S3 key products/{id}/{uuid}.webp; thumbnail = same key ending -thumb.webp. Null = no image (migration ProductImageKey)']
   created_at timestamptz [not null, default: `now()`]
@@ -163,6 +166,7 @@ Table product_price_history {
   product_id bigint [not null, ref: > products.id]
   buy_price decimal(12,2) [not null]
   sell_price decimal(12,2) [not null]
+  mini_sell_price decimal(12,2) [note: 'Null = no mini unit at the time (migration ProductMiniUnit)']
   changed_by bigint [ref: > users.id]
   changed_at timestamptz [not null, default: `now()`]
 
@@ -211,7 +215,7 @@ Table exchange_rates {
 Table stock_levels {
   location_id bigint [not null, ref: > locations.id]
   product_id bigint [not null, ref: > products.id]
-  quantity decimal(12,3) [not null, default: 0, note: 'CHECK (quantity >= 0)']
+  quantity decimal(12,3) [not null, default: 0, note: 'CHECK (quantity >= 0). In the smallest unit: mini units when the product has one']
   updated_at timestamptz [not null, default: `now()`]
 
   indexes {
@@ -225,6 +229,7 @@ Table stock_movements {
   product_id bigint [not null, ref: > products.id]
   location_id bigint [not null, ref: > locations.id]
   qty_change decimal(12,3) [not null, note: 'Signed: + in, - out']
+  mini_per_unit int [note: 'Set = qty_change counts mini units, this many per main unit. Null = main units (migration ProductMiniUnit)']
   type movement_type [not null]
   ref_type varchar(30) [note: 'sale, transfer, purchase, adjustment (no FK: polymorphic)']
   ref_id bigint
@@ -274,6 +279,7 @@ Table transfer_lines {
   qty_sent decimal(12,3) [note: 'Null until sent; then equals qty_requested when there was a request. CHECK (qty_sent > 0). CHECK (qty_requested IS NULL OR qty_sent IS NULL OR qty_sent = qty_requested). Was NOT NULL (migration TransferRequests, 2026-12-04)']
   qty_received decimal(12,3) [note: 'Null until confirmed. CHECK (qty_received >= 0)']
   qty_short decimal(12,3) [note: 'GENERATED ALWAYS AS (qty_sent - qty_received) STORED. Negative when more arrived than was sent']
+  mini_per_unit int [note: 'Set = the quantities count mini units (migration ProductMiniUnit)']
   reason shortage_reason [note: 'Required when qty_short > 0']
   receive_note text [note: 'Receiver explains the shortage, e.g. "box crushed in transport". Required when reason is OTHER: CHECK (reason <> OTHER OR length(trim(receive_note)) > 0) (migration TransferNoteRequiredForOtherOnly)']
   resolution shortage_resolution [note: 'PENDING until an admin decides']
@@ -315,6 +321,7 @@ Table purchase_lines {
   purchase_id bigint [not null, ref: > purchases.id]
   product_id bigint [not null, ref: > products.id]
   quantity decimal(12,3) [not null]
+  mini_per_unit int [note: 'Set = quantity counts mini units; unit_cost_usd stays per main unit (migration ProductMiniUnit)']
   unit_cost_usd decimal(12,2) [not null]
 }
 
@@ -382,6 +389,8 @@ Table sale_items {
   product_id bigint [not null, ref: > products.id]
   product_name varchar(200) [not null, note: 'Snapshot']
   quantity decimal(12,3) [not null]
+  mini_per_unit int [note: 'Set = sold by the mini unit. Null = sold by the main unit (migration ProductMiniUnit)']
+  unit_name varchar(50) [note: 'Snapshot of the unit sold; null on older sales (migration ProductMiniUnit)']
   unit_price decimal(12,2) [not null, note: 'Snapshot of sell_price']
   unit_cost decimal(12,2) [not null, note: 'Snapshot of buy_price, for profit']
   line_total decimal(12,2) [not null, note: 'quantity x unit_price']

@@ -9,8 +9,9 @@ import { useToast } from '@/composables/useToast'
 import { reportService, type DateRange, type MemberLevelSummary } from '@/services/reportService'
 import { saveFile } from '@/utils/download'
 import { formatDate } from '@/utils/formatDate'
+import { stockLabel } from '@/utils/quantity'
 import { formatMoney } from '@/utils/formatMoney'
-import type { TableColumn } from '@/types'
+import type { MiniUnitProduct, TableColumn } from '@/types'
 
 type Kind = 'sales' | 'profit' | 'stock' | 'debts' | 'members'
 const { t, locale } = useI18n()
@@ -96,6 +97,8 @@ const displayRows = computed(() =>
     if (formatted.nameEn == null && formatted.nameKm != null) {
       formatted.nameEn = formatted.nameKm
     }
+    if (row.miniPerUnit)
+      formatted.quantity = stockLabel(String(row.quantity), row as MiniUnitProduct, locale.value)
     for (const key of [
       'salesUsd',
       'paidUsd',

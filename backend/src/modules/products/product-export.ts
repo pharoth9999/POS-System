@@ -5,7 +5,7 @@ import type { ProductImageUrlsDto } from './dto/product-response.dto.js';
 import type { Product } from './entities/product.entity.js';
 
 /**
- * Export columns. The first seven are the CSV import's columns with the same meaning, so an
+ * Export columns. All but `is_active` and `image_url` are the CSV import's columns with the same meaning, so an
  * exported file can be imported into another database (`npm run import:products`).
  * `is_active` and `image_url` are export-only; the import ignores them.
  */
@@ -19,8 +19,11 @@ export const PRODUCT_EXPORT_COLUMNS = [
   'sell_price',
   'is_active',
   'image_url',
+  'mini_unit',
+  'mini_per_unit',
+  'mini_sell_price',
 ] as const;
-const WIDTHS = [18, 36, 36, 20, 12, 11, 11, 10, 60];
+const WIDTHS = [18, 36, 36, 20, 12, 11, 11, 10, 60, 12, 13, 14];
 
 export interface ProductExportFile {
   body: Buffer;
@@ -44,12 +47,23 @@ export function toProductExport(
     prices: [p.buyPrice, p.sellPrice],
     isActive: p.isActive,
     imageUrl: p.imageUrl ?? '',
+    miniUnit: p.miniUnit?.nameKm ?? '',
+    miniPerUnit: p.miniPerUnit === null ? '' : String(p.miniPerUnit),
+    miniSellPrice: p.miniSellPrice,
   });
 
   if (format === 'csv') {
     const rows = products
       .map(row)
-      .map((r) => [...r.text, ...r.prices, String(r.isActive), r.imageUrl]);
+      .map((r) => [
+        ...r.text,
+        ...r.prices,
+        String(r.isActive),
+        r.imageUrl,
+        r.miniUnit,
+        r.miniPerUnit,
+        r.miniSellPrice ?? '',
+      ]);
     return {
       body: Buffer.from(toCsv([[...PRODUCT_EXPORT_COLUMNS], ...rows]), 'utf8'),
       contentType: 'text/csv; charset=utf-8',
@@ -64,6 +78,9 @@ export function toProductExport(
       ...r.prices.map((decimal) => ({ decimal })),
       r.isActive,
       r.imageUrl,
+      r.miniUnit,
+      r.miniPerUnit,
+      r.miniSellPrice === null ? '' : { decimal: r.miniSellPrice },
     ]);
   return {
     body: toXlsx({

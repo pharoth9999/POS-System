@@ -31,6 +31,19 @@ describe('cartStore', () => {
     expect(cart.isEmpty).toBe(true)
   })
 
+  it('keeps a case line and a can line of one product apart', () => {
+    const cart = useCartStore()
+    const juice = { productId: 'p3', name: 'Juice', miniPerUnit: 24 }
+    cart.addItem({ ...juice, unitPrice: '9.60', unit: 'Case' })
+    cart.addItem({ ...juice, unitPrice: '0.50', unit: 'Can', mini: true }, '2')
+    cart.addItem({ ...juice, unitPrice: '0.50', unit: 'Can', mini: true })
+    expect(cart.lines.map((line) => line.quantity)).toEqual(['1', '3'])
+    expect(cart.lineTotals).toEqual({ p3: '9.60', 'p3:mini': '1.50' })
+    expect(cart.total).toBe('11.10')
+    cart.removeItem('p3')
+    expect(cart.lines).toHaveLength(1)
+  })
+
   it('clear resets everything', () => {
     const cart = useCartStore()
     cart.addItem(coffee)

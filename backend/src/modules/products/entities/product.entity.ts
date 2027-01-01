@@ -1,6 +1,7 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -21,6 +22,12 @@ import { Unit } from '../../units/entities/unit.entity.js';
 @Unique('UQ_products_code', ['code'])
 @Index('IDX_products_category_id', ['categoryId'])
 @Index('IDX_products_is_active', ['isActive'])
+// The mini unit is all there (unit, how many per main unit, price) or not at all.
+@Check(
+  'CHK_products_mini_unit',
+  `num_nulls("mini_unit_id", "mini_per_unit", "mini_sell_price") IN (0, 3)`,
+)
+@Check('CHK_products_mini_per_unit_min', '"mini_per_unit" >= 2')
 export class Product {
   @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_products' })
   id: string;
@@ -60,6 +67,22 @@ export class Product {
   /** USD. */
   @MoneyColumn()
   sellPrice: string;
+
+  /** The smaller unit it is also sold in (a can from a case); null = sold in one unit only. */
+  @Column({ type: 'bigint', nullable: true })
+  miniUnitId: string | null;
+
+  @ManyToOne(() => Unit, { nullable: true })
+  @JoinColumn({ name: 'mini_unit_id', foreignKeyConstraintName: 'FK_products_mini_unit_id' })
+  miniUnit: Relation<Unit> | null;
+
+  /** Mini units in one main unit, e.g. 24. When set, stock is counted in mini units. */
+  @Column({ type: 'int', nullable: true })
+  miniPerUnit: number | null;
+
+  /** USD per mini unit, set by the admin (not sell_price / mini_per_unit). */
+  @MoneyColumn({ nullable: true })
+  miniSellPrice: string | null;
 
   @Column({ type: 'text', nullable: true })
   note: string | null;

@@ -1,4 +1,4 @@
-import { type MoneyInput, toMoneyString, toWholeMoneyString } from './money'
+import { money, type MoneyInput, toMoneyString, toWholeMoneyString } from './money'
 
 export type Currency = 'USD' | 'KHR'
 
@@ -8,6 +8,8 @@ export interface FormatMoneyOptions {
   currency?: Currency
   /** Leave out ".00" on a whole amount ("$500" instead of "$500.00"), e.g. chart axis labels. */
   trimZeroCents?: boolean
+  /** Up to 4 decimals instead of rounding to cents, e.g. the cost of one can ($0.325). */
+  fine?: boolean
 }
 
 /**
@@ -20,10 +22,10 @@ export interface FormatMoneyOptions {
  */
 export function formatMoney(
   value: MoneyInput,
-  { locale = 'km-KH', currency = 'USD', trimZeroCents = false }: FormatMoneyOptions = {},
+  { locale = 'km-KH', currency = 'USD', trimZeroCents = false, fine = false }: FormatMoneyOptions = {},
 ): string {
   let isWhole = currency === 'KHR'
-  const exact = isWhole ? toWholeMoneyString(value) : toMoneyString(value)
+  const exact = fine ? money(value).toFixed(4) : isWhole ? toWholeMoneyString(value) : toMoneyString(value)
   if (trimZeroCents && exact.endsWith('.00')) isWhole = true
 
   return new Intl.NumberFormat(locale, {
@@ -31,6 +33,6 @@ export function formatMoney(
     currency,
     currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: isWhole ? 0 : 2,
-    maximumFractionDigits: isWhole ? 0 : 2,
+    maximumFractionDigits: fine ? 4 : isWhole ? 0 : 2,
   }).format(exact as Intl.StringNumericLiteral)
 }

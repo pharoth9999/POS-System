@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { stockText } from '../../common/mini-unit.js';
 import { OutboxKind } from './entities/telegram-outbox.entity.js';
 
 /**
@@ -33,6 +34,10 @@ export interface TransferPayload {
     qtyShort: string | null;
     reason: string | null;
     receiveNote: string | null;
+    /** Only for a product with a mini unit: the quantities count mini units. */
+    miniPerUnit?: number;
+    unit?: string;
+    miniUnit?: string;
   }>;
 }
 
@@ -51,7 +56,8 @@ export interface ReceiptPayload {
     currency: 'USD' | 'KHR';
     amount: string;
   }>;
-  lines: Array<{ name: string; qty: string; amount: string }>;
+  /** `unit`: only for a product sold in two units. */
+  lines: Array<{ name: string; qty: string; unit?: string; amount: string }>;
   time: string;
 }
 
@@ -61,6 +67,8 @@ export interface LowStockPayload {
   product: string;
   code: string;
   quantity: string;
+  /** "3 កេស + 21 គ្រាប់", for a product with a mini unit. */
+  quantityText?: string;
   threshold: string;
   time: string;
 }
@@ -146,6 +154,17 @@ function compose(head: string[], items: string[], foot: string[]): string {
 export function transferMessage(p: TransferPayload): string {
   const route = `${escapeHtml(p.fromName ?? p.from)} → ${escapeHtml(p.toName ?? p.to)}`;
   const items = p.lines.map((line) => {
+    const qty = (value: string | null) =>
+      value == null
+        ? '–'
+        : escapeHtml(
+            stockText(
+              value,
+              line.miniPerUnit,
+              line.unit ? { nameKm: line.unit } : null,
+              line.miniUnit ? { nameKm: line.miniUnit } : null,
+            ),
+          );
     const name = `${escapeHtml(line.nameKm)} <code>${escapeHtml(line.product)}</code>`;
     switch (p.event) {
       case 'REQUESTED':
@@ -158,7 +177,7 @@ export function transferMessage(p: TransferPayload): string {
         if (short.isNegative())
           return (
             `• ${name}: ផ្ញើ ${qty(line.qtySent)} · ទទួល ${qty(line.qtyReceived)} · ` +
-            `<b>លើស ${short.negated().toString()}</b>`
+            `<b>លើស ${qty(short.negated().toString())}</b>`
           );
         if (short.isZero()) return `• ${name}: ${qty(line.qtyReceived)}`;
         const reason = line.reason ? (REASON[line.reason] ?? line.reason) : '';
@@ -192,7 +211,7 @@ export function receiptMessage(p: ReceiptPayload): string {
     ],
     p.lines.map(
       (line) =>
-        `• ${escapeHtml(line.name)} × ${qty(line.qty)} = ${money(line.amount)}`,
+        `• ${escapeHtml(line.name)} × ${qty(line.qty)}${line.unit ? ` ${escapeHtml(line.unit)}` : ''} = ${money(line.amount)}`,
     ),
     [
       '',
@@ -216,7 +235,7 @@ export function lowStockMessage(p: LowStockPayload): string {
   return compose(
     [`<b>⚠️ ស្តុកជិតអស់</b> 📍 ${escapeHtml(p.location)}`, ''],
     [
-      `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code> ស្តុកនៅសល់: <b>${qty(p.quantity)}</b>`,
+      `${escapeHtml(p.product)} <code>${escapeHtml(p.code)}</code> ស្តុកនៅសល់: <b>${escapeHtml(p.quantityText ?? qty(p.quantity))}</b>`,
     ],
     ['', `🕒 ${phnomPenhTime(p.time)}`],
   );

@@ -33,6 +33,10 @@ export class ProductPriceHistory {
   @MoneyColumn()
   sellPrice: string;
 
+  /** Null when the product had no mini unit. */
+  @MoneyColumn({ nullable: true })
+  miniSellPrice: string | null;
+
   @Column({ type: 'bigint', nullable: true })
   changedBy: string | null;
 
